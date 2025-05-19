@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class ActionLog extends Model
+class ActionLog extends BaseModel
 {
     /** @use HasFactory<\Database\Factories\ActionLogFactory> */
     use HasFactory;

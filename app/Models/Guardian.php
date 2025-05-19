@@ -5,7 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
-class Guardian extends Model
+class Guardian extends BaseModel
 {
     /** @use HasFactory<\Database\Factories\GuardianFactory> */
     use HasFactory;

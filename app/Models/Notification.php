@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Notification extends Model
+{
+    /** @use HasFactory<\Database\Factories\NotificationFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'title',
+        'body',
+        'school_id',
+        'department_id',
+        'subject_id',
+        'section_id',
+        'school_class_id',
+        'student_id',
+        'added_by',
+    ];
+
+    protected $casts = [
+        'title' => 'array',
+        'body' => 'array',
+    ];
+
+    public function school()
+    {
+        return $this->belongsTo(School::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    public function subject()
+    {
+        return $this->belongsTo(Subject::class);
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class);
+    }
+
+    public function schoolClass()
+    {
+        return $this->belongsTo(SchoolClass::class);
+    }
+
+    public function student()
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    public function addedBy()
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+}

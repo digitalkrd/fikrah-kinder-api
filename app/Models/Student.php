@@ -1,0 +1,85 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Student extends Model
+{
+    /** @use HasFactory<\Database\Factories\StudentFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'full_name_as_passport',
+        'record_page_number',
+        'student_code',
+        'department_id',
+        'current_school_class_id',
+        'current_section_id',
+        'shift_id',
+        'birth_date',
+        'religion_id',
+        'gender',
+        'blood_group',
+        'admission_date',
+        'guardian_id',
+        'birth_place',
+        'nationality',
+        'address',
+        'status_id',
+        'national_card_number',
+        'average_mark',
+        'parwarda_student_code',
+        'full_name_as_local_id',
+        'mother_full_name',
+        'uniform_size',
+        'added_by',
+    ];
+
+    public function status()
+    {
+        return $this->belongsTo(Status::class);
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
+    }
+
+    public function schoolClass()
+    {
+        return $this->belongsTo(SchoolClass::class, 'current_school_class_id');
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'current_section_id');
+    }
+
+    public function shift()
+    {
+        return $this->belongsTo(Shift::class);
+    }
+
+    public function religion()
+    {
+        return $this->belongsTo(Religion::class);
+    }
+
+    public function guardian()
+    {
+        return $this->belongsTo(Guardian::class);
+    }
+
+    public function addedBy()
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+}

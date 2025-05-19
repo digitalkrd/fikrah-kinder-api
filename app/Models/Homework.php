@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Homework extends Model
+{
+    /** @use HasFactory<\Database\Factories\HomeworkFactory> */
+    use HasFactory;
+
+    protected $table = 'homeworks';
+
+    protected $fillable = [
+        'title',
+        'school_class_id',
+        'section_id',
+        'subject_id',
+        'start_date',
+        'end_date',
+        'mark',
+        'description',
+        'added_by'
+    ];
+
+    public function schoolClass()
+    {
+        return $this->belongsTo(SchoolClass::class);
+    }
+
+    public function section()
+    {
+        return $this->belongsTo(Section::class, 'section_id');
+    }
+
+    public function subject()
+    {
+        return $this->belongsTo(Subject::class, 'subject_id');
+    }
+
+    public function addedBy()
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+}

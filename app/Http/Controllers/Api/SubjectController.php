@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\Subject;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Validator;
+
+class SubjectController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request)
+    {
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+
+        $subjects = Subject::query()
+            ->with(['status:id,name', 'addedBy:id,name'])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('name', 'like', "%$search%")
+            )
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return ApiResponseService::success($subjects, 'Subjects fetched successfully');
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255|unique:subjects,name',
+            'status_id' => 'required|exists:statuses,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+        $data['added_by'] = $request->user()->id;
+
+        $subject = Subject::create($data);
+
+        return ApiResponseService::success($subject, 'Subject created successfully');
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        $subject = Subject::with(['status:id,name', 'addedBy:id,name'])->findOrFail($id);
+
+        return ApiResponseService::success($subject, 'Subject retrieved successfully');
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        $subject = Subject::findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'name' => ['required', 'string', 'max:255', Rule::unique('subjects', 'name')->ignore($subject->id)],
+            'status_id' => 'required|exists:statuses,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $subject->update($validator->validated());
+
+        return ApiResponseService::success($subject, 'Subject updated successfully');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        $subject = Subject::findOrFail($id);
+        $subject->delete();
+
+        return ApiResponseService::success(null, 'Subject deleted successfully');
+    }
+}

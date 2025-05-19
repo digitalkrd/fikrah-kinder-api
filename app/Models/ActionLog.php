@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class ActionLog extends Model
+{
+    /** @use HasFactory<\Database\Factories\ActionLogFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'student_id',
+        'old_data',
+        'new_data',
+        'action',
+        'note',
+        'added_by',
+    ];
+
+    protected $casts = [
+        'old_data' => 'array',
+        'new_data' => 'array',
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function student()
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    public function addedBy()
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+}

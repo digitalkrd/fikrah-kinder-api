@@ -156,7 +156,7 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
         Route::delete('{id}', 'destroy');
     });
 
-    Route::controller(StaffController::class)->prefix('staff')->group(function () {
+    Route::controller(StaffController::class)->prefix('staffs')->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{id}', 'show');

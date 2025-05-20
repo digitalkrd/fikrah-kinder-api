@@ -2,48 +2,172 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Models\Staff;
+use Illuminate\Support\Arr;
+use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Enum;
+use Illuminate\Support\Facades\Validator;
 
 class StaffController extends Controller
 {
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        //
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+
+        $staffs = Staff::query()
+            ->with(['user:id,name,phone_number,email', 'department:id,name', 'status:id,name', 'addedBy:id,name'])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('full_name', 'like', "%$search%")
+                    ->orWhere('type', 'like', "%$search%")
+            )
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return ApiResponseService::success($staffs, 'Staffs fetched successfully');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        //
+        $validator = Validator::make($request->all(), [
+            // User fields
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|unique:users,email',
+            'phone_number' => 'required|string|max:20|unique:users,phone_number',
+            'password' => 'required|string|min:6',
+
+            // Staff fields
+            'department_id' => 'required|exists:departments,id',
+            'full_name' => 'required|string|max:255',
+            'gender' => 'required|in:male,female,other',
+            'start_date' => 'required|date',
+            'birth_date' => 'required|date|before:today',
+            'address' => 'required|string|max:500',
+            'marital_status' => 'required|string',
+            'status_id' => 'required|exists:statuses,id',
+            'salary' => 'required|numeric|min:0',
+            'type' => ['required', new Enum(StaffTypeEnum::class)],
+            'employment_type' => 'nullable|string|max:100',
+            'certificate' => 'nullable|string|max:255',
+            'specialty' => 'nullable|string|max:255',
+            'nationality' => 'required|string|max:100',
+            'blood_group' => 'required|string|max:5',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $user = User::create([
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone_number' => $data['phone_number'],
+            'password' => Hash::make($data['password']),
+        ]);
+
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+
+        $data['user_id'] = $user->id;
+        $data['added_by'] = $request->user()->id;
+
+        $staff = Staff::create($data);
+
+        return ApiResponseService::success($staff, 'Staff and user created successfully');
     }
+
 
     /**
      * Display the specified resource.
      */
     public function show(string $id)
     {
-        //
+        $staff = Staff::with(['user:id,name,phone_number,email', 'department:id,name', 'status:id,name', 'addedBy:id,name'])->findOrFail($id);
+
+        return ApiResponseService::success($staff, 'Staff retrieved successfully');
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+
+    public function update(Request $request, $id)
     {
-        //
+        $staff = Staff::findOrFail($id);
+        $user = $staff->user;
+
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|max:255',
+            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
+            'password' => 'nullable|string|min:6',
+            // Staff fields
+            'department_id' => 'required|exists:departments,id',
+            'full_name' => 'required|string|max:255',
+            'gender' => 'required|in:male,female,other',
+            'start_date' => 'required|date',
+            'birth_date' => 'required|date|before:today',
+            'address' => 'required|string|max:500',
+            'marital_status' => 'required|string',
+            'status_id' => 'required|exists:statuses,id',
+            'salary' => 'required|numeric|min:0',
+            'type' => ['required', new Enum(StaffTypeEnum::class)],
+            'employment_type' => 'nullable|string|max:100',
+            'certificate' => 'nullable|string|max:255',
+            'specialty' => 'nullable|string|max:255',
+            'nationality' => 'required|string|max:100',
+            'blood_group' => 'required|string|max:5',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $userData = Arr::only($data, ['name', 'email', 'phone_number']);
+        if (!empty($data['password'])) {
+            $userData['password'] = Hash::make($data['password']);
+        }
+
+        if (!empty($userData)) {
+            $user->update($userData);
+        }
+
+        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+        $staff->update($staffData);
+
+        return ApiResponseService::success($staff->fresh(), 'Staff updated successfully');
     }
+
 
     /**
      * Remove the specified resource from storage.
      */
     public function destroy(string $id)
     {
-        //
+        $staff = Staff::with('user')->findOrFail($id);
+        $user = $staff->user;
+
+        $staff->delete();
+
+        if ($user) {
+            $user->delete();
+        }
+
+        return ApiResponseService::success(null, 'Staff deleted successfully');
     }
 }

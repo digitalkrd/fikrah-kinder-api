@@ -28,7 +28,7 @@ class ActivityController extends Controller
                     ->orWhere('name', 'like', "%$search%")
                     ->orWhere('mark', 'like', "%$search%")
             )
-            ->orderByDesc('created_at')
+            ->orderBy('sort')
             ->paginate($perPage);
 
         return ApiResponseService::success($activities, 'Activities fetched successfully');

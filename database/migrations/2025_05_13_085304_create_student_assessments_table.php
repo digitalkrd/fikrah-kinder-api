@@ -16,10 +16,7 @@ return new class extends Migration
             $table->unsignedBigInteger('school_id')->index();
             $table->unsignedBigInteger('department_id')->index();
             $table->unsignedBigInteger('student_id')->index();
-            $table->unsignedBigInteger('subject_id')->index();
-            $table->string('status');
             $table->date('date');
-            $table->text('note')->nullable();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();

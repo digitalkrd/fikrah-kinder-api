@@ -22,6 +22,7 @@ use App\Http\Controllers\Api\{
     StaffController,
     StatusController,
     StudentController,
+    StudentAssessmentController,
     SubjectController
 };
 
@@ -165,6 +166,14 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
     });
 
     Route::controller(StudentController::class)->prefix('students')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('{id}', 'show');
+        Route::post('{id}', 'update');
+        Route::delete('{id}', 'destroy');
+    });
+
+    Route::controller(StudentAssessmentController::class)->prefix('student-assesments')->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{id}', 'show');

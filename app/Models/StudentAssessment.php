@@ -41,6 +41,11 @@ class StudentAssessment extends BaseModel
         return $this->belongsTo(Subject::class);
     }
 
+    public function assessmentDetails()
+    {
+        return $this->hasMany(AssessmentDetail::class);
+    }
+
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by');

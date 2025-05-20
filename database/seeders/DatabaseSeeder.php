@@ -11,6 +11,7 @@ use App\Models\{
     User,
     ActionLog,
     Activity,
+    AssessmentDetail,
     Attendance,
     ClassSection,
     Department,
@@ -78,6 +79,7 @@ class DatabaseSeeder extends Seeder
         Student::factory(20)->create();
         StudentActivity::factory(15)->create();
         StudentAssessment::factory(15)->create();
+        AssessmentDetail::factory(20)->create();
         StudentClassSubject::factory(20)->create();
         Subject::factory(10)->create();
     }

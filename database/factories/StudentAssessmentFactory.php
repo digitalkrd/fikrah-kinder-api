@@ -26,10 +26,7 @@ class StudentAssessmentFactory extends Factory
             'school_id' => School::inRandomOrder()->value('id') ?? School::factory(),
             'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
             'student_id' => Student::inRandomOrder()->value('id') ?? Student::factory(),
-            'subject_id' => Subject::inRandomOrder()->value('id') ?? Subject::factory(),
-            'status' => $this->faker->randomElement(['good', 'satisfactory', 'failed']),
             'date' => $this->faker->date(),
-            'note' => $this->faker->optional()->sentence,
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];
     }

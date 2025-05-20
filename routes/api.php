@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\{
     SettingController,
     ShiftController,
     StaffController,
+    StatusController,
     StudentController,
     SubjectController
 };
@@ -177,5 +178,9 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
         Route::get('{id}', 'show');
         Route::post('{id}', 'update');
         Route::delete('{id}', 'destroy');
+    });
+
+    Route::controller(StatusController::class)->prefix('statuses')->group(function () {
+        Route::get('/', 'index');
     });
 });

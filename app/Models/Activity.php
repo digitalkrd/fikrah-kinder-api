@@ -13,6 +13,7 @@ class Activity extends BaseModel
     protected $fillable = [
         'name',
         'mark',
+        'sort',
         'semester_id',
         'added_by'
     ];

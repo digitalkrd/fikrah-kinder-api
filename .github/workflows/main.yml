@@ -1,0 +1,22 @@
+name: remote ssh command
+
+on: [push]
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: executing remote ssh commands using password
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{secrets.host}}
+          username: ${{secrets.user}}
+          password: ${{secrets.password}}
+          port: 22
+          script: |
+            cd /home/api-saas/public_html
+            git pull origin main
+            # composer install
+            # php artisan migrate
+            php artisan optimize:clear

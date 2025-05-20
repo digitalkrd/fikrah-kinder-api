@@ -12,7 +12,7 @@ jobs:
         with:
           host: ${{secrets.host}}
           username: ${{secrets.user}}
-          password: ${{secrets.password}}
+          key: ${{secrets.SSH_PRIVATE_KEY}}
           port: 22
           script: |
             cd /home/api-saas/public_html

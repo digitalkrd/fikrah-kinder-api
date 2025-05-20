@@ -15,7 +15,7 @@ jobs:
           password: ${{secrets.password}}
           port: 22
           script: |
-            cd /home/shipping/public_html
+            cd /home/api-saas/public_html
             git pull origin main
             # composer install
             # php artisan migrate

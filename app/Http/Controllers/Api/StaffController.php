@@ -46,7 +46,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
-            'password' => 'required|string|min:6',
+            'password' => 'required|string|min:8',
 
             // Staff fields
             'department_id' => 'required|exists:departments,id',
@@ -113,7 +113,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
-            'password' => 'nullable|string|min:6',
+            'password' => 'nullable|string|min:8',
             // Staff fields
             'department_id' => 'required|exists:departments,id',
             'full_name' => 'required|string|max:255',

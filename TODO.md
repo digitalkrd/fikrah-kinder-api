@@ -4,8 +4,6 @@
 
 -  Create **Attendance** functionality
 
-- Create **Guardian CRUD**
-
 - [ ] Create **Student CRUD**
 
 - [ ] Create **Notification CRUD**

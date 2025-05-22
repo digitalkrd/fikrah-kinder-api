@@ -2,10 +2,6 @@
 
 ---
 
--  Create **Attendance** functionality
-
-- [ ] Create **Notification CRUD**
-
 ---
 
 - [ ] Create **Service Class** for:

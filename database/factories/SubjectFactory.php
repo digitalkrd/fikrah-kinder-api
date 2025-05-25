@@ -20,6 +20,7 @@ class SubjectFactory extends Factory
     {
         return [
             'name' => $this->faker->unique()->word(),
+            'credit' => $this->faker->optional()->numberBetween(1, 5),
             'status_id' => Status::inRandomOrder()->value('id'),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];

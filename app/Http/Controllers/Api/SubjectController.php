@@ -40,6 +40,7 @@ class SubjectController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:subjects,name',
+            'credit' => 'nullable|numeric',
             'status_id' => 'required|exists:statuses,id',
         ]);
 
@@ -74,6 +75,7 @@ class SubjectController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('subjects', 'name')->ignore($subject->id)],
+            'credit' => 'nullable|numeric',
             'status_id' => 'required|exists:statuses,id',
         ]);
 

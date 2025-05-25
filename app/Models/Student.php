@@ -82,4 +82,9 @@ class Student extends BaseModel
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+    public function classSubjects()
+    {
+        return $this->hasMany(StudentClassSubject::class);
+    }
 }

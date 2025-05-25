@@ -10,10 +10,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use App\Services\StudentService;
 use Illuminate\Validation\Rule;
 
 class StudentController extends Controller
 {
+
+    public function __construct(protected StudentService $studentService) {}
     /**
      * Display a listing of the resource.
      */
@@ -100,7 +103,16 @@ class StudentController extends Controller
      */
     public function show(string $id)
     {
-        $student = Student::with(['user:id,name,email,phone_number', 'guardian:id,full_name,job,kinship', 'schoolClass:id,name', 'section:id,name', 'department:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $student = Student::with([
+            'user:id,name,email,phone_number',
+            'guardian:id,full_name,job,kinship',
+            'schoolClass:id,name',
+            'section:id,name',
+            'department:id,name',
+            'addedBy:id,name',
+            'classSubjects.schoolClass:id,name',
+            'classSubjects.subject:id,name',
+        ])->findOrFail($id);
         return ApiResponseService::success($student, 'Student retrieved successfully');
     }
 
@@ -177,5 +189,98 @@ class StudentController extends Controller
         }
 
         return ApiResponseService::success(null, 'Student deleted successfully');
+    }
+
+    public function assignToClass(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'exists:students,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->studentService->assignStudentsToClasses(
+            $data['student_ids'],
+            $data['school_class_id'],
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Students assigned to class successfully.');
+    }
+
+    public function assignToSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'exists:students,id',
+            'subject_ids' => 'required|array|min:1',
+            'subject_ids.*' => 'exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->studentService->assignStudentsToSubjects(
+            $data['student_ids'],
+            $data['subject_ids'],
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Subjects assigned to students successfully.');
+    }
+
+    public function removeClasses(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'exists:students,id',
+            'school_class_ids' => 'required|array|min:1',
+            'school_class_ids.*' => 'exists:school_classes,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->studentService->removeClassesFromStudents(
+            $data['student_ids'],
+            $data['school_class_ids']
+        );
+
+        return ApiResponseService::success([], 'Classes removed from students successfully.');
+    }
+
+    public function removeSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_ids' => 'required|array|min:1',
+            'student_ids.*' => 'exists:students,id',
+            'subject_ids' => 'required|array|min:1',
+            'subject_ids.*' => 'exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->studentService->removeSubjectsFromStudents(
+            $data['student_ids'],
+            $data['subject_ids']
+        );
+
+        return ApiResponseService::success([], 'Subjects removed from students successfully.');
     }
 }

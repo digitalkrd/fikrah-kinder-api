@@ -51,4 +51,9 @@ class Staff extends BaseModel
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+    public function classSubjects()
+    {
+        return $this->hasMany(StaffClassSubject::class);
+    }
 }

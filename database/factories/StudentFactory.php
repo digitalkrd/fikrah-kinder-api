@@ -25,7 +25,7 @@ class StudentFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id' => User::inRandomOrder()->value('id') ?? User::factory(),
+            'user_id' => User::factory(),
             'full_name_as_passport' => $this->faker->name(),
             'record_page_number' => $this->faker->unique()->numerify('PG###'),
             'student_code' => $this->faker->unique()->numerify('STU#####'),

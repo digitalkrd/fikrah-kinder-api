@@ -21,7 +21,8 @@ class StaffFactory extends Factory
     public function definition(): array
     {
         return [
-            'user_id' => User::inRandomOrder()->value('id') ?? User::factory(),
+            //'user_id' => User::inRandomOrder()->value('id') ?? User::factory(),
+            'user_id' => User::factory(),
             'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
             'full_name' => $this->faker->name(),
             'gender' => $this->faker->randomElement(['Male', 'Female']),

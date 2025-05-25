@@ -18,7 +18,7 @@ return new class extends Migration
             $table->unsignedBigInteger('staff_id')->index();
             $table->unsignedBigInteger('school_class_id')->index()->nullable();
             $table->unsignedBigInteger('section_id')->index()->nullable();
-            $table->unsignedBigInteger('subject_id')->index();
+            $table->unsignedBigInteger('subject_id')->index()->nullable();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();

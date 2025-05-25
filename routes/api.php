@@ -158,6 +158,10 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
     });
 
     Route::controller(StaffController::class)->prefix('staffs')->group(function () {
+        Route::post('assign-to-classes', 'assignToClasses');
+        Route::post('assign-to-subjects', 'assignToSubjects');
+        Route::post('remove-classes', 'removeClasses');
+        Route::post('remove-subjects', 'removeSubjects');
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{id}', 'show');
@@ -166,6 +170,10 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
     });
 
     Route::controller(StudentController::class)->prefix('students')->group(function () {
+        Route::post('assign-to-class', 'assignToClass');
+        Route::post('assign-to-subjects', 'assignToSubjects');
+        Route::post('remove-classes', 'removeClasses');
+        Route::post('remove-subjects', 'removeSubjects');
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{id}', 'show');

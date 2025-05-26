@@ -16,6 +16,7 @@ return new class extends Migration
         Schema::create('guardians', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->index();
+            $table->string('full_name');
             $table->string('address');
             $table->string('job');
             $table->string('kinship');

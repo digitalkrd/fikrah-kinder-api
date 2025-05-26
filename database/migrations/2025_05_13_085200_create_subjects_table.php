@@ -16,6 +16,7 @@ return new class extends Migration
         Schema::create('subjects', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->decimal('credit')->nullable();
             $table->smallInteger('status_id')->index();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();

@@ -10,12 +10,14 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use App\Services\StaffService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Validator;
 
 class StaffController extends Controller
 {
+    public function __construct(protected StaffService $staffService) {}
     /**
      * Display a listing of the resource.
      */
@@ -95,7 +97,15 @@ class StaffController extends Controller
      */
     public function show(string $id)
     {
-        $staff = Staff::with(['user:id,name,phone_number,email', 'department:id,name', 'status:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $staff = Staff::with([
+            'user:id,name,phone_number,email',
+            'department:id,name',
+            'status:id,name',
+            'addedBy:id,name',
+            'classSubjects.schoolClass:id,name',
+            'classSubjects.section:id,name',
+            'classSubjects.subject:id,name',
+        ])->findOrFail($id);
 
         return ApiResponseService::success($staff, 'Staff retrieved successfully');
     }
@@ -169,5 +179,105 @@ class StaffController extends Controller
         }
 
         return ApiResponseService::success(null, 'Staff deleted successfully');
+    }
+
+    public function assignToClasses(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'staff_ids' => 'required|array|min:1',
+            'staff_ids.*' => 'exists:staffs,id',
+            'school_class_ids' => 'required|array|min:1',
+            'school_class_ids.*' => 'required|exists:school_classes,id',
+            'section_ids' => 'required|array|min:1',
+            'section_ids.*' => 'exists:sections,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->staffService->assignStaffToClasses(
+            $data['staff_ids'],
+            $data['school_class_ids'],
+            $data['section_ids'],
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Staff assigned to class successfully.');
+    }
+
+    public function assignToSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'staff_ids' => 'required|array|min:1',
+            'staff_ids.*' => 'exists:staffs,id',
+            'subject_ids' => 'required|array|min:1',
+            'subject_ids.*' => 'exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->staffService->assignStaffToSubjects(
+            $data['staff_ids'],
+            $data['subject_ids'],
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Subjects assigned to staff successfully.');
+    }
+
+    public function removeClasses(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'staff_ids' => 'required|array|min:1',
+            'staff_ids.*' => 'required|exists:staffs,id',
+            'school_class_ids' => 'required|array|min:1',
+            'school_class_ids.*' => 'required|exists:school_classes,id',
+            'section_ids' => 'required|array|min:1',
+            'section_ids.*' => 'exists:sections,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->staffService->removeClassesFromStaff(
+            $data['staff_ids'],
+            $data['school_class_ids'],
+            $data['section_ids']
+        );
+
+        return ApiResponseService::success([], 'Classes removed from staff successfully.');
+    }
+
+    public function removeSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'staff_ids' => 'required|array|min:1',
+            'staff_ids.*' => 'exists:staffs,id',
+            'subject_ids' => 'required|array|min:1',
+            'subject_ids.*' => 'exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $this->staffService->removeSubjectsFromStaff(
+            $data['staff_ids'],
+            $data['subject_ids']
+        );
+
+        return ApiResponseService::success([], 'Subjects removed from staff successfully.');
     }
 }

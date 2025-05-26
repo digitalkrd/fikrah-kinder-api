@@ -19,6 +19,7 @@ class GuardianFactory extends Factory
     {
         return [
             'user_id'   => User::inRandomOrder()->value('id') ?? User::factory(),
+            'full_name' => $this->faker->name(),
             'address'   => $this->faker->address(),
             'job'       => $this->faker->jobTitle(),
             'kinship'   => $this->faker->randomElement(['Father', 'Mother', 'Uncle', 'Aunt', 'Brother', 'Sister']),

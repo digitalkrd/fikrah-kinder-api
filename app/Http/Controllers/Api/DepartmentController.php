@@ -33,6 +33,16 @@ class DepartmentController extends Controller
         return ApiResponseService::success($departments, 'Departments fetched successfully');
     }
 
+    public function getDepartmentList()
+    {
+        $departments = Department::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($departments, 'Department list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

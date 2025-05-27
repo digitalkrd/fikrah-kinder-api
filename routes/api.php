@@ -64,6 +64,7 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
 
     Route::controller(DepartmentController::class)->prefix('departments')->group(function () {
         Route::get('/', 'index');
+        Route::get('/list', 'getDepartmentList');
         Route::post('/', 'store');
         Route::get('{id}', 'show');
         Route::post('{id}', 'update');

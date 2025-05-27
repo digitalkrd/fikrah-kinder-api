@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Validator;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use App\Services\StudentService;
+use App\Validators\StudentValidator;
 use Illuminate\Validation\Rule;
 
 class StudentController extends Controller
@@ -43,38 +44,7 @@ class StudentController extends Controller
      */
     public function store(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            // User
-            'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'phone_number' => 'required|string|max:20|unique:users,phone_number',
-            'password' => 'required|string|min:6',
-
-            // Student fields
-            'full_name_as_passport' => 'required|string|max:255',
-            'record_page_number' => 'required|string|max:100',
-            'student_code' => 'required|string|max:100|unique:students,student_code',
-            'department_id' => 'required|exists:departments,id',
-            'current_school_class_id' => 'required|exists:school_classes,id',
-            'current_section_id' => 'required|exists:sections,id',
-            'shift_id' => 'required|exists:shifts,id',
-            'birth_date' => 'required|date|before:today',
-            'religion_id' => 'required|exists:religions,id',
-            'gender' => 'required|in:male,female,other',
-            'blood_group' => 'required|string|max:5',
-            'admission_date' => 'required|date',
-            'guardian_id' => 'required|exists:guardians,id',
-            'birth_place' => 'required|string|max:255',
-            'nationality' => 'required|string|max:100',
-            'address' => 'required|string|max:500',
-            'status_id' => 'required|exists:statuses,id',
-            'national_card_number' => 'nullable|string|max:100',
-            'average_mark' => 'nullable|numeric|min:0|max:100',
-            'parwarda_student_code' => 'nullable|string|max:100',
-            'full_name_as_local_id' => 'required|string|max:255',
-            'mother_full_name' => 'nullable|string|max:255',
-            'uniform_size' => 'nullable|string|max:50',
-        ]);
+        $validator = Validator::make($request->all(), StudentValidator::storeStudentRules());
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
@@ -124,36 +94,7 @@ class StudentController extends Controller
         $student = Student::findOrFail($id);
         $user = $student->user;
 
-        $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
-            'password' => 'nullable|string|min:6',
-
-            'full_name_as_passport' => 'required|string|max:255',
-            'record_page_number' => 'required|string|max:100',
-            'student_code' => ['required', 'string', Rule::unique('students', 'student_code')->ignore($student->id)],
-            'department_id' => 'required|exists:departments,id',
-            'current_school_class_id' => 'required|exists:school_classes,id',
-            'current_section_id' => 'required|exists:sections,id',
-            'shift_id' => 'required|exists:shifts,id',
-            'birth_date' => 'required|date|before:today',
-            'religion_id' => 'required|exists:religions,id',
-            'gender' => 'required|in:male,female,other',
-            'blood_group' => 'required|string|max:5',
-            'admission_date' => 'required|date',
-            'guardian_id' => 'required|exists:guardians,id',
-            'birth_place' => 'required|string|max:255',
-            'nationality' => 'required|string|max:100',
-            'address' => 'required|string|max:500',
-            'status_id' => 'required|exists:statuses,id',
-            'national_card_number' => 'nullable|string|max:100',
-            'average_mark' => 'nullable|numeric|min:0|max:100',
-            'parwarda_student_code' => 'nullable|string|max:100',
-            'full_name_as_local_id' => 'required|string|max:255',
-            'mother_full_name' => 'nullable|string|max:255',
-            'uniform_size' => 'nullable|string|max:50',
-        ]);
+        $validator = Validator::make($request->all(), StudentValidator::updateStudentRules($user, $student));
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');

@@ -23,6 +23,7 @@ use App\Http\Controllers\Api\{
     StatusController,
     StudentController,
     StudentAssessmentController,
+    StudentActivityController,
     SubjectController
 };
 
@@ -182,6 +183,14 @@ Route::middleware(['auth:sanctum', 'throttle:200,1'])->group(function () {
     });
 
     Route::controller(StudentAssessmentController::class)->prefix('student-assesments')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store');
+        Route::get('{id}', 'show');
+        Route::post('{id}', 'update');
+        Route::delete('{id}', 'destroy');
+    });
+
+    Route::controller(StudentActivityController::class)->prefix('student-activities')->group(function () {
         Route::get('/', 'index');
         Route::post('/', 'store');
         Route::get('{id}', 'show');

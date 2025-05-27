@@ -13,6 +13,8 @@ class StudentActivity extends BaseModel
     protected $fillable = [
         'student_id',
         'activity_id',
+        'subject_id',
+        'school_class_id',
         'mark',
         'added_by',
     ];
@@ -25,6 +27,16 @@ class StudentActivity extends BaseModel
     public function activity()
     {
         return $this->belongsTo(Activity::class);
+    }
+
+    public function subject()
+    {
+        return $this->belongsTo(Subject::class);
+    }
+
+    public function schoolClass()
+    {
+        return $this->belongsTo(SchoolClass::class);
     }
 
     public function addedBy()

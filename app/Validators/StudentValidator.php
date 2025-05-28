@@ -15,7 +15,10 @@ class StudentValidator
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'password' => 'nullable|string|min:6',
 
-            'full_name_as_passport' => 'required|string|max:255',
+            'full_name' => 'required|array',
+            'full_name.en' => 'required|string|max:255',
+            'full_name.ar' => 'required|string|max:255',
+            'full_name.ckb' => 'required|string|max:255',
             'record_page_number' => 'required|string|max:100',
             'student_code' => ['required', 'string', Rule::unique('students', 'student_code')->ignore($student->id)],
             'department_id' => 'required|exists:departments,id',
@@ -35,13 +38,12 @@ class StudentValidator
             'national_card_number' => 'nullable|string|max:100',
             'average_mark' => 'nullable|numeric|min:0|max:100',
             'parwarda_student_code' => 'nullable|string|max:100',
-            'full_name_as_local_id' => 'required|string|max:255',
             'mother_full_name' => 'nullable|string|max:255',
             'uniform_size' => 'nullable|string|max:50',
         ];
     }
 
-     public static function storeStudentRules(): array
+    public static function storeStudentRules(): array
     {
         return [
             // User
@@ -51,7 +53,10 @@ class StudentValidator
             'password' => 'required|string|min:6',
 
             // Student fields
-            'full_name_as_passport' => 'required|string|max:255',
+            'full_name' => 'required|array',
+            'full_name.en' => 'required|string|max:255',
+            'full_name.ar' => 'required|string|max:255',
+            'full_name.ckb' => 'required|string|max:255',
             'record_page_number' => 'required|string|max:100',
             'student_code' => 'required|string|max:100|unique:students,student_code',
             'department_id' => 'required|exists:departments,id',
@@ -71,7 +76,6 @@ class StudentValidator
             'national_card_number' => 'nullable|string|max:100',
             'average_mark' => 'nullable|numeric|min:0|max:100',
             'parwarda_student_code' => 'nullable|string|max:100',
-            'full_name_as_local_id' => 'required|string|max:255',
             'mother_full_name' => 'nullable|string|max:255',
             'uniform_size' => 'nullable|string|max:50',
         ];

@@ -24,19 +24,19 @@ class StudentActivityController extends Controller
         $activityIds = array_filter((array) $request->input('activity_ids', []));
         $subjectIds = array_filter((array) $request->input('subject_ids', []));
         $schoolClassIds = array_filter((array) $request->input('school_class_ids', []));
-
+        $locale = app()->getLocale();
 
         $activities = StudentActivity::query()
             ->with([
-                'student:id,full_name_as_passport,current_school_class_id',
+                'student:id,full_name,current_school_class_id',
                 'activity:id,name',
                 'subject:id,name',
                 'schoolClass:id,name',
                 'addedBy:id,name',
             ])
-            ->when($search, function ($q) use ($search) {
-                $q->where(function ($query) use ($search) {
-                    $query->whereHas('student', fn($q) => $q->where('full_name_as_passport', 'like', "%$search%"))
+            ->when($search, function ($q) use ($search, $locale) {
+                $q->where(function ($query) use ($search, $locale) {
+                    $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
                         ->orWhereHas('activity', fn($q) => $q->where('name', 'like', "%$search%"))
                         ->orWhere('mark', 'like', "%$search%");
                 });
@@ -86,7 +86,7 @@ class StudentActivityController extends Controller
     public function show(string $id)
     {
         $activity = StudentActivity::with([
-            'student:id,full_name_as_passport,current_school_class_id',
+            'student:id,full_name,current_school_class_id',
             'activity:id,name',
             'subject:id,name',
             'schoolClass:id,name',

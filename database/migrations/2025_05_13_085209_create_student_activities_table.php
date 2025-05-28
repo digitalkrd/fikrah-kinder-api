@@ -17,6 +17,8 @@ return new class extends Migration
             $table->id();
             $table->unsignedBigInteger('student_id')->index();
             $table->unsignedBigInteger('activity_id')->index();
+            $table->unsignedBigInteger('subject_id')->nullable()->index();
+            $table->unsignedBigInteger('school_class_id')->nullable()->index();
             $table->decimal('mark');
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();

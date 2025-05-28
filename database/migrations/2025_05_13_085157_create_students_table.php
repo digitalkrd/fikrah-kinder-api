@@ -16,7 +16,7 @@ return new class extends Migration
         Schema::create('students', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->index();
-            $table->string('full_name_as_passport');
+            $table->json('full_name');
             $table->string('record_page_number');
             $table->string('student_code');
             $table->unsignedBigInteger('department_id')->index();
@@ -36,7 +36,6 @@ return new class extends Migration
             $table->string('national_card_number')->nullable();
             $table->decimal('average_mark')->nullable();
             $table->string('parwarda_student_code')->nullable();
-            $table->string('full_name_as_local_id');
             $table->string('mother_full_name')->nullable();
             $table->string('uniform_size')->nullable();
             $table->unsignedBigInteger('added_by')->index();

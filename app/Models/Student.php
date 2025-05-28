@@ -12,7 +12,7 @@ class Student extends BaseModel
 
     protected $fillable = [
         'user_id',
-        'full_name_as_passport',
+        'full_name',
         'record_page_number',
         'student_code',
         'department_id',
@@ -32,10 +32,13 @@ class Student extends BaseModel
         'national_card_number',
         'average_mark',
         'parwarda_student_code',
-        'full_name_as_local_id',
         'mother_full_name',
         'uniform_size',
         'added_by',
+    ];
+
+    protected $casts = [
+        'full_name' => 'array',
     ];
 
     public function status()

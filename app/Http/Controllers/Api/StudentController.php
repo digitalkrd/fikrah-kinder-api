@@ -25,13 +25,14 @@ class StudentController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $locale = app()->getLocale();
 
         $students = Student::query()
             ->with(['user:id,name,email,phone_number', 'guardian:id,full_name,job,kinship', 'schoolClass:id,name', 'section:id,name', 'department:id,name', 'addedBy:id,name'])
-            ->when($search, function ($q) use ($search) {
+            ->when($search, function ($q) use ($search, $locale) {
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('student_code', 'like', "%$search%")
-                    ->orWhere('full_name_as_passport', 'like', "%$search%");
+                    ->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);

@@ -17,18 +17,19 @@ class StudentAssessmentController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $locale = app()->getLocale();
 
         $assessments = StudentAssessment::query()
             ->with([
                 'school:id,name',
                 'department:id,name',
-                'student:id,full_name_as_passport',
+                'student:id,full_name',
                 'addedBy:id,name',
                 'assessmentDetails.subject:id,name'
             ])
-            ->when($search, function ($query) use ($search) {
+            ->when($search, function ($query) use ($search, $locale) {
                 $query->where('id', 'like', "%$search%")
-                    ->orWhereHas('student', fn($q) => $q->where('full_name_as_passport', 'like', "%$search%"));
+                    ->orWhereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]));
                 //->orWhereHas('assessmentDetails.subject', fn($q3) => $q3->where('name', 'like', "%$search%"));
             })
             ->orderByDesc('created_at')
@@ -89,7 +90,7 @@ class StudentAssessmentController extends Controller
         $assessment = StudentAssessment::with([
             'school:id,name',
             'department:id,name',
-            'student:id,full_name_as_passport',
+            'student:id,full_name',
             'addedBy:id,name',
             'assessmentDetails.subject:id,name'
         ])->findOrFail($id);

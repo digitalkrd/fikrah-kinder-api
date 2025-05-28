@@ -26,7 +26,11 @@ class StudentFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'full_name_as_passport' => $this->faker->name(),
+            'full_name' => [
+                'en' => $this->faker->name(),
+                'ar' => $this->faker->name(),
+                'ckb' => $this->faker->name(),
+            ],
             'record_page_number' => $this->faker->unique()->numerify('PG###'),
             'student_code' => $this->faker->unique()->numerify('STU#####'),
             'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
@@ -46,7 +50,6 @@ class StudentFactory extends Factory
             'national_card_number' => $this->faker->optional()->numerify('#############'),
             'average_mark' => $this->faker->optional()->randomFloat(2, 50, 100),
             'parwarda_student_code' => $this->faker->optional()->numerify('PWD#####'),
-            'full_name_as_local_id' => $this->faker->name(),
             'mother_full_name' => $this->faker->optional()->name('female'),
             'uniform_size' => $this->faker->optional()->randomElement(['S', 'M', 'L', 'XL']),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),

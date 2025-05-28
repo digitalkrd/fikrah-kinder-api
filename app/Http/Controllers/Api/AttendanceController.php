@@ -31,7 +31,7 @@ class AttendanceController extends Controller
         $students = Student::query()
             ->select(
                 'id',
-                'full_name_as_passport',
+                'full_name',
                 'student_code',
                 'current_school_class_id',
                 'current_section_id'
@@ -90,7 +90,7 @@ class AttendanceController extends Controller
      */
     public function show($id)
     {
-        $attendance = Attendance::with(['student:id,full_name_as_passport', 'schoolClass:id,name', 'section:id,name', 'subject:id,name', 'status:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $attendance = Attendance::with(['student:id,full_name', 'schoolClass:id,name', 'section:id,name', 'subject:id,name', 'status:id,name', 'addedBy:id,name'])->findOrFail($id);
 
         return ApiResponseService::success($attendance, 'Attendance retrieved successfully');
     }

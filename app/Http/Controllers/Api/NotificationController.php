@@ -73,7 +73,7 @@ class NotificationController extends Controller
      */
     public function show(string $id)
     {
-        $notification = Notification::with(['school:id,name', 'department:id,name', 'subject:id,name', 'schoolClass:id,name', 'section:id,name', 'student:id,full_name_as_passport', 'addedBy:id,name'])->findOrFail($id);
+        $notification = Notification::with(['school:id,name', 'department:id,name', 'subject:id,name', 'schoolClass:id,name', 'section:id,name', 'student:id,full_name', 'addedBy:id,name'])->findOrFail($id);
 
         return ApiResponseService::success($notification, 'Notification retrieved successfully');
     }

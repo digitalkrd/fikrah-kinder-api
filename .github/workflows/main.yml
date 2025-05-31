@@ -18,5 +18,5 @@ jobs:
             cd /home/api-saas/public_html
             git pull origin main
             # composer install
-            # php artisan migrate
+            php artisan migrate
             php artisan optimize:clear

@@ -8,6 +8,7 @@ use Illuminate\Database\Seeder;
 use App\Enums\StatusEnum;
 
 use App\Models\{
+    AcademicYear,
     User,
     ActionLog,
     Activity,
@@ -82,5 +83,6 @@ class DatabaseSeeder extends Seeder
         AssessmentDetail::factory(20)->create();
         StudentClassSubject::factory(20)->create();
         Subject::factory(10)->create();
+        AcademicYear::factory(2)->create();
     }
 }

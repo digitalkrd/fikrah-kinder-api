@@ -2,42 +2,96 @@
 
 namespace App\Helpers;
 
-use Illuminate\Support\Facades\Storage;
+use App\Models\Attachment;
+use Illuminate\Support\Str;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 class FileUploadHelper
 {
-    public static function uploadSingleImage($image, $folder, $existingFile = null)
-    {
-        // If there is an existing file, delete it
-        if ($existingFile) {
-            $oldImagePath = public_path('upload/' . $folder . '/' . basename($existingFile));
-            if (file_exists($oldImagePath)) {
-                unlink($oldImagePath); // Remove the old image file
-            }
+    /**
+     * Upload a single file and return full metadata including full URL.
+     */
+    public static function uploadAttachment(
+        UploadedFile $file,
+        string $folder, // e.g., "student/attachment"
+        int $addedBy,
+        ?string $attachableType = null,
+        ?int $attachableId = null,
+        ?string $existingFile = null
+    ) {
+        // Ensure the directory exists with 0777
+        $fullPath = storage_path("app/{$folder}");
+        if (!is_dir($fullPath)) {
+            mkdir($fullPath, 0777, true);
         }
 
-        // Generate a custom filename
-        $originalName = pathinfo($image->getClientOriginalName(), PATHINFO_FILENAME);
-        $timestamp = date('Ymd_His');
-        $customName = $originalName . '-' . $timestamp . '.' . $image->getClientOriginalExtension();
+        // Use the public disk to make files accessible via URL
+        $disk = 'public';
 
-        // Move the file to the appropriate folder
-        $image->move(public_path('upload/' . $folder), $customName);
+        // Delete old file if provided
+        if ($existingFile) {
 
-        // Return the URL to the stored image
-        return asset('upload/' . $folder . '/' . $customName);
+            // Extract relative path like students/attachment/foo.jpg
+            $relativePath = str_replace(asset('storage') . '/', '', $existingFile);
+            if (Storage::disk($disk)->exists($relativePath)) {
+                Storage::disk($disk)->delete($relativePath);
+            }
+
+            Attachment::where('file_path', $existingFile)->delete();
+        }
+
+        // Determine attachment type
+        $extension = strtolower($file->getClientOriginalExtension());
+        $attachmentType = $extension === 'pdf' ? 'pdf' : 'image';
+
+        // Generate file name
+        $originalName = pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME);
+        $timestamp = now()->format('Y_m_d_His');
+        $customName = Str::slug($originalName) . '_' . $timestamp . '.' . $extension;
+
+        // Store file (in storage/app/$folder)
+        $storedPath = $file->storeAs($folder, $customName, $disk); // Relative to "storage/app"
+
+        // Public full URL
+        $publicPath = 'storage/' . $storedPath;
+        $fullUrl = asset($publicPath); // Full usable URL for frontend
+
+        return Attachment::create([
+            'attachable_type' => $attachableType,
+            'attachable_id'   => $attachableId,
+            'attachment_type' => $attachmentType,
+            'file_path'       => $fullUrl,
+            'added_by'        => $addedBy,
+        ]);
     }
 
-    public static function uploadMultipleImages($images, $folder)
-    {
-        $uploadedImages = [];
+    /**
+     * Upload multiple files and return metadata for each.
+     */
+    public static function uploadMultipleAttachments(
+        array $files,
+        string $folder,
+        int $addedBy,
+        ?string $attachableType = null,
+        ?int $attachableId = null,
+        array $existingFiles = []
+    ) {
+        $results = [];
 
-        foreach ($images as $image) {
-            // Use the single image upload method for each image
-            $uploadedImages[] = ['url' => self::uploadSingleImage($image, $folder)];
+        foreach ($files as $index => $file) {
+            $existing = $existingFiles[$index] ?? null;
+
+            $results[] = self::uploadAttachment(
+                $file,
+                $folder,
+                $addedBy,
+                $attachableType,
+                $attachableId,
+                $existing
+            );
         }
 
-        return $uploadedImages; // Return an array of image URLs
+        return $results;
     }
 }

@@ -14,6 +14,8 @@ class StudentValidator
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'password' => 'nullable|string|min:6',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
 
             'full_name' => 'required|array',
             'full_name.en' => 'required|string|max:255',
@@ -51,6 +53,9 @@ class StudentValidator
             'email' => 'required|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
             'password' => 'required|string|min:6',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
+
 
             // Student fields
             'full_name' => 'required|array',

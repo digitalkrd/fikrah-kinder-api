@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Models\Student;
+use App\Models\Attachment;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use App\Services\StudentService;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
-use App\Services\StudentService;
 use App\Validators\StudentValidator;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Validator;
 
 class StudentController extends Controller
 {
@@ -28,7 +30,14 @@ class StudentController extends Controller
         $locale = app()->getLocale();
 
         $students = Student::query()
-            ->with(['user:id,name,email,phone_number', 'guardian:id,full_name,job,kinship', 'schoolClass:id,name', 'section:id,name', 'department:id,name', 'addedBy:id,name'])
+            ->with([
+                'user:id,name,email,phone_number',
+                'guardian:id,full_name,job,kinship',
+                'schoolClass:id,name',
+                'section:id,name',
+                'department:id,name',
+                'addedBy:id,name',
+            ])
             ->when($search, function ($q) use ($search, $locale) {
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('student_code', 'like', "%$search%")
@@ -60,13 +69,26 @@ class StudentController extends Controller
             'password' => Hash::make($data['password']),
         ]);
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+        $attachments = $data['attachments'] ?? [];
+
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'attachments']);
         $data['user_id'] = $user->id;
         $data['added_by'] = $request->user()->id;
 
         $student = Student::create($data);
 
-        return ApiResponseService::success($student, 'Student created successfully');
+        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+            $attachments,
+            'students/attachments',
+            $request->user()->id,
+            'App\Models\Student',
+            $student->id,
+        );
+
+        return ApiResponseService::success([
+            'student' => $student,
+            'attachments' => $uploadedAttachments,
+        ], 'Student created successfully');
     }
 
     /**
@@ -83,6 +105,7 @@ class StudentController extends Controller
             'addedBy:id,name',
             'classSubjects.schoolClass:id,name',
             'classSubjects.subject:id,name',
+            'attachments',
         ])->findOrFail($id);
         return ApiResponseService::success($student, 'Student retrieved successfully');
     }
@@ -110,10 +133,25 @@ class StudentController extends Controller
 
         $user->update($userData);
 
-        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+        $attachments = $data['attachments'] ?? [];
+        $existingFiles = $student?->attachments->pluck('file_path')->toArray();
+
+        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'attachments']);
         $student->update($studentData);
 
-        return ApiResponseService::success($student->fresh(), 'Student updated successfully');
+        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+            $attachments,
+            'students/attachments',
+            $request->user()->id,
+            'App\Models\Student',
+            $student->id,
+            $existingFiles
+        );
+
+        return ApiResponseService::success([
+            'student' => $student->fresh(),
+            'attachments' => $uploadedAttachments,
+        ], 'Student updated successfully');
     }
 
     /**

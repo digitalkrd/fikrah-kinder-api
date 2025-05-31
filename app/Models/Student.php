@@ -90,4 +90,9 @@ class Student extends BaseModel
     {
         return $this->hasMany(StudentClassSubject::class);
     }
+
+    public function attachments()
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
 }

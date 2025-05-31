@@ -3,6 +3,7 @@
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\{
+    AcademicYearController,
     ActionLogController,
     ActivityController,
     AttendanceController,
@@ -201,6 +202,14 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(SubjectController::class)->prefix('subjects')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('{id}', 'show');
+            Route::post('{id}', 'update');
+            Route::delete('{id}', 'destroy');
+        });
+
+        Route::controller(AcademicYearController::class)->prefix('academic-years')->group(function () {
             Route::get('/', 'index');
             Route::post('/', 'store');
             Route::get('{id}', 'show');

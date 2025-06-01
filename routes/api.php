@@ -123,6 +123,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SchoolController::class)->prefix('schools')->group(function () {
             Route::get('/', 'index');
+            Route::get('/list', 'getSchoolList');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
             Route::post('{id}', 'update');

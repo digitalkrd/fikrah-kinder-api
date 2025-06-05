@@ -29,7 +29,7 @@ return new class extends Migration
             $table->string('gender');
             $table->string('blood_group');
             $table->date('admission_date');
-            $table->unsignedBigInteger('guardian_id')->index();
+            $table->unsignedBigInteger('guardian_id')->nullable()->index();
             $table->string('birth_place');
             $table->string('nationality');
             $table->string('address');

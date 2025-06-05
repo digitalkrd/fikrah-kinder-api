@@ -20,7 +20,7 @@ class DepartmentController extends Controller
         $search = $request->get('search');
 
         $departments = Department::query()
-            ->with(['school:id,name', 'addedBy:id,name'])
+            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -51,6 +51,7 @@ class DepartmentController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:departments,name',
             'school_id' => 'required|exists:schools,id',
+            'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {
@@ -70,7 +71,7 @@ class DepartmentController extends Controller
      */
     public function show(string $id)
     {
-        $department = Department::with(['school:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $department = Department::with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])->findOrFail($id);
 
         return ApiResponseService::success($department, 'Department retrieved successfully');
     }
@@ -85,6 +86,7 @@ class DepartmentController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
             'school_id' => 'required|exists:schools,id',
+            'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {

@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AcademicContext;
 use App\Models\User;
 use App\Models\Semester;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,8 +22,8 @@ class ActivityFactory extends Factory
         return [
             'name' => $this->faker->word,
             'mark' => $this->faker->randomFloat(2, 1, 100),
-             'sort' => $this->faker->numberBetween(1, 10),
-            'semester_id' => Semester::inRandomOrder()->value('id') ?? Semester::factory(),
+            'sort' => $this->faker->numberBetween(1, 10),
+            'academic_context_id' => AcademicContext::inRandomOrder()->value('id') ?? AcademicContext::factory(),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];
     }

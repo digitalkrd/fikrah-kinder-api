@@ -13,9 +13,8 @@ return new class extends Migration
     {
         Schema::create('student_assessments', function (Blueprint $table) {
             $table->id();
-            $table->unsignedBigInteger('school_id')->index();
-            $table->unsignedBigInteger('department_id')->index();
             $table->unsignedBigInteger('student_id')->index();
+            $table->unsignedBigInteger('academic_context_id')->nullable()->index();
             $table->date('date');
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();

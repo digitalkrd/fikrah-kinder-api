@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('name');
             $table->unsignedBigInteger('school_id')->index();
+            $table->unsignedBigInteger('academic_year_id')->nullable()->index();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();

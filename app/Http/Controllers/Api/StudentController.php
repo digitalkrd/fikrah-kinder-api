@@ -35,6 +35,7 @@ class StudentController extends Controller
                 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
+                'school:id,name',
                 'department:id,name',
                 'addedBy:id,name',
             ])
@@ -101,10 +102,15 @@ class StudentController extends Controller
             'guardian:id,full_name,job,kinship',
             'schoolClass:id,name',
             'section:id,name',
+            'school:id,name',
             'department:id,name',
             'addedBy:id,name',
-            'classSubjects.schoolClass:id,name',
-            'classSubjects.subject:id,name',
+            'classSubjects.academicContext.schoolClass:id,name',
+            'classSubjects.academicContext.section:id,name',
+            'classSubjects.academicContext.subject:id,name',
+            'classSubjects.academicContext.school:id,name',
+            'classSubjects.academicContext.academicYear:id,title',
+            'classSubjects.academicContext.department:id,name',
             'attachments',
         ])->findOrFail($id);
         return ApiResponseService::success($student, 'Student retrieved successfully');
@@ -170,6 +176,38 @@ class StudentController extends Controller
 
         return ApiResponseService::success(null, 'Student deleted successfully');
     }
+
+    public function assignClassAndSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'required|exists:semesters,id',
+            'students' => 'required|array|min:1',
+            'students.*.student_id' => 'required|exists:students,id',
+            'students.*.school_class_id' => 'required|exists:school_classes,id',
+            'students.*.section_id' => 'required|exists:sections,id',
+            'students.*.subject_ids' => 'required|array|min:1',
+            'students.*.subject_ids.*' => 'exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $filters = [
+            'semester_id' => $data['semester_id'],
+        ];
+
+        $this->studentService->assignStudentsToClassAndSubjects(
+            $data['students'],
+            $filters,
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Students assigned to class and subjects successfully.');
+    }
+
 
     public function assignToClass(Request $request)
     {

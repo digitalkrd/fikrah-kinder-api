@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Student;
+use App\Models\Department;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use App\Models\StudentAssessment;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -21,8 +24,11 @@ class StudentAssessmentController extends Controller
 
         $assessments = StudentAssessment::query()
             ->with([
-                'school:id,name',
-                'department:id,name',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
                 'student:id,full_name',
                 'addedBy:id,name',
                 'assessmentDetails.subject:id,name'
@@ -44,7 +50,7 @@ class StudentAssessmentController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'school_id' => 'required|exists:schools,id',
+            'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'student_id' => 'required|exists:students,id',
             'date' => 'required|date',
@@ -59,11 +65,26 @@ class StudentAssessmentController extends Controller
         }
 
         $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        $student = Student::query()
+            ->select('id', 'current_school_class_id', 'current_section_id')
+            ->where('id', $data['student_id'])
+            ->first();
+
+        $academicContext = AcademicContext::create([
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+            'school_class_id' => $student->current_school_class_id,
+            'section_id' => $student->current_section_id,
+        ]);
+
         $userId = $request->user()->id;
 
         $studentAssessment = StudentAssessment::create([
-            'school_id' => $data['school_id'],
-            'department_id' => $data['department_id'],
+            'academic_context_id' => $academicContext->id,
             'student_id' => $data['student_id'],
             'date' => $data['date'],
             'added_by' => $userId,
@@ -88,8 +109,12 @@ class StudentAssessmentController extends Controller
     public function show(string $id)
     {
         $assessment = StudentAssessment::with([
-            'school:id,name',
-            'department:id,name',
+            'academicContext.academicYear:id,title',
+            'academicContext.school:id,name',
+            'academicContext.department:id,name',
+            'academicContext.semester:id,name',
+            'academicContext.schoolClass:id,name',
+            'academicContext.section:id,name',
             'student:id,full_name',
             'addedBy:id,name',
             'assessmentDetails.subject:id,name'
@@ -104,7 +129,7 @@ class StudentAssessmentController extends Controller
     public function update(Request $request, string $id)
     {
         $validator = Validator::make($request->all(), [
-            'school_id' => 'required|exists:schools,id',
+            'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'student_id' => 'required|exists:students,id',
             'date' => 'required|date',
@@ -119,6 +144,11 @@ class StudentAssessmentController extends Controller
         }
 
         $data = $validator->validated();
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        $student = Student::query()
+            ->select('id', 'current_school_class_id', 'current_section_id')
+            ->where('id', $data['student_id'])
+            ->first();
         $userId = $request->user()->id;
 
         // Find the existing student assessment header
@@ -126,12 +156,21 @@ class StudentAssessmentController extends Controller
 
         // Update header fields
         $studentAssessment->update([
-            'school_id' => $data['school_id'],
-            'department_id' => $data['department_id'],
             'student_id' => $data['student_id'],
             'date' => $data['date'],
             'added_by' => $userId,
         ]);
+
+        AcademicContext::query()
+            ->where('id', $studentAssessment->academic_context_id)
+            ->update([
+                'school_id' => $department->school_id,
+                'academic_year_id' => $department->academic_year_id,
+                'semester_id' => $data['semester_id'],
+                'department_id' => $data['department_id'],
+                'school_class_id' => $student->current_school_class_id,
+                'section_id' => $student->current_section_id,
+            ]);
 
         $subjectIdsInRequest = collect($data['assessments'])->pluck('subject_id')->toArray();
 

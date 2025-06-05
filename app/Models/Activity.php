@@ -14,13 +14,18 @@ class Activity extends BaseModel
         'name',
         'mark',
         'sort',
-        'semester_id',
-        'added_by'
+        //'semester_id',
+        'academic_context_id',
+        'added_by',
     ];
 
-    public function semester()
+    // public function semester()
+    // {
+    //     return $this->belongsTo(Semester::class, 'semester_id');
+    // }
+    public function academicContext()
     {
-        return $this->belongsTo(Semester::class, 'semester_id');
+        return $this->belongsTo(AcademicContext::class);
     }
 
     public function addedBy()

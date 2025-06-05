@@ -14,7 +14,6 @@ class Staff extends BaseModel
 
     protected $fillable = [
         'user_id',
-        'department_id',
         'full_name',
         'gender',
         'start_date',
@@ -42,10 +41,16 @@ class Staff extends BaseModel
         return $this->belongsTo(User::class);
     }
 
-    public function department()
+    public function departments()
     {
-        return $this->belongsTo(Department::class);
+        return $this->belongsToMany(Department::class, 'department_staff');
     }
+
+    public function schools()
+    {
+        return $this->belongsToMany(School::class, 'school_staff');
+    }
+
 
     public function addedBy()
     {

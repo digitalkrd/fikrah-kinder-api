@@ -3,10 +3,55 @@
 namespace App\Services;
 
 use App\Models\Student;
+use App\Models\AcademicContext;
 use App\Models\StudentClassSubject;
 
 class StudentService
 {
+
+    public function assignStudentsToClassAndSubjects(array $students, array $filters, int $addedBy): void
+    {
+        $semesterId = $filters['semester_id'];
+
+        foreach ($students as $studentData) {
+            $studentId = $studentData['student_id'];
+            $schoolClassId = $studentData['school_class_id'];
+            $sectionId = $studentData['section_id'];
+            $subjectIds = $studentData['subject_ids'];
+
+            $student = Student::with('department')->find($studentId);
+            $departmentId = $student->department_id;
+            $schoolId = $student->department?->school_id;
+            $academicYearId = $student->department?->academic_year_id;
+
+            foreach ($subjectIds as $subjectId) {
+                // Step 1: Create or get academic context
+                $academicContext = AcademicContext::firstOrCreate(
+                    [
+                        'school_id' => $schoolId,
+                        'academic_year_id' => $academicYearId,
+                        'department_id' => $departmentId,
+                        'school_class_id' => $schoolClassId,
+                        'section_id' => $sectionId,
+                        'semester_id' => $semesterId,
+                        'subject_id' => $subjectId,
+                    ]
+                );
+
+                // Step 2: Create or update student_class_subjects
+                StudentClassSubject::updateOrCreate(
+                    [
+                        'student_id' => $studentId,
+                        'academic_context_id' => $academicContext->id,
+                    ],
+                    [
+                        'added_by' => $addedBy,
+                    ]
+                );
+            }
+        }
+    }
+
     public function assignStudentsToClasses(array $studentIds, int $classId, int $addedBy): void
     {
         foreach ($studentIds as $studentId) {

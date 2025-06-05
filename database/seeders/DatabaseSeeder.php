@@ -8,6 +8,7 @@ use Illuminate\Database\Seeder;
 use App\Enums\StatusEnum;
 
 use App\Models\{
+    AcademicContext,
     AcademicYear,
     User,
     ActionLog,
@@ -75,13 +76,19 @@ class DatabaseSeeder extends Seeder
         Semester::factory(2)->create();
         Setting::factory(1)->create();
         Shift::factory(3)->create();
-        Staff::factory(10)->create();
-        StaffClassSubject::factory(20)->create();
+        Staff::factory()->count(10)->create()->each(function ($staff) {
+            $departmentIds = Department::inRandomOrder()->take(rand(1, 3))->pluck('id');
+            $schoolIds = School::inRandomOrder()->take(rand(1, 2))->pluck('id');
+            $staff->departments()->attach($departmentIds);
+            $staff->schools()->attach($schoolIds);
+        });
+
+        StaffClassSubject::factory(10)->create();
         Student::factory(20)->create();
         StudentActivity::factory(15)->create();
-        StudentAssessment::factory(15)->create();
-        AssessmentDetail::factory(20)->create();
-        StudentClassSubject::factory(20)->create();
+        StudentAssessment::factory(5)->create();
+        AssessmentDetail::factory(10)->create();
+        StudentClassSubject::factory(10)->create();
         Subject::factory(10)->create();
         AcademicYear::factory(2)->create();
     }

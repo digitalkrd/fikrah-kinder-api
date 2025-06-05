@@ -13,12 +13,13 @@ class Notification extends BaseModel
     protected $fillable = [
         'title',
         'body',
-        'school_id',
-        'department_id',
-        'subject_id',
-        'section_id',
-        'school_class_id',
+        // 'school_id',
+        // 'department_id',
+        // 'subject_id',
+        // 'section_id',
+        // 'school_class_id',
         'student_id',
+        'academic_context_id',
         'added_by',
     ];
 
@@ -27,29 +28,34 @@ class Notification extends BaseModel
         'body' => 'array',
     ];
 
-    public function school()
-    {
-        return $this->belongsTo(School::class);
-    }
+    // public function school()
+    // {
+    //     return $this->belongsTo(School::class);
+    // }
 
-    public function department()
-    {
-        return $this->belongsTo(Department::class);
-    }
+    // public function department()
+    // {
+    //     return $this->belongsTo(Department::class);
+    // }
 
-    public function subject()
-    {
-        return $this->belongsTo(Subject::class);
-    }
+    // public function subject()
+    // {
+    //     return $this->belongsTo(Subject::class);
+    // }
 
-    public function section()
-    {
-        return $this->belongsTo(Section::class);
-    }
+    // public function section()
+    // {
+    //     return $this->belongsTo(Section::class);
+    // }
 
-    public function schoolClass()
+    // public function schoolClass()
+    // {
+    //     return $this->belongsTo(SchoolClass::class);
+    // }
+
+    public function academicContext()
     {
-        return $this->belongsTo(SchoolClass::class);
+        return $this->belongsTo(AcademicContext::class);
     }
 
     public function student()

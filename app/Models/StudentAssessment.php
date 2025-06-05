@@ -11,35 +11,41 @@ class StudentAssessment extends BaseModel
     use HasFactory;
 
     protected $fillable = [
-        'school_id',
-        'department_id',
+        // 'school_id',
+        // 'department_id',
         'student_id',
-        'subject_id',
-        'status',
+        //'subject_id',
+        'academic_context_id',
+        // 'status',
         'date',
-        'note',
+        // 'note',
         'added_by',
     ];
 
-    public function school()
-    {
-        return $this->belongsTo(School::class);
-    }
+    // public function school()
+    // {
+    //     return $this->belongsTo(School::class);
+    // }
 
-    public function department()
-    {
-        return $this->belongsTo(Department::class);
-    }
+    // public function department()
+    // {
+    //     return $this->belongsTo(Department::class);
+    // }
 
     public function student()
     {
         return $this->belongsTo(Student::class);
     }
 
-    public function subject()
+    public function academicContext()
     {
-        return $this->belongsTo(Subject::class);
+        return $this->belongsTo(AcademicContext::class);
     }
+
+    // public function subject()
+    // {
+    //     return $this->belongsTo(Subject::class);
+    // }
 
     public function assessmentDetails()
     {

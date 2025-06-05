@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\User;
 use App\Models\Shift;
+use App\Models\School;
 use App\Models\Status;
 use App\Models\Section;
 use App\Models\Guardian;
@@ -33,6 +34,7 @@ class StudentFactory extends Factory
             ],
             'record_page_number' => $this->faker->unique()->numerify('PG###'),
             'student_code' => $this->faker->unique()->numerify('STU#####'),
+            'school_id' => School::inRandomOrder()->value('id') ?? School::factory(),
             'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
             'current_school_class_id' => SchoolClass::inRandomOrder()->value('id') ?? SchoolClass::factory(),
             'current_section_id' => Section::inRandomOrder()->value('id') ?? Section::factory(),

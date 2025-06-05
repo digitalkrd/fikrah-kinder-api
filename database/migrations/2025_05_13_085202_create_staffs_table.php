@@ -16,7 +16,6 @@ return new class extends Migration
         Schema::create('staffs', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('user_id')->index();
-            $table->unsignedBigInteger('department_id')->index();
             $table->string('full_name');
             $table->string('gender');
             $table->date('start_date');

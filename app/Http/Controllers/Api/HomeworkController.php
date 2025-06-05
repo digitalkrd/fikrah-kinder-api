@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Homework;
+use App\Models\Department;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -20,7 +23,7 @@ class HomeworkController extends Controller
         $search = $request->get('search');
 
         $homeworks = Homework::query()
-            ->with(['schoolClass:id,name', 'section:id,name', 'subject:id,name', 'addedBy:id,name'])
+            ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name', 'addedBy:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -40,6 +43,8 @@ class HomeworkController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255|unique:homeworks,title',
+            'department_id' => 'required|exists:departments,id',
+            'semester_id' => 'required|exists:semesters,id',
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
             'subject_id' => 'required|exists:subjects,id',
@@ -54,7 +59,22 @@ class HomeworkController extends Controller
         }
 
         $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+            'department_id' => $data['department_id'],
+            'semester_id' => $data['semester_id'],
+            'school_class_id' => $data['school_class_id'],
+            'section_id' => $data['section_id'],
+            'subject_id' => $data['subject_id'],
+        ]);
+
+        $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
         $data['added_by'] = $request->user()->id;
+        $data['academic_context_id'] = $academicContext->id;
 
         $homework = Homework::create($data);
 
@@ -66,7 +86,15 @@ class HomeworkController extends Controller
      */
     public function show(string $id)
     {
-        $homework = Homework::with(['schoolClass:id,name', 'section:id,name', 'subject:id,name', 'addedBy:id,name'])
+        $homework = Homework::with([
+            'academicContext.academicYear:id,title',
+            'academicContext.semester:id,name',
+            'academicContext.department:id,name',
+            'academicContext.schoolClass:id,name',
+            'academicContext.section:id,name',
+            'academicContext.subject:id,name',
+            'addedBy:id,name'
+        ])
             ->findOrFail($id);
 
         return ApiResponseService::success($homework, 'Homework retrieved successfully');
@@ -81,6 +109,8 @@ class HomeworkController extends Controller
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('homeworks', 'title')->ignore($homework->id)],
+            'department_id' => 'required|exists:departments,id',
+            'semester_id' => 'required|exists:semesters,id',
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
             'subject_id' => 'required|exists:subjects,id',
@@ -94,7 +124,25 @@ class HomeworkController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $homework->update($validator->validated());
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        AcademicContext::query()
+            ->where('id', $homework->academic_context_id)
+            ->update([
+                'school_id' => $department->school_id,
+                'academic_year_id' => $department->academic_year_id,
+                'department_id' => $data['department_id'],
+                'semester_id' => $data['semester_id'],
+                'school_class_id' => $data['school_class_id'],
+                'section_id' => $data['section_id'],
+                'subject_id' => $data['subject_id'],
+            ]);
+
+        $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
+
+        $homework->update($data);
 
         return ApiResponseService::success($homework, 'Homework updated successfully');
     }

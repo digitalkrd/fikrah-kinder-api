@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
-use App\Models\Notification;
-use Illuminate\Support\Facades\Validator;
+use App\Models\Department;
 use Illuminate\Support\Arr;
+use App\Models\Notification;
+use Illuminate\Http\Request;
+use App\Models\AcademicContext;
+use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Validator;
 
 
 class NotificationController extends Controller
@@ -61,7 +63,21 @@ class NotificationController extends Controller
         }
 
         $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'school_id' => $data['school_id'],
+            'academic_year_id' => $department->academic_year_id,
+            'department_id' => $data['department_id'],
+            'subject_id' => $data['subject_id'],
+            'section_id' => $data['section_id'],
+            'school_class_id' => $data['school_class_id'],
+        ]);
+
+        $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
         $data['added_by'] = $request->user()->id;
+        $data['academic_context_id'] = $academicContext->id;
 
         $notification = Notification::create($data);
 
@@ -73,7 +89,16 @@ class NotificationController extends Controller
      */
     public function show(string $id)
     {
-        $notification = Notification::with(['school:id,name', 'department:id,name', 'subject:id,name', 'schoolClass:id,name', 'section:id,name', 'student:id,full_name', 'addedBy:id,name'])->findOrFail($id);
+        $notification = Notification::with([
+            'academicContext.academicYear:id,title',
+            'academicContext.school:id,name',
+            'academicContext.department:id,name',
+            'academicContext.subject:id,name',
+            'academicContext.schoolClass:id,name',
+            'academicContext.section:id,name',
+            'student:id,full_name',
+            'addedBy:id,name'
+        ])->findOrFail($id);
 
         return ApiResponseService::success($notification, 'Notification retrieved successfully');
     }
@@ -106,7 +131,25 @@ class NotificationController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $notification->update($validator->validated());
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        AcademicContext::query()
+            ->where('id', $notification->academic_context_id)
+            ->update([
+                'school_id' => $data['school_id'],
+                'academic_year_id' => $department->academic_year_id,
+                'department_id' => $data['department_id'],
+                'subject_id' => $data['subject_id'],
+                'section_id' => $data['section_id'],
+                'school_class_id' => $data['school_class_id'],
+            ]);
+
+        $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
+        $data['added_by'] = $request->user()->id;
+
+        $notification->update($data);
 
         return ApiResponseService::success($notification->fresh(), 'Notification updated successfully');
     }

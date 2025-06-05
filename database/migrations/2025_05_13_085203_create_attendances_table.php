@@ -16,9 +16,7 @@ return new class extends Migration
         Schema::create('attendances', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('student_id')->index();
-            $table->unsignedBigInteger('school_class_id')->index();
-            $table->unsignedBigInteger('section_id')->index();
-            $table->unsignedBigInteger('subject_id')->index();
+            $table->unsignedBigInteger('academic_context_id')->nullable()->index();
             $table->smallInteger('status_id')->index();
             $table->date('date');
             $table->unsignedBigInteger('added_by')->index();

@@ -18,7 +18,7 @@ return new class extends Migration
             $table->string('name');
             $table->decimal('mark');
             $table->integer('sort');
-            $table->unsignedBigInteger('semester_id')->index();
+            $table->unsignedBigInteger('academic_context_id')->nullable()->index();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();

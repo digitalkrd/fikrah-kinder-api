@@ -13,12 +13,13 @@ return new class extends Migration
     {
         Schema::create('academic_contexts', function (Blueprint $table) {
             $table->id();
+            $table->unsignedBigInteger('school_id')->nullable()->index();
             $table->unsignedBigInteger('academic_year_id')->nullable()->index();
+            $table->unsignedBigInteger('department_id')->nullable()->index();
             $table->unsignedBigInteger('semester_id')->nullable()->index();
-            $table->unsignedBigInteger('student_id')->nullable()->index();
-            $table->unsignedBigInteger('staff_id')->nullable()->index();
             $table->unsignedBigInteger('school_class_id')->nullable()->index();
             $table->unsignedBigInteger('section_id')->nullable()->index();
+            $table->unsignedBigInteger('subject_id')->nullable()->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();
         });

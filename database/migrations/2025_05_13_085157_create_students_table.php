@@ -19,6 +19,7 @@ return new class extends Migration
             $table->json('full_name');
             $table->string('record_page_number');
             $table->string('student_code');
+            $table->unsignedBigInteger('school_id')->index();
             $table->unsignedBigInteger('department_id')->index();
             $table->unsignedBigInteger('current_school_class_id')->index();
             $table->unsignedBigInteger('current_section_id')->index();

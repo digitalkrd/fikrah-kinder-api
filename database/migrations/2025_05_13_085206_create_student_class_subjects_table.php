@@ -16,8 +16,7 @@ return new class extends Migration
         Schema::create('student_class_subjects', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('student_id')->index();
-            $table->unsignedBigInteger('school_class_id')->index()->nullable();
-            $table->unsignedBigInteger('subject_id')->index()->nullable();
+            $table->unsignedBigInteger('academic_context_id')->nullable()->index();
             $table->unsignedBigInteger('added_by')->index();
             $table->datetime('created_at')->useCurrent();
             $table->datetime('updated_at')->useCurrent()->useCurrentOnUpdate();

@@ -162,6 +162,7 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StaffController::class)->prefix('staffs')->group(function () {
+            Route::post('assign-class-and-subjects', 'assignClassAndSubjects');
             Route::post('assign-to-classes', 'assignToClasses');
             Route::post('assign-to-subjects', 'assignToSubjects');
             Route::post('remove-classes', 'removeClasses');
@@ -174,6 +175,7 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StudentController::class)->prefix('students')->group(function () {
+            Route::post('assign-class-and-subjects', 'assignClassAndSubjects');
             Route::post('assign-to-class', 'assignToClass');
             Route::post('assign-to-subjects', 'assignToSubjects');
             Route::post('remove-classes', 'removeClasses');
@@ -211,6 +213,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(AcademicYearController::class)->prefix('academic-years')->group(function () {
             Route::get('/', 'index');
+            Route::get('/list', 'getAcademicYearList');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
             Route::post('{id}', 'update');

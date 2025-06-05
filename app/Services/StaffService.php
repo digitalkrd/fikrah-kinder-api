@@ -2,10 +2,62 @@
 
 namespace App\Services;
 
+use App\Models\Staff;
+use App\Models\Department;
+use App\Models\AcademicContext;
 use App\Models\StaffClassSubject;
 
 class StaffService
 {
+
+    public function assignStaffsToClassAndSubjects(array $staffs, array $filters, int $addedBy): void
+    {
+        $semesterId = $filters['semester_id'];
+        $departmentId = $filters['department_id'];
+
+        foreach ($staffs as $staff) {
+            $staffId = $staff['staff_id'];
+            $classIds = $staff['school_class_ids'];
+            $sectionIds = $staff['section_ids'];
+            $subjectIds = $staff['subject_ids'];
+
+            $department = Department::select('school_id', 'academic_year_id')->find($departmentId);
+            $schoolId = $department?->school_id;
+            $academicYearId = $department?->academic_year_id;
+
+            foreach ($classIds as $classId) {
+                foreach ($sectionIds as $sectionId) {
+                    foreach ($subjectIds as $subjectId) {
+                        // Step 1: Create or get academic context
+                        $academicContext = AcademicContext::firstOrCreate(
+                            [
+                                'school_id' => $schoolId,
+                                'academic_year_id' => $academicYearId,
+                                'department_id' => $departmentId,
+                                'school_class_id' => $classId,
+                                'section_id' => $sectionId,
+                                'semester_id' => $semesterId,
+                                'subject_id' => $subjectId,
+                            ]
+                        );
+
+                        // Step 2: Create or update staff_class_subjects
+                        StaffClassSubject::updateOrCreate(
+                            [
+                                'staff_id' => $staffId,
+                                'academic_context_id' => $academicContext->id,
+                            ],
+                            [
+                                'added_by' => $addedBy,
+                            ]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+
     // public function assignStaffToClasses(array $staffIds, array $classIds, ?array $sectionIds, int $addedBy): void
     // {
     //     foreach ($staffIds as $staffId) {

@@ -15,9 +15,10 @@ class Homework extends BaseModel
 
     protected $fillable = [
         'title',
-        'school_class_id',
-        'section_id',
-        'subject_id',
+        'academic_context_id',
+        // 'school_class_id',
+        // 'section_id',
+        // 'subject_id',
         'start_date',
         'end_date',
         'mark',
@@ -25,19 +26,24 @@ class Homework extends BaseModel
         'added_by'
     ];
 
-    public function schoolClass()
-    {
-        return $this->belongsTo(SchoolClass::class);
-    }
+    // public function schoolClass()
+    // {
+    //     return $this->belongsTo(SchoolClass::class);
+    // }
 
-    public function section()
-    {
-        return $this->belongsTo(Section::class, 'section_id');
-    }
+    // public function section()
+    // {
+    //     return $this->belongsTo(Section::class, 'section_id');
+    // }
 
-    public function subject()
+    // public function subject()
+    // {
+    //     return $this->belongsTo(Subject::class, 'subject_id');
+    // }
+
+    public function academicContext()
     {
-        return $this->belongsTo(Subject::class, 'subject_id');
+        return $this->belongsTo(AcademicContext::class);
     }
 
     public function addedBy()

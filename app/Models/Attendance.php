@@ -12,9 +12,10 @@ class Attendance extends BaseModel
 
     protected $fillable = [
         'student_id',
-        'school_class_id',
-        'section_id',
-        'subject_id',
+        // 'school_class_id',
+        // 'section_id',
+        // 'subject_id',
+        'academic_context_id',
         'status_id',
         'date',
         'added_by',
@@ -30,20 +31,25 @@ class Attendance extends BaseModel
         return $this->belongsTo(Student::class);
     }
 
-    public function schoolClass()
+    public function academicContext()
     {
-        return $this->belongsTo(SchoolClass::class);
+        return $this->belongsTo(AcademicContext::class);
     }
 
-    public function section()
-    {
-        return $this->belongsTo(Section::class);
-    }
+    // public function schoolClass()
+    // {
+    //     return $this->belongsTo(SchoolClass::class);
+    // }
 
-    public function subject()
-    {
-        return $this->belongsTo(Subject::class);
-    }
+    // public function section()
+    // {
+    //     return $this->belongsTo(Section::class);
+    // }
+
+    // public function subject()
+    // {
+    //     return $this->belongsTo(Subject::class);
+    // }
 
     public function addedBy()
     {

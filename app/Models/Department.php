@@ -14,6 +14,7 @@ class Department extends BaseModel
         'name',
         'school_id',
         'added_by',
+        'academic_year_id',
     ];
 
     public function school()
@@ -24,5 +25,15 @@ class Department extends BaseModel
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by');
+    }
+
+    public function staffs()
+    {
+        return $this->belongsToMany(Staff::class, 'department_staff');
+    }
+
+    public function academicYear()
+    {
+        return $this->belongsTo(AcademicYear::class);
     }
 }

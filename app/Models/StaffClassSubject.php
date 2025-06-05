@@ -12,9 +12,10 @@ class StaffClassSubject extends BaseModel
 
     protected $fillable = [
         'staff_id',
-        'school_class_id',
-        'section_id',
-        'subject_id',
+        // 'school_class_id',
+        // 'section_id',
+        // 'subject_id',
+        'academic_context_id',
         'added_by',
     ];
 
@@ -24,20 +25,25 @@ class StaffClassSubject extends BaseModel
         return $this->belongsTo(Staff::class);
     }
 
-    public function schoolClass()
+    public function academicContext()
     {
-        return $this->belongsTo(SchoolClass::class);
+        return $this->belongsTo(AcademicContext::class);
     }
 
-    public function section()
-    {
-        return $this->belongsTo(Section::class);
-    }
+    // public function schoolClass()
+    // {
+    //     return $this->belongsTo(SchoolClass::class);
+    // }
 
-    public function subject()
-    {
-        return $this->belongsTo(Subject::class);
-    }
+    // public function section()
+    // {
+    //     return $this->belongsTo(Section::class);
+    // }
+
+    // public function subject()
+    // {
+    //     return $this->belongsTo(Subject::class);
+    // }
 
     public function addedBy()
     {

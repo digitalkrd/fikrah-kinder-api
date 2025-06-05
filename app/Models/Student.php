@@ -15,6 +15,7 @@ class Student extends BaseModel
         'full_name',
         'record_page_number',
         'student_code',
+        'school_id',
         'department_id',
         'current_school_class_id',
         'current_section_id',
@@ -49,6 +50,11 @@ class Student extends BaseModel
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function school()
+    {
+        return $this->belongsTo(School::class);
     }
 
     public function department()

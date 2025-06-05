@@ -19,4 +19,9 @@ class School extends BaseModel
     {
         return $this->belongsTo(SchoolType::class);
     }
+
+    public function staffs()
+    {
+        return $this->belongsToMany(Staff::class, 'school_staff');
+    }
 }

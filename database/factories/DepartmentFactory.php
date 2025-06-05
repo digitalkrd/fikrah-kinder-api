@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AcademicYear;
 use App\Models\User;
 use App\Models\School;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -21,6 +22,7 @@ class DepartmentFactory extends Factory
         return [
             'name' => $this->faker->unique()->word . ' Department',
             'school_id' => School::inRandomOrder()->value('id') ?? School::factory(),
+            'academic_year_id' => AcademicYear::inRandomOrder()->value('id') ?? AcademicYear::factory(),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];
     }

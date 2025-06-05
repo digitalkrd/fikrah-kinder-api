@@ -23,7 +23,6 @@ class StaffFactory extends Factory
         return [
             //'user_id' => User::inRandomOrder()->value('id') ?? User::factory(),
             'user_id' => User::factory(),
-            'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
             'full_name' => $this->faker->name(),
             'gender' => $this->faker->randomElement(['Male', 'Female']),
             'start_date' => $this->faker->date('Y-m-d', '-2 years'),

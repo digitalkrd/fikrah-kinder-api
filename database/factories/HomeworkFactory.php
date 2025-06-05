@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AcademicContext;
 use App\Models\User;
 use App\Models\Section;
 use App\Models\Subject;
@@ -22,9 +23,7 @@ class HomeworkFactory extends Factory
     {
         return [
             'title' => $this->faker->sentence,
-            'school_class_id' => SchoolClass::inRandomOrder()->value('id') ?? SchoolClass::factory(),
-            'section_id' => Section::inRandomOrder()->value('id') ?? Section::factory(),
-            'subject_id' => Subject::inRandomOrder()->value('id') ?? Subject::factory(),
+            'academic_context_id' => AcademicContext::inRandomOrder()->value('id') ?? AcademicContext::factory(),
             'start_date' => $this->faker->date(),
             'end_date' => $this->faker->optional()->date(),
             'mark' => $this->faker->randomFloat(2, 1, 100),

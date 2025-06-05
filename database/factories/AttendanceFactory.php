@@ -8,6 +8,7 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Enums\StatusEnum;
 use App\Models\SchoolClass;
+use App\Models\AcademicContext;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
@@ -24,9 +25,7 @@ class AttendanceFactory extends Factory
     {
         return [
             'student_id' => Student::inRandomOrder()->value('id') ?? Student::factory(),
-            'school_class_id' => SchoolClass::inRandomOrder()->value('id') ?? SchoolClass::factory(),
-            'section_id' => Section::inRandomOrder()->value('id') ?? Section::factory(),
-            'subject_id' => Subject::inRandomOrder()->value('id') ?? Subject::factory(),
+            'academic_context_id' => AcademicContext::inRandomOrder()->value('id') ?? AcademicContext::factory(),
             'status_id' => $this->faker->randomElement([
                 StatusEnum::PRESENT->value,
                 StatusEnum::ABSENT->value,

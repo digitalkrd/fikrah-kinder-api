@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\AcademicContext;
 use App\Models\User;
 use App\Models\School;
 use App\Models\Section;
@@ -26,12 +27,8 @@ class NotificationFactory extends Factory
         return [
             'title' => ['en' => $this->faker->sentence, 'fr' => $this->faker->sentence],
             'body' => ['en' => $this->faker->paragraph, 'fr' => $this->faker->paragraph],
-            'school_id' => School::inRandomOrder()->value('id') ?? School::factory(),
-            'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
-            'subject_id' => Subject::inRandomOrder()->value('id') ?? Subject::factory(),
-            'section_id' => Section::inRandomOrder()->value('id') ?? Section::factory(),
-            'school_class_id' => SchoolClass::inRandomOrder()->value('id') ?? SchoolClass::factory(),
             'student_id' => Student::inRandomOrder()->value('id') ?? Student::factory(),
+            'academic_context_id' => AcademicContext::inRandomOrder()->value('id') ?? AcademicContext::factory(),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];
     }

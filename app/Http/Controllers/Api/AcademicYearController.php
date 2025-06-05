@@ -32,6 +32,16 @@ class AcademicYearController extends Controller
         return ApiResponseService::success($academicYears, 'Academic years fetched successfully');
     }
 
+    public function getAcademicYearList()
+    {
+        $academicYears = AcademicYear::query()
+            ->select('id', 'title')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($academicYears, 'Academic year list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

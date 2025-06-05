@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Api;
 use App\Models\Student;
 use App\Enums\StatusEnum;
 use App\Models\Attendance;
+use App\Models\Department;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -53,6 +55,8 @@ class AttendanceController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
             'subject_id' => 'required|exists:subjects,id',
             'section_id' => 'required|exists:sections,id',
             'school_class_id' => 'required|exists:school_classes,id',
@@ -68,12 +72,22 @@ class AttendanceController extends Controller
 
         $data = $validator->validated();
 
-        $records = collect($data['students'])->map(function ($item) use ($data, $request) {
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+            'subject_id' => $data['subject_id'],
+            'section_id' => $data['section_id'],
+            'school_class_id' => $data['school_class_id'],
+        ]);
+
+        $records = collect($data['students'])->map(function ($item) use ($data, $request, $academicContext) {
             return [
                 'student_id' => $item['student_id'],
-                'school_class_id' => $data['school_class_id'],
-                'section_id' => $data['section_id'],
-                'subject_id' => $data['subject_id'],
+                'academic_context_id' => $academicContext->id,
                 'status_id' => $item['is_present'] ? StatusEnum::PRESENT : StatusEnum::ABSENT,
                 'date' => $data['date'],
                 'added_by' => $request->user()->id,
@@ -90,7 +104,18 @@ class AttendanceController extends Controller
      */
     public function show($id)
     {
-        $attendance = Attendance::with(['student:id,full_name', 'schoolClass:id,name', 'section:id,name', 'subject:id,name', 'status:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $attendance = Attendance::with([
+            'student:id,full_name',
+            'academicContext.academicYear:id,title',
+            'academicContext.school:id,name',
+            'academicContext.department:id,name',
+            'academicContext.semester:id,name',
+            'academicContext.schoolClass:id,name',
+            'academicContext.section:id,name',
+            'academicContext.subject:id,name',
+            'status:id,name',
+            'addedBy:id,name'
+        ])->findOrFail($id);
 
         return ApiResponseService::success($attendance, 'Attendance retrieved successfully');
     }
@@ -143,9 +168,6 @@ class AttendanceController extends Controller
 
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
-            'school_class_id' => 'required|exists:school_classes,id',
-            'section_id' => 'required|exists:sections,id',
-            'subject_id' => 'required|exists:subjects,id',
             'is_present' => 'required|boolean',
             'date' => 'required|date',
         ]);

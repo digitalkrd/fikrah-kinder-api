@@ -27,7 +27,13 @@ class StaffController extends Controller
         $search = $request->get('search');
 
         $staffs = Staff::query()
-            ->with(['user:id,name,phone_number,email', 'department:id,name', 'status:id,name', 'addedBy:id,name'])
+            ->with([
+                'user:id,name,phone_number,email',
+                'schools:id,name',
+                'departments:id,name',
+                'status:id,name',
+                'addedBy:id,name'
+            ])
             ->when(
                 $search,
                 fn($q) =>
@@ -51,7 +57,6 @@ class StaffController extends Controller
             'password' => 'required|string|min:8',
 
             // Staff fields
-            'department_id' => 'required|exists:departments,id',
             'full_name' => 'required|string|max:255',
             'gender' => 'required|in:male,female,other',
             'start_date' => 'required|date',
@@ -66,6 +71,10 @@ class StaffController extends Controller
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
+            'school_ids' => 'required|array|min:1',
+            'school_ids.*' => 'exists:schools,id',
+            'department_ids' => 'required|array|min:1',
+            'department_ids.*' => 'exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -74,6 +83,9 @@ class StaffController extends Controller
 
         $data = $validator->validated();
 
+        $schoolIds = $data['school_ids'];
+        $departmentIds = $data['department_ids'];
+
         $user = User::create([
             'name' => $data['name'],
             'email' => $data['email'],
@@ -81,12 +93,15 @@ class StaffController extends Controller
             'password' => Hash::make($data['password']),
         ]);
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'school_ids', 'department_ids']);
 
         $data['user_id'] = $user->id;
         $data['added_by'] = $request->user()->id;
 
         $staff = Staff::create($data);
+
+        $staff->schools()->sync($schoolIds);
+        $staff->departments()->sync($departmentIds);
 
         return ApiResponseService::success($staff, 'Staff and user created successfully');
     }
@@ -99,12 +114,16 @@ class StaffController extends Controller
     {
         $staff = Staff::with([
             'user:id,name,phone_number,email',
-            'department:id,name',
+            'schools:id,name',
+            'departments:id,name',
             'status:id,name',
             'addedBy:id,name',
-            'classSubjects.schoolClass:id,name',
-            'classSubjects.section:id,name',
-            'classSubjects.subject:id,name',
+            'classSubjects.academicContext.schoolClass:id,name',
+            'classSubjects.academicContext.section:id,name',
+            'classSubjects.academicContext.subject:id,name',
+            'classSubjects.academicContext.school:id,name',
+            'classSubjects.academicContext.academicYear:id,title',
+            'classSubjects.academicContext.department:id,name',
         ])->findOrFail($id);
 
         return ApiResponseService::success($staff, 'Staff retrieved successfully');
@@ -125,7 +144,6 @@ class StaffController extends Controller
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'password' => 'nullable|string|min:8',
             // Staff fields
-            'department_id' => 'required|exists:departments,id',
             'full_name' => 'required|string|max:255',
             'gender' => 'required|in:male,female,other',
             'start_date' => 'required|date',
@@ -140,6 +158,10 @@ class StaffController extends Controller
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
+            'school_ids' => 'required|array|min:1',
+            'school_ids.*' => 'exists:schools,id',
+            'department_ids' => 'required|array|min:1',
+            'department_ids.*' => 'exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -147,6 +169,9 @@ class StaffController extends Controller
         }
 
         $data = $validator->validated();
+
+        $departmentIds = $data['department_ids'];
+        $schoolIds = $data['school_ids'];
 
         $userData = Arr::only($data, ['name', 'email', 'phone_number']);
         if (!empty($data['password'])) {
@@ -157,8 +182,10 @@ class StaffController extends Controller
             $user->update($userData);
         }
 
-        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'password']);
+        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'school_ids', 'department_ids']);
         $staff->update($staffData);
+        $staff->schools()->sync($schoolIds);
+        $staff->departments()->sync($departmentIds);
 
         return ApiResponseService::success($staff->fresh(), 'Staff updated successfully');
     }
@@ -180,6 +207,42 @@ class StaffController extends Controller
 
         return ApiResponseService::success(null, 'Staff deleted successfully');
     }
+
+    public function assignClassAndSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
+            'staffs' => 'required|array|min:1',
+            'staffs.*.staff_id' => 'required|exists:staffs,id',
+            'staffs.*.school_class_ids' => 'required|array|min:1',
+            'staffs.*.school_class_ids.*' => 'required|exists:school_classes,id',
+            'staffs.*.section_ids' => 'required|array|min:1',
+            'staffs.*.section_ids.*' => 'required|exists:sections,id',
+            'staffs.*.subject_ids' => 'required|array|min:1',
+            'staffs.*.subject_ids.*' => 'required|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $filters = [
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+        ];
+
+        $this->staffService->assignStaffsToClassAndSubjects(
+            $data['staffs'],
+            $filters,
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Staffs assigned to class and subjects successfully.');
+    }
+
 
     public function assignToClasses(Request $request)
     {

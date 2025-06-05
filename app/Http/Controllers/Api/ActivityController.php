@@ -3,7 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Activity;
+use App\Models\Department;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -20,7 +23,7 @@ class ActivityController extends Controller
         $search = $request->get('search');
 
         $activities = Activity::query()
-            ->with(['semester:id,name', 'addedBy:id,name'])
+            ->with(['academicContext.department:id,name', 'academicContext.semester:id,name', 'addedBy:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -44,6 +47,7 @@ class ActivityController extends Controller
             'sort' => 'required|integer|unique:activities,sort',
             'mark' => 'required|numeric',
             'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -51,7 +55,20 @@ class ActivityController extends Controller
         }
 
         $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+        ]);
+
+
+        $data = Arr::except($data, ['semester_id', 'department_id']);
         $data['added_by'] = $request->user()->id;
+        $data['academic_context_id'] = $academicContext->id;
 
         $activity = Activity::create($data);
 
@@ -63,7 +80,13 @@ class ActivityController extends Controller
      */
     public function show(string $id)
     {
-        $activity = Activity::with(['semester:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $activity = Activity::with([
+            'academicContext.academicYear:id,title',
+            'academicContext.school:id,name',
+            'academicContext.department:id,name',
+            'academicContext.semester:id,name',
+            'addedBy:id,name'
+        ])->findOrFail($id);
 
         return ApiResponseService::success($activity, 'Activity retrieved successfully');
     }
@@ -80,13 +103,27 @@ class ActivityController extends Controller
             'sort' => ['required', 'integer', Rule::unique('activities', 'sort')->ignore($activity->id)],
             'mark' => 'required|numeric',
             'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $activity->update($validator->validated());
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+            'school_id' => $$department->school_id,
+            'academic_year_id' => $$department->academic_year_id,
+        ]);
+
+        $data = Arr::except($data, ['semester_id', 'department_id']);
+        $data['academic_context_id'] = $academicContext->id;
+        $activity->update($data);
 
         return ApiResponseService::success($activity, 'Activity updated successfully');
     }

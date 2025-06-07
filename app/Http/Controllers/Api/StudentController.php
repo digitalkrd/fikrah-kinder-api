@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\RoleEnum;
 use App\Models\User;
 use App\Models\Student;
 use App\Models\Attachment;
@@ -31,7 +32,7 @@ class StudentController extends Controller
 
         $students = Student::query()
             ->with([
-                'user:id,name,email,phone_number',
+                'user:id,name,email,phone_number,role_id',
                 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
@@ -67,12 +68,13 @@ class StudentController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'phone_number' => $data['phone_number'],
+            'role_id' => RoleEnum::STUDENT->value,
             'password' => Hash::make($data['password']),
         ]);
 
         $attachments = $data['attachments'] ?? [];
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'attachments']);
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
         $data['user_id'] = $user->id;
         $data['added_by'] = $request->user()->id;
 
@@ -98,7 +100,7 @@ class StudentController extends Controller
     public function show(string $id)
     {
         $student = Student::with([
-            'user:id,name,email,phone_number',
+            'user:id,name,email,phone_number,role_id',
             'guardian:id,full_name,job,kinship',
             'schoolClass:id,name',
             'section:id,name',
@@ -131,8 +133,9 @@ class StudentController extends Controller
         }
 
         $data = $validator->validated();
+        $data['role_id'] = RoleEnum::STUDENT->value;
 
-        $userData = Arr::only($data, ['name', 'email', 'phone_number']);
+        $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
         }
@@ -142,7 +145,7 @@ class StudentController extends Controller
         $attachments = $data['attachments'] ?? [];
         $existingFiles = $student?->attachments->pluck('file_path')->toArray();
 
-        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'attachments']);
+        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
         $student->update($studentData);
 
         $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(

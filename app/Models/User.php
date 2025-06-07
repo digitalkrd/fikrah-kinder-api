@@ -26,6 +26,7 @@ class User extends Authenticatable
         'password',
         'phone_number',
         'language_id',
+        'role_id',
     ];
 
     /**
@@ -61,5 +62,10 @@ class User extends Authenticatable
     public function language()
     {
         return $this->belongsTo(Language::class);
+    }
+
+    public function role()
+    {
+        return $this->belongsTo(Role::class);
     }
 }

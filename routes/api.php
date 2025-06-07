@@ -13,7 +13,9 @@ use App\Http\Controllers\Api\{
     HomeworkController,
     LanguageController,
     NotificationController,
+    PermissionGroupController,
     ReligionController,
+    RoleController,
     SchoolClassController,
     SchoolController,
     SectionController,
@@ -39,6 +41,7 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
 
         Route::controller(ActionLogController::class)->prefix('action-logs')->group(function () {
             Route::get('/', 'index');
@@ -49,28 +52,30 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(ActivityController::class)->prefix('activities')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view activity');
+            Route::post('/', 'store')->middleware('hasPermission:add activity');
+            Route::get('{id}', 'show')->middleware('hasPermission:view activity');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit activity');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete activity');
         });
+
 
         Route::controller(AttendanceController::class)->prefix('attendances')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view attendance');
+            Route::post('/', 'store')->middleware('hasPermission:add attendance');
+            Route::get('{id}', 'show')->middleware('hasPermission:view attendance');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit attendance');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete attendance');
         });
 
+
         Route::controller(DepartmentController::class)->prefix('departments')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('hasPermission:view department');
             Route::get('/list', 'getDepartmentList');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('hasPermission:add department');
+            Route::get('{id}', 'show')->middleware('hasPermission:view department');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit department');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete department');
         });
 
         Route::controller(GuardianController::class)->prefix('guardians')->group(function () {
@@ -82,12 +87,13 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(HomeworkController::class)->prefix('homeworks')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view homework');
+            Route::post('/', 'store')->middleware('hasPermission:add homework');
+            Route::get('{id}', 'show')->middleware('hasPermission:view homework');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit homework');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete homework');
         });
+
 
         Route::controller(LanguageController::class)->prefix('languages')->group(function () {
             Route::get('/', 'index');
@@ -98,12 +104,13 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view notification');
+            Route::post('/', 'store')->middleware('hasPermission:add notification');
+            Route::get('{id}', 'show')->middleware('hasPermission:view notification');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit notification');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete notification');
         });
+
 
         Route::controller(ReligionController::class)->prefix('religions')->group(function () {
             Route::get('/', 'index');
@@ -114,12 +121,13 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(SchoolClassController::class)->prefix('school-classes')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view class');
+            Route::post('/', 'store')->middleware('hasPermission:add class');
+            Route::get('{id}', 'show')->middleware('hasPermission:view class');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit class');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete class');
         });
+
 
         Route::controller(SchoolController::class)->prefix('schools')->group(function () {
             Route::get('/', 'index');
@@ -131,28 +139,30 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(SectionController::class)->prefix('sections')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view section');
+            Route::post('/', 'store')->middleware('hasPermission:add section');
+            Route::get('{id}', 'show')->middleware('hasPermission:view section');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit section');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete section');
         });
 
+
         Route::controller(SemesterController::class)->prefix('semesters')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view semester');
+            Route::post('/', 'store')->middleware('hasPermission:add semester');
+            Route::get('{id}', 'show')->middleware('hasPermission:view semester');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit semester');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete semester');
         });
 
         Route::controller(SettingController::class)->prefix('settings')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view setting');
+            Route::post('/', 'store')->middleware('hasPermission:edit setting');
+            Route::get('{id}', 'show')->middleware('hasPermission:view setting');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit setting');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete setting');
         });
+
 
         Route::controller(ShiftController::class)->prefix('shifts')->group(function () {
             Route::get('/', 'index');
@@ -163,62 +173,77 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StaffController::class)->prefix('staffs')->group(function () {
-            Route::post('assign-class-and-subjects', 'assignClassAndSubjects');
+            Route::post('assign-class-and-subjects', 'assignClassAndSubjects')->middleware('hasPermission:assign staff class and subject');
             Route::post('assign-to-classes', 'assignToClasses');
             Route::post('assign-to-subjects', 'assignToSubjects');
             Route::post('remove-classes', 'removeClasses');
             Route::post('remove-subjects', 'removeSubjects');
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view staff');
+            Route::post('/', 'store')->middleware('hasPermission:add staff');
+            Route::get('{id}', 'show')->middleware('hasPermission:view staff');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit staff');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete staff');
         });
 
         Route::controller(StudentController::class)->prefix('students')->group(function () {
-            Route::post('assign-class-and-subjects', 'assignClassAndSubjects');
+            Route::post('assign-class-and-subjects', 'assignClassAndSubjects')->middleware('hasPermission:assign student class and subject');
             Route::post('assign-to-class', 'assignToClass');
             Route::post('assign-to-subjects', 'assignToSubjects');
             Route::post('remove-classes', 'removeClasses');
             Route::post('remove-subjects', 'removeSubjects');
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view student');
+            Route::post('/', 'store')->middleware('hasPermission:add student');
+            Route::get('{id}', 'show')->middleware('hasPermission:view student');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit student');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete student');
         });
 
         Route::controller(StudentAssessmentController::class)->prefix('student-assesments')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view student assessment');
+            Route::post('/', 'store')->middleware('hasPermission:add student assessment');
+            Route::get('{id}', 'show')->middleware('hasPermission:view student assessment');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit student assessment');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete student assessment');
         });
 
         Route::controller(StudentActivityController::class)->prefix('student-activities')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view student activity');
+            Route::post('/', 'store')->middleware('hasPermission:add student activity');
+            Route::get('{id}', 'show')->middleware('hasPermission:view student activity');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit student activity');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete student activity');
         });
 
         Route::controller(SubjectController::class)->prefix('subjects')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view subject');
+            Route::post('/', 'store')->middleware('hasPermission:add subject');
+            Route::get('{id}', 'show')->middleware('hasPermission:view subject');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit subject');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete subject');
         });
 
+
         Route::controller(AcademicYearController::class)->prefix('academic-years')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('hasPermission:view academic year');
             Route::get('/list', 'getAcademicYearList');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('hasPermission:add academic year');
+            Route::get('{id}', 'show')->middleware('hasPermission:view academic year');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit academic year');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete academic year');
+        });
+
+        Route::controller(RoleController::class)->prefix('roles')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view role');
+            Route::get('/list', 'getRoleList');
+            Route::post('/', 'store')->middleware('hasPermission:add role');
+            Route::post('{id}/permissions', 'assignPermissions')->middleware('hasPermission:assign permission');
+            Route::get('{id}', 'show')->middleware('hasPermission:view role');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit role');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete role');
+        });
+
+        Route::controller(PermissionGroupController::class)->prefix('permission-groups')->group(function () {
+            Route::get('/', 'index');
         });
 
         Route::controller(StatusController::class)->prefix('statuses')->group(function () {

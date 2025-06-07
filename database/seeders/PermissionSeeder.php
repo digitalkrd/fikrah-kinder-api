@@ -1,0 +1,74 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Role;
+use App\Models\Permission;
+use App\Models\PermissionGroup;
+use Illuminate\Database\Seeder;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+
+class PermissionSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        $permissionGroups = [
+            'activity' => ['view activity', 'add activity', 'edit activity', 'delete activity'],
+            'homework' => ['view homework', 'add homework', 'edit homework', 'delete homework'],
+            'attendance' => ['view attendance', 'add attendance', 'edit attendance', 'delete attendance'],
+            'class' => ['view class', 'add class', 'edit class', 'delete class'],
+            'subject' => ['view subject', 'add subject', 'edit subject', 'delete subject'],
+            'section' => ['view section', 'add section', 'edit section', 'delete section'],
+            'staff' => ['view staff', 'add staff', 'edit staff', 'delete staff', 'assign staff class and subject'],
+            'student' => ['view student', 'add student', 'edit student', 'delete student', 'assign student class and subject'],
+            'setting' => ['view setting', 'add setting', 'edit setting', 'delete setting'],
+            'academic year' => ['view academic year', 'add academic year', 'edit academic year', 'delete academic year'],
+            'department' => ['view department', 'add department', 'edit department', 'delete department'],
+            'notification' => ['view notification', 'add notification', 'edit notification', 'delete notification'],
+            'semester' => ['view semester', 'add semester', 'edit semester', 'delete semester'],
+            'student activity' => ['view student activity', 'add student activity', 'edit student activity', 'delete student activity'],
+            'student assessment' => ['view student assessment', 'add student assessment', 'edit student assessment', 'delete student assessment'],
+            'role' => ['view role', 'add role', 'edit role', 'delete role', 'assign permission'],
+        ];
+
+        $allPermissionIds = [];
+
+        foreach ($permissionGroups as $groupName => $permissions) {
+            $group = PermissionGroup::firstOrCreate(['name' => $groupName]);
+
+            foreach ($permissions as $permissionName) {
+                $permission = Permission::firstOrCreate([
+                    'name' => $permissionName,
+                    'permission_group_id' => $group->id
+                ]);
+
+                $allPermissionIds[$groupName][] = $permission->id;
+            }
+        }
+
+        $roles = [
+            'admin' => array_merge(...array_values($allPermissionIds)),
+            'teacher' => array_merge(
+                $allPermissionIds['homework'] ?? [],
+                $allPermissionIds['attendance'] ?? [],
+            ),
+            'student' => [],
+            'management' => array_merge(
+                $allPermissionIds['student'] ?? [],
+                $allPermissionIds['activity'] ?? [],
+                $allPermissionIds['academic year'] ?? [],
+                $allPermissionIds['notification'] ?? [],
+            ),
+            'accountant' => [],
+            'hr' => [],
+        ];
+
+        foreach ($roles as $roleName => $permissionIds) {
+            $role = Role::firstOrCreate(['name' => $roleName]);
+            $role->permissions()->sync($permissionIds);
+        }
+    }
+}

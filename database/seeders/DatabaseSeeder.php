@@ -4,6 +4,8 @@ namespace Database\Seeders;
 
 
 // use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+
+use App\Enums\RoleEnum;
 use Illuminate\Database\Seeder;
 use App\Enums\StatusEnum;
 
@@ -51,6 +53,7 @@ class DatabaseSeeder extends Seeder
         User::factory()->create([
             'name' => 'admin',
             'email' => 'admin@gmail.com',
+            'role_id' => RoleEnum::ADMIN->value,
         ]);
 
         foreach (StatusEnum::cases() as $status) {
@@ -58,6 +61,8 @@ class DatabaseSeeder extends Seeder
                 'name' => strtolower($status->name),
             ]);
         }
+
+        $this->call(PermissionSeeder::class);
 
         SchoolType::factory(2)->create();
         ActionLog::factory(10)->create();

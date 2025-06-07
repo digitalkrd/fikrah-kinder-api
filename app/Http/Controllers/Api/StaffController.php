@@ -28,7 +28,7 @@ class StaffController extends Controller
 
         $staffs = Staff::query()
             ->with([
-                'user:id,name,phone_number,email',
+                'user:id,name,phone_number,email,role_id',
                 'schools:id,name',
                 'departments:id,name',
                 'status:id,name',
@@ -54,6 +54,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
+            'role_id' => 'exists:roles,id',
             'password' => 'required|string|min:8',
 
             // Staff fields
@@ -90,10 +91,11 @@ class StaffController extends Controller
             'name' => $data['name'],
             'email' => $data['email'],
             'phone_number' => $data['phone_number'],
+            'role_id' => $data['role_id'],
             'password' => Hash::make($data['password']),
         ]);
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'school_ids', 'department_ids']);
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids']);
 
         $data['user_id'] = $user->id;
         $data['added_by'] = $request->user()->id;
@@ -113,7 +115,7 @@ class StaffController extends Controller
     public function show(string $id)
     {
         $staff = Staff::with([
-            'user:id,name,phone_number,email',
+            'user:id,name,phone_number,email,role_id',
             'schools:id,name',
             'departments:id,name',
             'status:id,name',
@@ -142,6 +144,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
+            'role_id' => 'exists:roles,id',
             'password' => 'nullable|string|min:8',
             // Staff fields
             'full_name' => 'required|string|max:255',
@@ -173,7 +176,7 @@ class StaffController extends Controller
         $departmentIds = $data['department_ids'];
         $schoolIds = $data['school_ids'];
 
-        $userData = Arr::only($data, ['name', 'email', 'phone_number']);
+        $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
         }
@@ -182,7 +185,7 @@ class StaffController extends Controller
             $user->update($userData);
         }
 
-        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'password', 'school_ids', 'department_ids']);
+        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids']);
         $staff->update($staffData);
         $staff->schools()->sync($schoolIds);
         $staff->departments()->sync($departmentIds);

@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Models\Staff;
+use App\Enums\RoleEnum;
+use App\Models\Student;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -35,6 +38,32 @@ class AuthController extends Controller
             'token' => $token,
             'user' => $user,
         ], 'Login successful');
+    }
+
+    public function me(Request $request)
+    {
+        $currentUser = $request->user();
+        // Clone BEFORE loading any relationships
+        $user = clone $currentUser;
+        $user->load('role.permissions');
+
+        $permissions = $user->role?->permissions->pluck('name') ?? collect();
+        $permissionIds = $user->role?->permissions->pluck('id') ?? collect();
+
+        $userDetail = null;
+        if ($user->role_id === RoleEnum::STUDENT->value) {
+            $userDetail = Student::where('user_id', $user->id)->first();
+        } else {
+            $userDetail = Staff::where('user_id', $user->id)->first();
+        }
+
+        return ApiResponseService::success([
+            'user' => $currentUser,
+            'role' => $user->role?->name,
+            'permissions' => $permissions,
+            'permission_ids' => $permissionIds,
+            'user_detail' => $userDetail,
+        ], 'User profile fetched successfully');
     }
 
     public function logout(Request $request)

@@ -1,0 +1,179 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\Department;
+use Illuminate\Support\Arr;
+use Illuminate\Http\Request;
+use App\Models\AcademicContext;
+use App\Models\StaffAttendance;
+use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Validator;
+
+class StaffAttendanceController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index(Request $request)
+    {
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+
+        $staffAttendances = StaffAttendance::query()
+            ->with([
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'attachment',
+            ])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('title', 'like', "%$search%")
+            )
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return ApiResponseService::success($staffAttendances, 'Staff attendances fetched successfully');
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'title' => 'required|string|max:255|unique:staff_attendances,title',
+            'date' => 'required|date',
+            'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::create([
+            'semester_id' => $data['semester_id'],
+            'department_id' => $data['department_id'],
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+        ]);
+
+        $attachment = $data['attachment'] ?? null;
+
+        $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
+        $data['added_by'] = $request->user()->id;
+        $data['academic_context_id'] = $academicContext->id;
+
+        $staffAttendance = StaffAttendance::create($data);
+
+        $uploadedAttachment = FileUploadHelper::uploadAttachment(
+            $attachment,
+            'staff-attendances/attachments',
+            $request->user()->id,
+            'App\Models\StaffAttendance',
+            $staffAttendance->id,
+        );
+
+        return ApiResponseService::success([
+            'staff_attendance' => $staffAttendance,
+            'attachment' => $uploadedAttachment,
+        ], 'Staff attendance created successfully');
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        $staffAttendance = StaffAttendance::with([
+            'academicContext.academicYear:id,title',
+            'academicContext.school:id,name',
+            'academicContext.department:id,name',
+            'academicContext.semester:id,name',
+            'addedBy:id,name',
+            'attachment'
+        ])->findOrFail($id);
+
+        return ApiResponseService::success($staffAttendance, 'Staff attendance retrieved successfully');
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        $staffAttendance = StaffAttendance::findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'title' => ['required', 'string', 'max:255', Rule::unique('staff_attendances', 'title')->ignore($staffAttendance->id)],
+            'date' => 'required|date',
+            'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        AcademicContext::query()
+            ->where('id', $staffAttendance->academic_context_id)
+            ->update([
+                'school_id' => $department->school_id,
+                'academic_year_id' => $department->academic_year_id,
+                'department_id' => $data['department_id'],
+                'semester_id' => $data['semester_id'],
+            ]);
+
+        $attachment = $data['attachment'] ?? null;
+        $existingFile = $staffAttendance?->attachment->file_path;
+
+        $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
+        $staffAttendance->update($data);
+
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'staff-attendances/attachments',
+                $request->user()->id,
+                'App\Models\StaffAttendance',
+                $staffAttendance->id,
+                $existingFile
+            );
+        }
+
+        return ApiResponseService::success([
+            'staff_attendance' => $staffAttendance->fresh(),
+            'attachment' => $uploadedAttachment,
+        ], 'Staff attendance updated successfully');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        $staffAttendance = StaffAttendance::findOrFail($id);
+        $staffAttendance->delete();
+
+        return ApiResponseService::success(null, 'Staff Attendance deleted successfully');
+    }
+}

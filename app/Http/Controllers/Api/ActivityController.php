@@ -114,15 +114,16 @@ class ActivityController extends Controller
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        $academicContext = AcademicContext::create([
-            'semester_id' => $data['semester_id'],
-            'department_id' => $data['department_id'],
-            'school_id' => $$department->school_id,
-            'academic_year_id' => $$department->academic_year_id,
-        ]);
+        AcademicContext::query()
+            ->where('id', $activity->academic_context_id)
+            ->update([
+                'school_id' => $department->school_id,
+                'academic_year_id' => $department->academic_year_id,
+                'department_id' => $data['department_id'],
+                'semester_id' => $data['semester_id'],
+            ]);
 
         $data = Arr::except($data, ['semester_id', 'department_id']);
-        $data['academic_context_id'] = $academicContext->id;
         $activity->update($data);
 
         return ApiResponseService::success($activity, 'Activity updated successfully');

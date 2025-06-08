@@ -32,13 +32,15 @@ use App\Models\{
     Setting,
     Shift,
     Staff,
+    StaffAttendance,
     StaffClassSubject,
     Status,
     Student,
     StudentActivity,
     StudentAssessment,
     StudentClassSubject,
-    Subject
+    Subject,
+    Timetable
 };
 
 class DatabaseSeeder extends Seeder
@@ -96,5 +98,7 @@ class DatabaseSeeder extends Seeder
         StudentClassSubject::factory(10)->create();
         Subject::factory(10)->create();
         AcademicYear::factory(2)->create();
+        Timetable::factory(5)->create();
+        StaffAttendance::factory(5)->create();
     }
 }

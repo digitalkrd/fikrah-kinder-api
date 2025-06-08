@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use App\Helpers\PermissionHelper;
+use App\Services\ApiResponseService;
 use Symfony\Component\HttpFoundation\Response;
 
 class CheckPermissionMiddleware
@@ -20,7 +21,11 @@ class CheckPermissionMiddleware
         $user = $request->user();
 
         if (!PermissionHelper::hasPermission($user, $permissionList)) {
-            return response()->json(['message' => 'Unauthorized'], 403);
+            return ApiResponseService::error(
+                null,
+                'Unauthorized',
+                403
+            );
         }
         return $next($request);
     }

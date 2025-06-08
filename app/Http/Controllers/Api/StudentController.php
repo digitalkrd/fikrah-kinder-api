@@ -148,14 +148,18 @@ class StudentController extends Controller
         $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
         $student->update($studentData);
 
-        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
-            $attachments,
-            'students/attachments',
-            $request->user()->id,
-            'App\Models\Student',
-            $student->id,
-            $existingFiles
-        );
+        $uploadedAttachments = [];
+
+        if (!empty($attachments)) {
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'students/attachments',
+                $request->user()->id,
+                'App\Models\Student',
+                $student->id,
+                $existingFiles
+            );
+        }
 
         return ApiResponseService::success([
             'student' => $student->fresh(),

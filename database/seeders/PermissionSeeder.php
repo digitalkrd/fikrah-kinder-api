@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Models\Permission;
 use App\Models\PermissionGroup;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 
 class PermissionSeeder extends Seeder
@@ -15,10 +16,13 @@ class PermissionSeeder extends Seeder
      */
     public function run(): void
     {
+        DB::statement('TRUNCATE TABLE role_permission, permissions, permission_groups, roles RESTART IDENTITY CASCADE');
+
         $permissionGroups = [
             'activity' => ['view activity', 'add activity', 'edit activity', 'delete activity'],
             'homework' => ['view homework', 'add homework', 'edit homework', 'delete homework'],
             'attendance' => ['view attendance', 'add attendance', 'edit attendance', 'delete attendance'],
+            'staff attendance' => ['view staff attendance', 'add staff attendance', 'edit staff attendance', 'delete staff attendance'],
             'class' => ['view class', 'add class', 'edit class', 'delete class'],
             'subject' => ['view subject', 'add subject', 'edit subject', 'delete subject'],
             'section' => ['view section', 'add section', 'edit section', 'delete section'],
@@ -32,6 +36,7 @@ class PermissionSeeder extends Seeder
             'student activity' => ['view student activity', 'add student activity', 'edit student activity', 'delete student activity'],
             'student assessment' => ['view student assessment', 'add student assessment', 'edit student assessment', 'delete student assessment'],
             'role' => ['view role', 'add role', 'edit role', 'delete role', 'assign permission'],
+            'timetable' => ['view timetable', 'add timetable', 'edit timetable', 'delete timetable'],
         ];
 
         $allPermissionIds = [];
@@ -61,9 +66,14 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['activity'] ?? [],
                 $allPermissionIds['academic year'] ?? [],
                 $allPermissionIds['notification'] ?? [],
+                $allPermissionIds['timetable'] ?? [],
             ),
             'accountant' => [],
-            'hr' => [],
+            'hr' => array_merge(
+                $allPermissionIds['attendance'] ?? [],
+                $allPermissionIds['staff attendance'] ?? [],
+                $allPermissionIds['timetable'] ?? [],
+            ),
         ];
 
         foreach ($roles as $roleName => $permissionIds) {

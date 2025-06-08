@@ -22,12 +22,14 @@ use App\Http\Controllers\Api\{
     SemesterController,
     SettingController,
     ShiftController,
+    StaffAttendanceController,
     StaffController,
     StatusController,
     StudentController,
     StudentAssessmentController,
     StudentActivityController,
-    SubjectController
+    SubjectController,
+    TimetableController
 };
 
 
@@ -240,6 +242,22 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view role');
             Route::post('{id}', 'update')->middleware('hasPermission:edit role');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete role');
+        });
+
+        Route::controller(TimetableController::class)->prefix('timetables')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view timetable');
+            Route::post('/', 'store')->middleware('hasPermission:add timetable');
+            Route::get('{id}', 'show')->middleware('hasPermission:view timetable');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit timetable');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete timetable');
+        });
+
+        Route::controller(StaffAttendanceController::class)->prefix('staff-attendances')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view staff attendance');
+            Route::post('/', 'store')->middleware('hasPermission:add staff attendance');
+            Route::get('{id}', 'show')->middleware('hasPermission:view staff attendance');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit staff attendance');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete staff attendance');
         });
 
         Route::controller(PermissionGroupController::class)->prefix('permission-groups')->group(function () {

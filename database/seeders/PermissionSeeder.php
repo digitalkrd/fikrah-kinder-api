@@ -67,6 +67,8 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['academic year'] ?? [],
                 $allPermissionIds['notification'] ?? [],
                 $allPermissionIds['timetable'] ?? [],
+                $allPermissionIds['student activity'] ?? [],
+                $allPermissionIds['student assessment'] ?? [],
             ),
             'accountant' => [],
             'hr' => array_merge(

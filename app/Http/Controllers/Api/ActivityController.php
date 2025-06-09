@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Activity;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -21,9 +23,15 @@ class ActivityController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
 
         $activities = Activity::query()
-            ->with(['academicContext.department:id,name', 'academicContext.semester:id,name', 'addedBy:id,name'])
+            ->with([
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name'
+            ])
             ->when(
                 $search,
                 fn($q) =>
@@ -31,6 +39,17 @@ class ActivityController extends Controller
                     ->orWhere('name', 'like', "%$search%")
                     ->orWhere('mark', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
             ->orderBy('sort')
             ->paginate($perPage);
 
@@ -78,15 +97,31 @@ class ActivityController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $activity = Activity::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.semester:id,name',
-            'addedBy:id,name'
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
+
+        $activity = Activity::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($activity, 'Activity retrieved successfully');
     }
@@ -96,7 +131,22 @@ class ActivityController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $activity = Activity::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
+
+        $activity = Activity::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('activities', 'name')->ignore($activity->id)],
@@ -132,11 +182,48 @@ class ActivityController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $activity = Activity::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
+
+        $activity = Activity::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
         $activity->delete();
 
         return ApiResponseService::success(null, 'Activity deleted successfully');
+    }
+
+    private function getActivityFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

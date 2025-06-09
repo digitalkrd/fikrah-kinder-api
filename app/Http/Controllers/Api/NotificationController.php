@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\RoleEnum;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use App\Models\Notification;
@@ -36,6 +37,82 @@ class NotificationController extends Controller
         return ApiResponseService::success($notifications, 'Notifications fetched successfully');
     }
 
+    public function getNotificationList(Request $request)
+    {
+        $user = $request->user();
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $schoolId = $user->student?->school_id;
+            $departmentId = $user->student?->department_id;
+            $classSubjects = $user->student?->classSubjects;
+            $studentId = $user->student?->id;
+            $schoolClassId = $user->student?->current_school_class_id;
+            $sectionId = $user->student?->current_section_id;
+        } else {
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $classSubjects = $user->staff?->classSubjects;
+            $studentId = null;
+            $schoolClassId = $classSubjects?->pluck('academicContext.school_class_id')->filter()->unique()->toArray() ?? [];
+            $sectionId = $classSubjects?->pluck('academicContext.section_id')->filter()->unique()->toArray() ?? [];
+        }
+
+        $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
+
+        $allNotifications = Notification::with(['academicContext', 'addedBy:id,name'])->orderByDesc('created_at')->take(20)->get();
+
+        $filtered = $allNotifications->filter(function ($notification) use (
+            $isStudent,
+            $schoolId,
+            $departmentId,
+            $subjectIds,
+            $studentId,
+            $schoolClassId,
+            $sectionId,
+        ) {
+            // If school_id exists, must match
+            if (!is_null($notification->academicContext?->school_id)) {
+                if ($isStudent && $notification->academicContext?->school_id !== $schoolId) return false;
+                if (!$isStudent && !in_array($notification->academicContext?->school_id, $schoolId)) return false;
+            }
+
+            // If department_id exists, must match
+            if (!is_null($notification->academicContext?->department_id)) {
+                if ($isStudent && $notification->academicContext?->department_id !== $departmentId) return false;
+                if (!$isStudent && !in_array($notification->academicContext?->department_id, $departmentId)) return false;
+            }
+
+            // School class
+            if (!is_null($notification->academicContext?->school_class_id)) {
+                if ($isStudent && $notification->academicContext?->school_class_id !== $schoolClassId) return false;
+                if (!$isStudent && !in_array($notification->academicContext?->school_class_id, $schoolClassId)) return false;
+            }
+
+            // Section
+            if (!is_null($notification->academicContext?->section_id)) {
+                if ($isStudent && $notification->academicContext?->section_id !== $sectionId) return false;
+                if (!$isStudent && !in_array($notification->academicContext?->section_id, $sectionId)) return false;
+            }
+
+            // Subject
+            if (!is_null($notification->academicContext?->subject_id)) {
+                if (!in_array($notification->academicContext?->subject_id, $subjectIds)) return false;
+            }
+
+            // Student-specific
+            if (!is_null($notification->student_id)) {
+                if (!$isStudent || $notification->student_id !== $studentId) return false;
+            }
+
+            // Passed all relevant filters
+            return true;
+        })->values(); // reset collection indexes
+
+        return ApiResponseService::success($filtered, 'Notifications list fetched successfully');
+    }
+
+
     /**
      * Store a newly created resource in storage.
      */
@@ -67,12 +144,12 @@ class NotificationController extends Controller
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
         $academicContext = AcademicContext::create([
-            'school_id' => $data['school_id'],
-            'academic_year_id' => $department->academic_year_id,
-            'department_id' => $data['department_id'],
-            'subject_id' => $data['subject_id'],
-            'section_id' => $data['section_id'],
-            'school_class_id' => $data['school_class_id'],
+            'school_id' => $data['school_id'] ?? null,
+            'academic_year_id' => $department?->academic_year_id,
+            'department_id' => $data['department_id'] ?? null,
+            'subject_id' => $data['subject_id'] ?? null,
+            'section_id' => $data['section_id'] ?? null,
+            'school_class_id' => $data['school_class_id'] ?? null,
         ]);
 
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
@@ -138,12 +215,12 @@ class NotificationController extends Controller
         AcademicContext::query()
             ->where('id', $notification->academic_context_id)
             ->update([
-                'school_id' => $data['school_id'],
-                'academic_year_id' => $department->academic_year_id,
-                'department_id' => $data['department_id'],
-                'subject_id' => $data['subject_id'],
-                'section_id' => $data['section_id'],
-                'school_class_id' => $data['school_class_id'],
+                'school_id' => $data['school_id'] ?? null,
+                'academic_year_id' => $department?->academic_year_id,
+                'department_id' => $data['department_id'] ?? null,
+                'subject_id' => $data['subject_id'] ?? null,
+                'section_id' => $data['section_id'] ?? null,
+                'school_class_id' => $data['school_class_id'] ?? null,
             ]);
 
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);

@@ -51,10 +51,11 @@ class AuthController extends Controller
         $permissionIds = $user->role?->permissions->pluck('id') ?? collect();
 
         $userDetail = null;
-        if ($user->role_id === RoleEnum::STUDENT->value) {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        if ($isStudent) {
             $userDetail = Student::where('user_id', $user->id)->first();
         } else {
-            $userDetail = Staff::where('user_id', $user->id)->first();
+            $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->first();
         }
 
         return ApiResponseService::success([
@@ -62,6 +63,7 @@ class AuthController extends Controller
             'role' => $user->role?->name,
             'permissions' => $permissions,
             'permission_ids' => $permissionIds,
+            'is_student' => $isStudent,
             'user_detail' => $userDetail,
         ], 'User profile fetched successfully');
     }

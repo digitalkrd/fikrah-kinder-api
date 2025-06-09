@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Homework;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -21,6 +23,8 @@ class HomeworkController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
 
         $homeworks = Homework::query()
             ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name', 'addedBy:id,name'])
@@ -30,6 +34,17 @@ class HomeworkController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -84,17 +99,32 @@ class HomeworkController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $homework = Homework::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.semester:id,name',
-            'academicContext.department:id,name',
-            'academicContext.schoolClass:id,name',
-            'academicContext.section:id,name',
-            'academicContext.subject:id,name',
-            'addedBy:id,name'
-        ])
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
+
+        $homework = Homework::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.semester:id,name',
+                'academicContext.department:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.subject:id,name',
+                'addedBy:id,name'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
             ->findOrFail($id);
 
         return ApiResponseService::success($homework, 'Homework retrieved successfully');
@@ -105,7 +135,22 @@ class HomeworkController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $homework = Homework::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
+
+        $homework = Homework::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('homeworks', 'title')->ignore($homework->id)],
@@ -150,11 +195,48 @@ class HomeworkController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $homework = Homework::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
+
+        $homework = Homework::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
         $homework->delete();
 
         return ApiResponseService::success(null, 'Homework deleted successfully');
+    }
+
+    private function getHomeworkFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

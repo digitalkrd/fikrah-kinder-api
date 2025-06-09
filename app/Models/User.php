@@ -59,6 +59,16 @@ class User extends Authenticatable
             ->format('Y-m-d H:i:s');
     }
 
+    public function student()
+    {
+        return $this->hasOne(Student::class);
+    }
+
+    public function staff()
+    {
+        return $this->hasOne(Staff::class);
+    }
+
     public function language()
     {
         return $this->belongsTo(Language::class);

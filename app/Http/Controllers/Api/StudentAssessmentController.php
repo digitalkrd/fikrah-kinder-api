@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Models\Department;
 use Illuminate\Http\Request;
@@ -21,6 +23,8 @@ class StudentAssessmentController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $locale = app()->getLocale();
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
 
         $assessments = StudentAssessment::query()
             ->with([
@@ -37,6 +41,17 @@ class StudentAssessmentController extends Controller
                 $query->where('id', 'like', "%$search%")
                     ->orWhereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]));
                 //->orWhereHas('assessmentDetails.subject', fn($q3) => $q3->where('name', 'like', "%$search%"));
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -106,19 +121,35 @@ class StudentAssessmentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $assessment = StudentAssessment::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.semester:id,name',
-            'academicContext.schoolClass:id,name',
-            'academicContext.section:id,name',
-            'student:id,full_name',
-            'addedBy:id,name',
-            'assessmentDetails.subject:id,name'
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
+
+        $assessment = StudentAssessment::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'student:id,full_name',
+                'addedBy:id,name',
+                'assessmentDetails.subject:id,name'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($assessment, 'Assessment retrieved successfully');
     }
@@ -128,6 +159,9 @@ class StudentAssessmentController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
+
         $validator = Validator::make($request->all(), [
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
@@ -151,10 +185,22 @@ class StudentAssessmentController extends Controller
             ->first();
         $userId = $request->user()->id;
 
-        // Find the existing student assessment header
-        $studentAssessment = StudentAssessment::findOrFail($id);
+        // Find the existing student assessment basic data
+        $studentAssessment = StudentAssessment::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
-        // Update header fields
+        // Update basic fields
         $studentAssessment->update([
             'student_id' => $data['student_id'],
             'date' => $data['date'],
@@ -197,14 +243,50 @@ class StudentAssessmentController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $assessment = StudentAssessment::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
+
+        $assessment = StudentAssessment::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $assessment->assessmentDetails()->delete();
 
         $assessment->delete();
 
         return ApiResponseService::success(null, 'Assessment deleted successfully');
+    }
+
+    private function getStudentAssessmentFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

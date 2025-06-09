@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Timetable;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -22,6 +24,8 @@ class TimetableController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
 
         $timetables = Timetable::query()
             ->with([
@@ -35,6 +39,17 @@ class TimetableController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
             ->orderBy('sort')
             ->paginate($perPage);
 
@@ -94,16 +109,32 @@ class TimetableController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $timetable = Timetable::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.semester:id,name',
-            'addedBy:id,name',
-            'attachment'
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
+
+        $timetable = Timetable::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'attachment'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($timetable, 'Timetable retrieved successfully');
     }
@@ -113,7 +144,22 @@ class TimetableController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $timetable = Timetable::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
+
+        $timetable = Timetable::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('timetables', 'title')->ignore($timetable->id)],
@@ -168,11 +214,48 @@ class TimetableController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $timetable = Timetable::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
+
+        $timetable = Timetable::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
         $timetable->delete();
 
         return ApiResponseService::success(null, 'Timetable deleted successfully');
+    }
+
+    private function getTimetableFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

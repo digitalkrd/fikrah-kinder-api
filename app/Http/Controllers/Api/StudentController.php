@@ -29,6 +29,8 @@ class StudentController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $locale = app()->getLocale();
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
 
         $students = Student::query()
             ->with([
@@ -44,6 +46,15 @@ class StudentController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('student_code', 'like', "%$search%")
                     ->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -97,24 +108,38 @@ class StudentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $student = Student::with([
-            'user:id,name,email,phone_number,role_id',
-            'guardian:id,full_name,job,kinship',
-            'schoolClass:id,name',
-            'section:id,name',
-            'school:id,name',
-            'department:id,name',
-            'addedBy:id,name',
-            'classSubjects.academicContext.schoolClass:id,name',
-            'classSubjects.academicContext.section:id,name',
-            'classSubjects.academicContext.subject:id,name',
-            'classSubjects.academicContext.school:id,name',
-            'classSubjects.academicContext.academicYear:id,title',
-            'classSubjects.academicContext.department:id,name',
-            'attachments',
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+
+        $student = Student::query()
+            ->with([
+                'user:id,name,email,phone_number,role_id',
+                'guardian:id,full_name,job,kinship',
+                'schoolClass:id,name',
+                'section:id,name',
+                'school:id,name',
+                'department:id,name',
+                'addedBy:id,name',
+                'classSubjects.academicContext.schoolClass:id,name',
+                'classSubjects.academicContext.section:id,name',
+                'classSubjects.academicContext.subject:id,name',
+                'classSubjects.academicContext.school:id,name',
+                'classSubjects.academicContext.academicYear:id,title',
+                'classSubjects.academicContext.department:id,name',
+                'attachments',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         return ApiResponseService::success($student, 'Student retrieved successfully');
     }
 
@@ -123,7 +148,21 @@ class StudentController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $student = Student::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+
+        $student = Student::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
+
         $user = $student->user;
 
         $validator = Validator::make($request->all(), StudentValidator::updateStudentRules($user, $student));
@@ -170,9 +209,24 @@ class StudentController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $student = Student::with('user')->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+
+        $student = Student::query()
+            ->with('user')
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
+
         $user = $student->user;
 
         $student->delete();
@@ -307,5 +361,26 @@ class StudentController extends Controller
         );
 
         return ApiResponseService::success([], 'Subjects removed from students successfully.');
+    }
+
+    private function getStudentFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

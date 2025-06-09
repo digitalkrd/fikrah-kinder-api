@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -22,6 +24,8 @@ class StaffAttendanceController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffAttendanceFilters($user);
 
         $staffAttendances = StaffAttendance::query()
             ->with([
@@ -36,6 +40,17 @@ class StaffAttendanceController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -95,16 +110,32 @@ class StaffAttendanceController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $staffAttendance = StaffAttendance::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.semester:id,name',
-            'addedBy:id,name',
-            'attachment'
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffAttendanceFilters($user);
+
+        $staffAttendance = StaffAttendance::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'attachment'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($staffAttendance, 'Staff attendance retrieved successfully');
     }
@@ -114,7 +145,22 @@ class StaffAttendanceController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $staffAttendance = StaffAttendance::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffAttendanceFilters($user);
+
+        $staffAttendance = StaffAttendance::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('staff_attendances', 'title')->ignore($staffAttendance->id)],
@@ -169,11 +215,48 @@ class StaffAttendanceController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $staffAttendance = StaffAttendance::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffAttendanceFilters($user);
+
+        $staffAttendance = StaffAttendance::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
         $staffAttendance->delete();
 
         return ApiResponseService::success(null, 'Staff Attendance deleted successfully');
+    }
+
+    private function getStaffAttendanceFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

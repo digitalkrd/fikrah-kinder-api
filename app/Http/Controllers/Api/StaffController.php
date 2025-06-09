@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Models\Staff;
+use App\Enums\RoleEnum;
 use Illuminate\Support\Arr;
 use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
+use App\Services\StaffService;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
-use App\Services\StaffService;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Validator;
@@ -25,6 +26,8 @@ class StaffController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
 
         $staffs = Staff::query()
             ->with([
@@ -41,6 +44,23 @@ class StaffController extends Controller
                     ->orWhere('full_name', 'like', "%$search%")
                     ->orWhere('type', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -112,21 +132,43 @@ class StaffController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $staff = Staff::with([
-            'user:id,name,phone_number,email,role_id',
-            'schools:id,name',
-            'departments:id,name',
-            'status:id,name',
-            'addedBy:id,name',
-            'classSubjects.academicContext.schoolClass:id,name',
-            'classSubjects.academicContext.section:id,name',
-            'classSubjects.academicContext.subject:id,name',
-            'classSubjects.academicContext.school:id,name',
-            'classSubjects.academicContext.academicYear:id,title',
-            'classSubjects.academicContext.department:id,name',
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+
+        $staff = Staff::query()
+            ->with([
+                'user:id,name,phone_number,email,role_id',
+                'schools:id,name',
+                'departments:id,name',
+                'status:id,name',
+                'addedBy:id,name',
+                'classSubjects.academicContext.schoolClass:id,name',
+                'classSubjects.academicContext.section:id,name',
+                'classSubjects.academicContext.subject:id,name',
+                'classSubjects.academicContext.school:id,name',
+                'classSubjects.academicContext.academicYear:id,title',
+                'classSubjects.academicContext.department:id,name',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($staff, 'Staff retrieved successfully');
     }
@@ -137,7 +179,29 @@ class StaffController extends Controller
 
     public function update(Request $request, $id)
     {
-        $staff = Staff::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+
+        $staff = Staff::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->findOrFail($id);
+
         $user = $staff->user;
 
         $validator = Validator::make($request->all(), [
@@ -197,9 +261,32 @@ class StaffController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $staff = Staff::with('user')->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+
+        $staff = Staff::query()
+            ->with('user')
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->findOrFail($id);
+
         $user = $staff->user;
 
         $staff->delete();
@@ -345,5 +432,26 @@ class StaffController extends Controller
         );
 
         return ApiResponseService::success([], 'Subjects removed from staff successfully.');
+    }
+
+    private function getStaffFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

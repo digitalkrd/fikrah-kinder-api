@@ -65,7 +65,8 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(AttendanceController::class)->prefix('attendances')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view attendance');
             Route::post('/', 'store')->middleware('hasPermission:add attendance');
-            Route::get('{id}', 'show')->middleware('hasPermission:view attendance');
+            Route::get('/report', 'getAttendanceReport')->middleware('hasPermission:view attendance');
+            Route::get('{id}', 'show');
             Route::post('{id}', 'update')->middleware('hasPermission:edit attendance');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete attendance');
         });
@@ -107,6 +108,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view notification');
+            Route::get('/list', 'getNotificationList');
             Route::post('/', 'store')->middleware('hasPermission:add notification');
             Route::get('{id}', 'show')->middleware('hasPermission:view notification');
             Route::post('{id}', 'update')->middleware('hasPermission:edit notification');

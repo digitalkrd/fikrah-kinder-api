@@ -22,6 +22,9 @@ class AttendanceController extends Controller
         $validator = Validator::make($request->all(), [
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
+            'department_id' => 'required|exists:departments,id',
+            'semester_id' => 'required|exists:semesters,id',
+            'subject_id' => 'required|exists:subjects,id',
         ]);
 
         if ($validator->fails()) {
@@ -30,16 +33,29 @@ class AttendanceController extends Controller
 
         $data = $validator->validated();
 
+        $department = Department::select('school_id', 'academic_year_id')
+            ->find($data['department_id']);
+
+        // Define the academicContext filter closure to DRY
+        $academicContextFilter = function ($query) use ($data, $department) {
+            $query->where('semester_id', $data['semester_id'])
+                ->where('subject_id', $data['subject_id'])
+                ->where('department_id', $data['department_id'])
+                ->where('school_id', $department->school_id)
+                ->where('academic_year_id', $department->academic_year_id);
+        };
+
         $students = Student::query()
-            ->select(
-                'id',
-                'full_name',
-                'student_code',
-                'current_school_class_id',
-                'current_section_id'
-            )
+            ->select('id', 'full_name', 'student_code', 'current_school_class_id', 'current_section_id')
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
+            ->whereHas('classSubjects.academicContext', $academicContextFilter)
+            // ->with([
+            //     'classSubjects' => function ($q) use ($academicContextFilter) {
+            //         $q->whereHas('academicContext', $academicContextFilter)
+            //             ->with(['academicContext' => $academicContextFilter]);
+            //     }
+            // ])
             ->get()
             ->map(function ($student) {
                 $student->is_present = true;
@@ -102,23 +118,111 @@ class AttendanceController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $attendance = Attendance::with([
-            'student:id,full_name',
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.semester:id,name',
-            'academicContext.schoolClass:id,name',
-            'academicContext.section:id,name',
-            'academicContext.subject:id,name',
-            'status:id,name',
-            'addedBy:id,name'
-        ])->findOrFail($id);
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+
+        $attendance = Attendance::query()
+            ->with([
+                'student:id,full_name',
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.subject:id,name',
+                'status:id,name',
+                'addedBy:id,name'
+            ])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('date', 'like', "%$search%")
+            )
+            ->where('student_id', $id)
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
 
         return ApiResponseService::success($attendance, 'Attendance retrieved successfully');
     }
+
+    public function getAttendanceReport(Request $request)
+    {
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+
+        $validator = Validator::make($request->all(), [
+            'student_id' => 'nullable|exists:students,id',
+            'status_id' => 'nullable|exists:statuses,id',
+            'date' => 'nullable|date',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'department_id' => 'nullable|exists:departments,id',
+            'semester_id' => 'nullable|exists:semesters,id',
+            'subject_id' => 'nullable|exists:subjects,id',
+            'school_id' => 'nullable|exists:schools,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $attendance = Attendance::query()
+            ->with([
+                'student:id,full_name',
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.subject:id,name',
+                'status:id,name',
+                'addedBy:id,name'
+            ])
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('date', 'like', "%$search%");
+                });
+            })
+            ->when($data['student_id'] ?? null, fn($q, $studentId) => $q->where('student_id', $studentId))
+            ->when($data['status_id'] ?? null, fn($q, $statusId) => $q->where('status_id', $statusId))
+            ->when($data['date'] ?? null, fn($q, $date) => $q->whereDate('date', $date))
+            ->when(
+                collect($data)->only([
+                    'school_class_id',
+                    'section_id',
+                    'department_id',
+                    'semester_id',
+                    'subject_id',
+                    'school_id',
+                    'academic_year_id'
+                ])->filter()->isNotEmpty(),
+                function ($query) use ($data) {
+                    $query->whereHas('academicContext', function ($q) use ($data) {
+                        $q->when($data['school_class_id'] ?? null, fn($q, $val) => $q->where('school_class_id', $val))
+                            ->when($data['section_id'] ?? null, fn($q, $val) => $q->where('section_id', $val))
+                            ->when($data['department_id'] ?? null, fn($q, $val) => $q->where('department_id', $val))
+                            ->when($data['semester_id'] ?? null, fn($q, $val) => $q->where('semester_id', $val))
+                            ->when($data['subject_id'] ?? null, fn($q, $val) => $q->where('subject_id', $val))
+                            ->when($data['school_id'] ?? null, fn($q, $val) => $q->where('school_id', $val))
+                            ->when($data['academic_year_id'] ?? null, fn($q, $val) => $q->where('academic_year_id', $val));
+                    });
+                }
+            )
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return ApiResponseService::success($attendance, 'Attendance report retrieved successfully');
+    }
+
 
     /**
      * Update the specified resource in storage.

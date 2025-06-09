@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Models\StudentActivity;
+use App\Models\User;
+use App\Enums\RoleEnum;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use App\Models\StudentActivity;
 use Illuminate\Validation\Rule;
-use App\Http\Controllers\Controller;
 use App\Services\ActionLogService;
+use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -26,6 +28,9 @@ class StudentActivityController extends Controller
         $schoolClassIds = array_filter((array) $request->input('school_class_ids', []));
         $locale = app()->getLocale();
 
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
+
         $activities = StudentActivity::query()
             ->with([
                 'student:id,full_name,current_school_class_id',
@@ -39,6 +44,17 @@ class StudentActivityController extends Controller
                     $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
                         ->orWhereHas('activity', fn($q) => $q->where('name', 'like', "%$search%"))
                         ->orWhere('mark', 'like', "%$search%");
+                });
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 });
             })
             ->when($studentIds, fn($q) => $q->whereIn('student_id', $studentIds))
@@ -83,15 +99,31 @@ class StudentActivityController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $activity = StudentActivity::with([
-            'student:id,full_name,current_school_class_id',
-            'activity:id,name',
-            'subject:id,name',
-            'schoolClass:id,name',
-            'addedBy:id,name'
-        ])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
+
+        $activity = StudentActivity::query()
+            ->with([
+                'student:id,full_name,current_school_class_id',
+                'activity:id,name',
+                'subject:id,name',
+                'schoolClass:id,name',
+                'addedBy:id,name'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($activity, 'Student Activity retrieved successfully');
     }
@@ -101,7 +133,22 @@ class StudentActivityController extends Controller
      */
     public function update(Request $request, string $id, ActionLogService $actionLogService)
     {
-        $activity = StudentActivity::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
+
+        $activity = StudentActivity::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $oldData = $activity->toArray();
 
@@ -141,7 +188,22 @@ class StudentActivityController extends Controller
      */
     public function destroy(Request $request, string $id, ActionLogService $actionLogService)
     {
-        $activity = StudentActivity::findOrFail($id);
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
+
+        $activity = StudentActivity::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
 
         $oldData = $activity->toArray();
 
@@ -152,10 +214,31 @@ class StudentActivityController extends Controller
             newData: [],
             action: 'delete_student_activity',
             studentId: $activity->student_id,
-            userId: $request->user()->id,
+            userId: $user->id,
             note: 'Student activity deleted from destroy method of student activity controller'
         );
 
         return ApiResponseService::success(null, 'Student Activity deleted successfully');
+    }
+
+    private function getStudentActivityFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
     }
 }

@@ -33,6 +33,16 @@ class SemesterController extends Controller
         return ApiResponseService::success($semesters, 'Semesters fetched successfully');
     }
 
+    public function getSemesterList()
+    {
+        $semesters = Semester::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($semesters, 'Semesters list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

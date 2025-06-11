@@ -153,6 +153,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SemesterController::class)->prefix('semesters')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view semester');
+            Route::get('/list', 'getSemesterList');
             Route::post('/', 'store')->middleware('hasPermission:add semester');
             Route::get('{id}', 'show')->middleware('hasPermission:view semester');
             Route::post('{id}', 'update')->middleware('hasPermission:edit semester');

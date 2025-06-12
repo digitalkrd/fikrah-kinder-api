@@ -43,6 +43,8 @@ class StudentValidator
             'parwarda_student_code' => 'nullable|string|max:100',
             'mother_full_name' => 'nullable|string|max:255',
             'uniform_size' => 'nullable|string|max:50',
+            'is_zindany_syase' => 'nullable|boolean',
+            'is_shahidana' => 'nullable|boolean',
         ];
     }
 
@@ -85,6 +87,8 @@ class StudentValidator
             'parwarda_student_code' => 'nullable|string|max:100',
             'mother_full_name' => 'nullable|string|max:255',
             'uniform_size' => 'nullable|string|max:50',
+            'is_zindany_syase' => 'nullable|boolean',
+            'is_shahidana' => 'nullable|boolean',
         ];
     }
 }

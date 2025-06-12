@@ -40,7 +40,8 @@ use App\Models\{
     StudentAssessment,
     StudentClassSubject,
     Subject,
-    Timetable
+    Timetable,
+    Expense,
 };
 
 class DatabaseSeeder extends Seeder
@@ -100,5 +101,6 @@ class DatabaseSeeder extends Seeder
         AcademicYear::factory(2)->create();
         Timetable::factory(5)->create();
         StaffAttendance::factory(5)->create();
+        Expense::factory(10)->create();
     }
 }

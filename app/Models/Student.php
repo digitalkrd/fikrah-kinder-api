@@ -35,6 +35,8 @@ class Student extends BaseModel
         'parwarda_student_code',
         'mother_full_name',
         'uniform_size',
+        'is_zindany_syase',
+        'is_shahidana',
         'added_by',
     ];
 

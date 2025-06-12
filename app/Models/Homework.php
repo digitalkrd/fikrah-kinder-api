@@ -23,6 +23,7 @@ class Homework extends BaseModel
         'end_date',
         'mark',
         'description',
+        'status_id',
         'added_by'
     ];
 
@@ -44,6 +45,11 @@ class Homework extends BaseModel
     public function academicContext()
     {
         return $this->belongsTo(AcademicContext::class);
+    }
+
+    public function status()
+    {
+        return $this->belongsTo(Status::class);
     }
 
     public function addedBy()

@@ -9,6 +9,9 @@ enum StatusEnum: int
     case PRESENT = 3;
     case ABSENT = 4;
     case FINAL = 5;
+    case PENDING = 6;
+    case APPROVED = 7;
+    case REJECTED = 8;
 
      /**
      * Returns a human-readable label.

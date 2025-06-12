@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
+use App\Enums\StatusEnum;
 use App\Models\Homework;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -27,7 +28,7 @@ class HomeworkController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
 
         $homeworks = Homework::query()
-            ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name', 'addedBy:id,name'])
+            ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name','status:id,name', 'addedBy:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -56,6 +57,8 @@ class HomeworkController extends Controller
      */
     public function store(Request $request)
     {
+        $user = $request->user();
+
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255|unique:homeworks,title',
             'department_id' => 'required|exists:departments,id',
@@ -88,8 +91,10 @@ class HomeworkController extends Controller
         ]);
 
         $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
-        $data['added_by'] = $request->user()->id;
+        $data['added_by'] = $user->id;
         $data['academic_context_id'] = $academicContext->id;
+        $isTeacher = $user->role_id === RoleEnum::TEACHER->value;
+        $data['status_id'] = $isTeacher ? StatusEnum::PENDING->value : StatusEnum::APPROVED;
 
         $homework = Homework::create($data);
 
@@ -112,6 +117,7 @@ class HomeworkController extends Controller
                 'academicContext.schoolClass:id,name',
                 'academicContext.section:id,name',
                 'academicContext.subject:id,name',
+                'status:id,name',
                 'addedBy:id,name'
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -191,6 +197,25 @@ class HomeworkController extends Controller
 
         return ApiResponseService::success($homework, 'Homework updated successfully');
     }
+
+    public function updateStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'homework_id' => 'required|exists:homeworks,id',
+            'status_id' => 'required|exists:statuses,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $homework = Homework::find($request->homework_id);
+
+        $homework->update(['status_id' => $request->status_id]);
+
+        return ApiResponseService::success($homework, 'Homework status updated successfully');
+    }
+
 
     /**
      * Remove the specified resource from storage.

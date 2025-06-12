@@ -21,6 +21,7 @@ class StatusController extends Controller
                 return match ($type) {
                     'attendance' => in_array($status, [StatusEnum::PRESENT, StatusEnum::ABSENT]),
                     'boolean'    => in_array($status, [StatusEnum::ACTIVE, StatusEnum::INACTIVE]),
+                    'approval'    => in_array($status, [StatusEnum::PENDING, StatusEnum::APPROVED, StatusEnum::REJECTED]),
                     'final'      => $status === StatusEnum::FINAL,
                     default      => true, // Return all if no type or unknown
                 };

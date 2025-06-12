@@ -20,7 +20,7 @@ class PermissionSeeder extends Seeder
 
         $permissionGroups = [
             'activity' => ['view activity', 'add activity', 'edit activity', 'delete activity'],
-            'homework' => ['view homework', 'add homework', 'edit homework', 'delete homework'],
+            'homework' => ['view homework', 'add homework', 'edit homework', 'update homework status', 'delete homework'],
             'attendance' => ['view attendance', 'add attendance', 'edit attendance', 'delete attendance'],
             'staff attendance' => ['view staff attendance', 'add staff attendance', 'edit staff attendance', 'delete staff attendance'],
             'class' => ['view class', 'add class', 'edit class', 'delete class'],
@@ -37,6 +37,7 @@ class PermissionSeeder extends Seeder
             'student assessment' => ['view student assessment', 'add student assessment', 'edit student assessment', 'delete student assessment'],
             'role' => ['view role', 'add role', 'edit role', 'delete role', 'assign permission'],
             'timetable' => ['view timetable', 'add timetable', 'edit timetable', 'delete timetable'],
+            'expense' => ['view expense', 'add expense', 'edit expense', 'delete expense'],
         ];
 
         $allPermissionIds = [];
@@ -70,7 +71,10 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['student activity'] ?? [],
                 $allPermissionIds['student assessment'] ?? [],
             ),
-            'accountant' => [],
+            'accountant' => array_merge(
+                $allPermissionIds['expense'] ?? [],
+                $allPermissionIds['timetable'] ?? [],
+            ),
             'hr' => array_merge(
                 $allPermissionIds['attendance'] ?? [],
                 $allPermissionIds['staff attendance'] ?? [],

@@ -29,7 +29,8 @@ use App\Http\Controllers\Api\{
     StudentAssessmentController,
     StudentActivityController,
     SubjectController,
-    TimetableController
+    TimetableController,
+    ExpenseController,
 };
 
 
@@ -92,6 +93,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(HomeworkController::class)->prefix('homeworks')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view homework');
             Route::post('/', 'store')->middleware('hasPermission:add homework');
+            Route::post('/update-status', 'updateStatus')->middleware('hasPermission:update homework status');
             Route::get('{id}', 'show')->middleware('hasPermission:view homework');
             Route::post('{id}', 'update')->middleware('hasPermission:edit homework');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete homework');
@@ -253,6 +255,14 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view timetable');
             Route::post('{id}', 'update')->middleware('hasPermission:edit timetable');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete timetable');
+        });
+
+        Route::controller(ExpenseController::class)->prefix('expenses')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view expense');
+            Route::post('/', 'store')->middleware('hasPermission:add expense');
+            Route::get('{id}', 'show')->middleware('hasPermission:view expense');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit expense');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete expense');
         });
 
         Route::controller(StaffAttendanceController::class)->prefix('staff-attendances')->group(function () {

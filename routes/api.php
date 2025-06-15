@@ -128,6 +128,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SchoolClassController::class)->prefix('school-classes')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view class');
+             Route::get('/list', 'getSchoolClassList');
             Route::post('/', 'store')->middleware('hasPermission:add class');
             Route::get('{id}', 'show')->middleware('hasPermission:view class');
             Route::post('{id}', 'update')->middleware('hasPermission:edit class');
@@ -146,6 +147,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SectionController::class)->prefix('sections')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view section');
+             Route::get('/list', 'getSectionList');
             Route::post('/', 'store')->middleware('hasPermission:add section');
             Route::get('{id}', 'show')->middleware('hasPermission:view section');
             Route::post('{id}', 'update')->middleware('hasPermission:edit section');
@@ -223,6 +225,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SubjectController::class)->prefix('subjects')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view subject');
+            Route::get('/list', 'getSubjectList');
             Route::post('/', 'store')->middleware('hasPermission:add subject');
             Route::get('{id}', 'show')->middleware('hasPermission:view subject');
             Route::post('{id}', 'update')->middleware('hasPermission:edit subject');

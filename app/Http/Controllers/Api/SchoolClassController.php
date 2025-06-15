@@ -33,6 +33,16 @@ class SchoolClassController extends Controller
         return ApiResponseService::success($classes, 'School classes fetched successfully');
     }
 
+    public function getSchoolClassList()
+    {
+        $schoolClasses = SchoolClass::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($schoolClasses, 'School Class list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

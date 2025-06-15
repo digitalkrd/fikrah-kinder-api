@@ -33,6 +33,16 @@ class SubjectController extends Controller
         return ApiResponseService::success($subjects, 'Subjects fetched successfully');
     }
 
+    public function getSubjectList()
+    {
+        $subjects = Subject::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($subjects, 'Subject list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

@@ -30,6 +30,16 @@ class SectionController extends Controller
         return ApiResponseService::success($sections, 'Sections fetched successfully');
     }
 
+    public function getSectionList()
+    {
+        $sections = Section::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($sections, 'Section list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

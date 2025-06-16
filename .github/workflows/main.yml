@@ -19,7 +19,7 @@ jobs:
             git pull origin main
             # composer install
             php artisan migrate
-            # php artisan db:seed --class=PermissionSeeder
+            php artisan db:seed --class=PermissionSeeder
             # php artisan db:seed --class=StatusSeeder
-            php artisan db:seed --class=AssignStaffToAdminSeeder
+            # php artisan db:seed --class=AssignStaffToAdminSeeder
             php artisan optimize:clear

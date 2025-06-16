@@ -24,6 +24,7 @@ class ExpenseController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'expense_type_id' => 'nullable|exists:expense_types,id',
         ]);
 
         if ($validator->fails()) {
@@ -40,6 +41,7 @@ class ExpenseController extends Controller
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
+                'expenseType:id,name',
                 'addedBy:id,name'
             ])
             ->when(
@@ -48,6 +50,7 @@ class ExpenseController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when(!empty($filters['expense_type_id']), fn($q) => $q->where('expense_type_id', $filters['expense_type_id']))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
                     if ($isStudent) {
@@ -81,6 +84,7 @@ class ExpenseController extends Controller
             'amount' => 'required|numeric|min:0',
             'note' => 'nullable|string',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'expense_type_id' => 'required|exists:expense_types,id',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
         ]);
@@ -137,6 +141,7 @@ class ExpenseController extends Controller
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',
+                'expenseType:id,name',
                 'attachment'
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -181,6 +186,7 @@ class ExpenseController extends Controller
             'amount' => 'required|numeric|min:0',
             'note' => 'nullable|string',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'expense_type_id' => 'required|exists:expense_types,id',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
         ]);

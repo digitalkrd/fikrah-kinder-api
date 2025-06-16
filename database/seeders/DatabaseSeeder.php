@@ -42,6 +42,7 @@ use App\Models\{
     Subject,
     Timetable,
     Expense,
+    ExpenseType,
 };
 
 class DatabaseSeeder extends Seeder
@@ -68,6 +69,7 @@ class DatabaseSeeder extends Seeder
         $this->call(PermissionSeeder::class);
 
         SchoolType::factory(2)->create();
+        ExpenseType::factory(2)->create();
         ActionLog::factory(10)->create();
         Activity::factory(10)->create();
         Attendance::factory(10)->create();

@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\{
     SubjectController,
     TimetableController,
     ExpenseController,
+    ExpenseTypeController,
 };
 
 
@@ -128,7 +129,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SchoolClassController::class)->prefix('school-classes')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view class');
-             Route::get('/list', 'getSchoolClassList');
+            Route::get('/list', 'getSchoolClassList');
             Route::post('/', 'store')->middleware('hasPermission:add class');
             Route::get('{id}', 'show')->middleware('hasPermission:view class');
             Route::post('{id}', 'update')->middleware('hasPermission:edit class');
@@ -147,7 +148,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SectionController::class)->prefix('sections')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view section');
-             Route::get('/list', 'getSectionList');
+            Route::get('/list', 'getSectionList');
             Route::post('/', 'store')->middleware('hasPermission:add section');
             Route::get('{id}', 'show')->middleware('hasPermission:view section');
             Route::post('{id}', 'update')->middleware('hasPermission:edit section');
@@ -266,6 +267,15 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view expense');
             Route::post('{id}', 'update')->middleware('hasPermission:edit expense');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete expense');
+        });
+
+        Route::controller(ExpenseTypeController::class)->prefix('expense-types')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view expense type');
+            Route::get('/list', 'getExpenseTypeList');
+            Route::post('/', 'store')->middleware('hasPermission:add expense type');
+            Route::get('{id}', 'show')->middleware('hasPermission:view expense type');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit expense type');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete expense type');
         });
 
         Route::controller(StaffAttendanceController::class)->prefix('staff-attendances')->group(function () {

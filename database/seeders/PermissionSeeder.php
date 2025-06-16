@@ -38,6 +38,7 @@ class PermissionSeeder extends Seeder
             'role' => ['view role', 'add role', 'edit role', 'delete role', 'assign permission'],
             'timetable' => ['view timetable', 'add timetable', 'edit timetable', 'delete timetable'],
             'expense' => ['view expense', 'add expense', 'edit expense', 'delete expense'],
+            'expense type' => ['view expense type', 'add expense type', 'edit expense type', 'delete expense type'],
         ];
 
         $allPermissionIds = [];
@@ -73,6 +74,7 @@ class PermissionSeeder extends Seeder
             ),
             'accountant' => array_merge(
                 $allPermissionIds['expense'] ?? [],
+                $allPermissionIds['expense type'] ?? [],
                 $allPermissionIds['timetable'] ?? [],
             ),
             'hr' => array_merge(

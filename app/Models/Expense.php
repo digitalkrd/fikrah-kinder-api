@@ -14,6 +14,7 @@ class Expense extends BaseModel
         'amount',
         'note',
         'academic_context_id',
+        'expense_type_id',
         'added_by',
     ];
 
@@ -25,6 +26,11 @@ class Expense extends BaseModel
     public function attachment()
     {
         return $this->morphOne(Attachment::class, 'attachable');
+    }
+
+    public function expenseType()
+    {
+        return $this->belongsTo(ExpenseType::class);
     }
 
     public function addedBy()

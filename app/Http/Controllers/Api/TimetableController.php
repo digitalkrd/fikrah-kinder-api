@@ -22,8 +22,17 @@ class TimetableController extends Controller
      */
     public function index(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'nullable|exists:semesters,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $filters = $validator->validated();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
 
@@ -39,14 +48,20 @@ class TimetableController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
                     if ($isStudent) {
                         $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
+                            ->where('school_id', $schoolId)
+                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                                $query->where('semester_id', $filters['semester_id']);
+                            });
                     } else {
                         $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
+                            ->whereIn('school_id', $schoolId)
+                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                                $query->where('semester_id', $filters['semester_id']);
+                            });
                     }
                 });
             })

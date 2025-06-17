@@ -37,6 +37,10 @@ class Student extends BaseModel
         'uniform_size',
         'is_zindany_syase',
         'is_shahidana',
+        'has_clothing',
+        'has_student_identity',
+        'has_food',
+        'has_book',
         'added_by',
     ];
 

@@ -122,6 +122,7 @@ class StudentController extends Controller
                 'school:id,name',
                 'department:id,name',
                 'addedBy:id,name',
+                'status:id,name',
                 'classSubjects.academicContext.schoolClass:id,name',
                 'classSubjects.academicContext.section:id,name',
                 'classSubjects.academicContext.subject:id,name',

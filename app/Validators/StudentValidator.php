@@ -45,6 +45,10 @@ class StudentValidator
             'uniform_size' => 'nullable|string|max:50',
             'is_zindany_syase' => 'nullable|boolean',
             'is_shahidana' => 'nullable|boolean',
+            'has_clothing' => 'nullable|boolean',
+            'has_student_identity' => 'nullable|boolean',
+            'has_food' => 'nullable|boolean',
+            'has_book' => 'nullable|boolean',
         ];
     }
 
@@ -89,6 +93,10 @@ class StudentValidator
             'uniform_size' => 'nullable|string|max:50',
             'is_zindany_syase' => 'nullable|boolean',
             'is_shahidana' => 'nullable|boolean',
+            'has_clothing' => 'nullable|boolean',
+            'has_student_identity' => 'nullable|boolean',
+            'has_food' => 'nullable|boolean',
+            'has_book' => 'nullable|boolean',
         ];
     }
 }

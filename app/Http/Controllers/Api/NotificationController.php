@@ -143,14 +143,18 @@ class NotificationController extends Controller
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        $academicContext = AcademicContext::create([
-            'school_id' => $data['school_id'] ?? null,
-            'academic_year_id' => $department?->academic_year_id,
-            'department_id' => $data['department_id'] ?? null,
-            'subject_id' => $data['subject_id'] ?? null,
-            'section_id' => $data['section_id'] ?? null,
-            'school_class_id' => $data['school_class_id'] ?? null,
-        ]);
+        $academicContext = AcademicContext::query()
+            ->when($data['school_id'] ?? null, fn($q, $value) => $q->where('school_id', $value))
+            ->when($department?->academic_year_id, fn($q, $value) => $q->where('academic_year_id', $value))
+            ->when($data['department_id'] ?? null, fn($q, $value) => $q->where('department_id', $value))
+            ->when($data['subject_id'] ?? null, fn($q, $value) => $q->where('subject_id', $value))
+            ->when($data['section_id'] ?? null, fn($q, $value) => $q->where('section_id', $value))
+            ->when($data['school_class_id'] ?? null, fn($q, $value) => $q->where('school_class_id', $value))
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+        }
 
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
         $data['added_by'] = $request->user()->id;
@@ -196,12 +200,12 @@ class NotificationController extends Controller
             'body.en' => 'nullable|string',
             'body.ar' => 'nullable|string',
             'body.kr' => 'nullable|string',
-            'school_id' => 'nullable|exists:schools,id',
-            'department_id' => 'nullable|exists:departments,id',
-            'subject_id' => 'nullable|exists:subjects,id',
-            'section_id' => 'nullable|exists:sections,id',
-            'school_class_id' => 'nullable|exists:school_classes,id',
-            'student_id' => 'nullable|exists:students,id',
+            // 'school_id' => 'nullable|exists:schools,id',
+            // 'department_id' => 'nullable|exists:departments,id',
+            // 'subject_id' => 'nullable|exists:subjects,id',
+            // 'section_id' => 'nullable|exists:sections,id',
+            // 'school_class_id' => 'nullable|exists:school_classes,id',
+            //'student_id' => 'nullable|exists:students,id',
         ]);
 
         if ($validator->fails()) {
@@ -210,20 +214,20 @@ class NotificationController extends Controller
 
         $data = $validator->validated();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        //$department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        AcademicContext::query()
-            ->where('id', $notification->academic_context_id)
-            ->update([
-                'school_id' => $data['school_id'] ?? null,
-                'academic_year_id' => $department?->academic_year_id,
-                'department_id' => $data['department_id'] ?? null,
-                'subject_id' => $data['subject_id'] ?? null,
-                'section_id' => $data['section_id'] ?? null,
-                'school_class_id' => $data['school_class_id'] ?? null,
-            ]);
+        // AcademicContext::query()
+        //     ->where('id', $notification->academic_context_id)
+        //     ->update([
+        //         'school_id' => $data['school_id'] ?? null,
+        //         'academic_year_id' => $department?->academic_year_id,
+        //         'department_id' => $data['department_id'] ?? null,
+        //         'subject_id' => $data['subject_id'] ?? null,
+        //         'section_id' => $data['section_id'] ?? null,
+        //         'school_class_id' => $data['school_class_id'] ?? null,
+        //     ]);
 
-        $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
+        //$data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
         $data['added_by'] = $request->user()->id;
 
         $notification->update($data);

@@ -239,14 +239,40 @@ class StudentController extends Controller
         return ApiResponseService::success(null, 'Student deleted successfully');
     }
 
-    public function assignClassAndSubjects(Request $request)
+    public function assignClasses(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'students' => 'required|array|min:1',
+            'students.*.student_id' => 'required|exists:students,id',
+            'students.*.school_class_id' => 'required|exists:school_classes,id',
+            'students.*.section_id' => 'required|exists:sections,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $filters = [
+            //'semester_id' => $data['semester_id'],
+        ];
+
+        $this->studentService->assignStudentsToClasses(
+            $data['students'],
+            $filters,
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Students assigned to class successfully.');
+    }
+
+    public function assignSubjects(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'required|exists:semesters,id',
             'students' => 'required|array|min:1',
             'students.*.student_id' => 'required|exists:students,id',
-            'students.*.school_class_id' => 'required|exists:school_classes,id',
-            'students.*.section_id' => 'required|exists:sections,id',
             'students.*.subject_ids' => 'required|array|min:1',
             'students.*.subject_ids.*' => 'exists:subjects,id',
         ]);
@@ -261,13 +287,13 @@ class StudentController extends Controller
             'semester_id' => $data['semester_id'],
         ];
 
-        $this->studentService->assignStudentsToClassAndSubjects(
+        $this->studentService->assignStudentsToSubjects(
             $data['students'],
             $filters,
             $request->user()->id
         );
 
-        return ApiResponseService::success([], 'Students assigned to class and subjects successfully.');
+        return ApiResponseService::success([], 'Students assigned to subjects successfully.');
     }
 
 

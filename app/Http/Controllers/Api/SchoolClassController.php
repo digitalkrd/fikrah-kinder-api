@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Http\Controllers\Controller;
+use App\Enums\RoleEnum;
 use App\Models\SchoolClass;
-use App\Services\ApiResponseService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Validator;
 
 class SchoolClassController extends Controller
 {
@@ -33,11 +34,34 @@ class SchoolClassController extends Controller
         return ApiResponseService::success($classes, 'School classes fetched successfully');
     }
 
-    public function getSchoolClassList()
+    public function getSchoolClassList(Request $request)
     {
+        $user = $request->user();
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+        }
+
         $schoolClasses = SchoolClass::query()
             ->select('id', 'name')
             ->orderByDesc('created_at')
+            ->when($departmentId, function ($query) use ($departmentId, $isStudent) {
+                $query->whereHas('departmentSchoolClassPrices', function ($q) use ($departmentId, $isStudent) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId);
+                    }
+                });
+            })
             ->get();
 
         return ApiResponseService::success($schoolClasses, 'School Class list fetched successfully');

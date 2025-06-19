@@ -102,14 +102,27 @@ class StudentAssessmentController extends Controller
             ->where('id', $data['student_id'])
             ->first();
 
-        $academicContext = AcademicContext::create([
-            'school_id' => $department->school_id,
-            'academic_year_id' => $department->academic_year_id,
-            'semester_id' => $data['semester_id'],
-            'department_id' => $data['department_id'],
-            'school_class_id' => $student->current_school_class_id,
-            'section_id' => $student->current_section_id,
-        ]);
+        // $academicContext = AcademicContext::create([
+        //     'school_id' => $department->school_id,
+        //     'academic_year_id' => $department->academic_year_id,
+        //     'semester_id' => $data['semester_id'],
+        //     'department_id' => $data['department_id'],
+        //     'school_class_id' => $student->current_school_class_id,
+        //     'section_id' => $student->current_section_id,
+        // ]);
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $data['department_id'])
+            ->where('semester_id', $data['semester_id'])
+            ->where('school_class_id', $student->current_school_class_id)
+            ->where('section_id', $student->current_section_id)
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+        }
 
         $userId = $request->user()->id;
 
@@ -178,8 +191,8 @@ class StudentAssessmentController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
 
         $validator = Validator::make($request->all(), [
-            'semester_id' => 'required|exists:semesters,id',
-            'department_id' => 'required|exists:departments,id',
+            // 'semester_id' => 'required|exists:semesters,id',
+            // 'department_id' => 'required|exists:departments,id',
             'student_id' => 'required|exists:students,id',
             'date' => 'required|date',
             'assessments' => 'required|array|min:1',
@@ -193,11 +206,11 @@ class StudentAssessmentController extends Controller
         }
 
         $data = $validator->validated();
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
-        $student = Student::query()
-            ->select('id', 'current_school_class_id', 'current_section_id')
-            ->where('id', $data['student_id'])
-            ->first();
+        // $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        // $student = Student::query()
+        //     ->select('id', 'current_school_class_id', 'current_section_id')
+        //     ->where('id', $data['student_id'])
+        //     ->first();
         $userId = $request->user()->id;
 
         // Find the existing student assessment basic data
@@ -222,16 +235,16 @@ class StudentAssessmentController extends Controller
             'added_by' => $userId,
         ]);
 
-        AcademicContext::query()
-            ->where('id', $studentAssessment->academic_context_id)
-            ->update([
-                'school_id' => $department->school_id,
-                'academic_year_id' => $department->academic_year_id,
-                'semester_id' => $data['semester_id'],
-                'department_id' => $data['department_id'],
-                'school_class_id' => $student->current_school_class_id,
-                'section_id' => $student->current_section_id,
-            ]);
+        // AcademicContext::query()
+        //     ->where('id', $studentAssessment->academic_context_id)
+        //     ->update([
+        //         'school_id' => $department->school_id,
+        //         'academic_year_id' => $department->academic_year_id,
+        //         'semester_id' => $data['semester_id'],
+        //         'department_id' => $data['department_id'],
+        //         'school_class_id' => $student->current_school_class_id,
+        //         'section_id' => $student->current_section_id,
+        //     ]);
 
         $subjectIdsInRequest = collect($data['assessments'])->pluck('subject_id')->toArray();
 

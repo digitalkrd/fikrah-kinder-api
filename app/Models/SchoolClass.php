@@ -26,4 +26,9 @@ class SchoolClass extends BaseModel
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+    public function departmentSchoolClassPrices()
+    {
+        return $this->hasMany(DepartmentSchoolClassPrice::class);
+    }
 }

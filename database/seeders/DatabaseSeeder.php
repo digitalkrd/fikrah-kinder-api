@@ -19,6 +19,7 @@ use App\Models\{
     Attendance,
     ClassSection,
     Department,
+    DepartmentSchoolClassPrice,
     Guardian,
     Homework,
     Language,
@@ -104,5 +105,6 @@ class DatabaseSeeder extends Seeder
         Timetable::factory(5)->create();
         StaffAttendance::factory(5)->create();
         Expense::factory(10)->create();
+        DepartmentSchoolClassPrice::factory(5)->create();
     }
 }

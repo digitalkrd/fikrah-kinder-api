@@ -93,12 +93,23 @@ class StaffAttendanceController extends Controller
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        $academicContext = AcademicContext::create([
-            'semester_id' => $data['semester_id'],
-            'department_id' => $data['department_id'],
-            'school_id' => $department->school_id,
-            'academic_year_id' => $department->academic_year_id,
-        ]);
+        // $academicContext = AcademicContext::create([
+        //     'semester_id' => $data['semester_id'],
+        //     'department_id' => $data['department_id'],
+        //     'school_id' => $department->school_id,
+        //     'academic_year_id' => $department->academic_year_id,
+        // ]);
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $data['department_id'])
+            ->where('semester_id', $data['semester_id'])
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+        }
 
         $attachment = $data['attachment'] ?? null;
 
@@ -181,8 +192,8 @@ class StaffAttendanceController extends Controller
             'title' => ['required', 'string', 'max:255', Rule::unique('staff_attendances', 'title')->ignore($staffAttendance->id)],
             'date' => 'required|date',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
-            'semester_id' => 'required|exists:semesters,id',
-            'department_id' => 'required|exists:departments,id',
+            // 'semester_id' => 'required|exists:semesters,id',
+            // 'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -191,21 +202,22 @@ class StaffAttendanceController extends Controller
 
         $data = $validator->validated();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        //$department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        AcademicContext::query()
-            ->where('id', $staffAttendance->academic_context_id)
-            ->update([
-                'school_id' => $department->school_id,
-                'academic_year_id' => $department->academic_year_id,
-                'department_id' => $data['department_id'],
-                'semester_id' => $data['semester_id'],
-            ]);
+        // AcademicContext::query()
+        //     ->where('id', $staffAttendance->academic_context_id)
+        //     ->update([
+        //         'school_id' => $department->school_id,
+        //         'academic_year_id' => $department->academic_year_id,
+        //         'department_id' => $data['department_id'],
+        //         'semester_id' => $data['semester_id'],
+        //     ]);
 
         $attachment = $data['attachment'] ?? null;
         $existingFile = $staffAttendance?->attachment->file_path;
 
-        $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
+        // $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
+        $data = Arr::except($data, ['attachment']);
         $staffAttendance->update($data);
 
         $uploadedAttachment = null;

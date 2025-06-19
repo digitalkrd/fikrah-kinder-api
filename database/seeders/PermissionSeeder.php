@@ -26,8 +26,8 @@ class PermissionSeeder extends Seeder
             'class' => ['view class', 'add class', 'edit class', 'delete class'],
             'subject' => ['view subject', 'add subject', 'edit subject', 'delete subject'],
             'section' => ['view section', 'add section', 'edit section', 'delete section'],
-            'staff' => ['view staff', 'add staff', 'edit staff', 'delete staff', 'assign staff class and subject'],
-            'student' => ['view student', 'add student', 'edit student', 'delete student', 'assign student class and subject'],
+            'staff' => ['view staff', 'add staff', 'edit staff', 'delete staff', 'assign staff class', 'assign staff subject'],
+            'student' => ['view student', 'add student', 'edit student', 'delete student', 'assign student class', 'assign student subject'],
             'setting' => ['view setting', 'add setting', 'edit setting', 'delete setting'],
             'academic year' => ['view academic year', 'add academic year', 'edit academic year', 'delete academic year'],
             'department' => ['view department', 'add department', 'edit department', 'delete department'],
@@ -39,6 +39,7 @@ class PermissionSeeder extends Seeder
             'timetable' => ['view timetable', 'add timetable', 'edit timetable', 'delete timetable'],
             'expense' => ['view expense', 'add expense', 'edit expense', 'delete expense'],
             'expense type' => ['view expense type', 'add expense type', 'edit expense type', 'delete expense type'],
+            'department class price' => ['view department class price', 'add department class price', 'edit department class price', 'delete department class price'],
         ];
 
         $allPermissionIds = [];
@@ -76,6 +77,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['expense'] ?? [],
                 $allPermissionIds['expense type'] ?? [],
                 $allPermissionIds['timetable'] ?? [],
+                $allPermissionIds['department class price'] ?? [],
             ),
             'hr' => array_merge(
                 $allPermissionIds['attendance'] ?? [],

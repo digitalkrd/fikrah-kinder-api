@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\RoleEnum;
 use App\Models\Department;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -33,10 +35,31 @@ class DepartmentController extends Controller
         return ApiResponseService::success($departments, 'Departments fetched successfully');
     }
 
-    public function getDepartmentList()
+    public function getDepartmentList(Request $request)
     {
+        $user = $request->user();
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $isStudent = true;
+            $departmentId = $user->student?->department_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+        } else {
+            $isStudent = false;
+            $departmentId = false;
+        }
+
         $departments = Department::query()
             ->select('id', 'name')
+            ->when($departmentId, function ($query) use ($isStudent, $departmentId) {
+                if ($isStudent) {
+                    $query->where('id', $departmentId);
+                } else {
+                    $query->whereIn('id', $departmentId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -63,6 +86,12 @@ class DepartmentController extends Controller
 
         $department = Department::create($data);
 
+        $academicContext = AcademicContext::create([
+            'school_id' => $department->school_id,
+            'academic_year_id' => $department->academic_year_id,
+            'department_id' => $department->id,
+        ]);
+
         return ApiResponseService::success($department, 'Department created successfully');
     }
 
@@ -85,8 +114,8 @@ class DepartmentController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
-            'school_id' => 'required|exists:schools,id',
-            'academic_year_id' => 'required|exists:academic_years,id',
+            // 'school_id' => 'required|exists:schools,id',
+            // 'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {

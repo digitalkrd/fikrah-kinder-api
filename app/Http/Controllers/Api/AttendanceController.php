@@ -90,15 +90,29 @@ class AttendanceController extends Controller
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        $academicContext = AcademicContext::create([
-            'semester_id' => $data['semester_id'],
-            'department_id' => $data['department_id'],
-            'school_id' => $department->school_id,
-            'academic_year_id' => $department->academic_year_id,
-            'subject_id' => $data['subject_id'],
-            'section_id' => $data['section_id'],
-            'school_class_id' => $data['school_class_id'],
-        ]);
+        // $academicContext = AcademicContext::create([
+        //     'semester_id' => $data['semester_id'],
+        //     'department_id' => $data['department_id'],
+        //     'school_id' => $department->school_id,
+        //     'academic_year_id' => $department->academic_year_id,
+        //     'subject_id' => $data['subject_id'],
+        //     'section_id' => $data['section_id'],
+        //     'school_class_id' => $data['school_class_id'],
+        // ]);
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $data['department_id'])
+            ->where('semester_id', $data['semester_id'])
+            ->where('subject_id', $data['subject_id'])
+            ->where('section_id', $data['section_id'])
+            ->where('school_class_id', $data['school_class_id'])
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+        }
 
         $records = collect($data['students'])->map(function ($item) use ($data, $request, $academicContext) {
             return [

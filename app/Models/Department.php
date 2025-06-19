@@ -36,4 +36,9 @@ class Department extends BaseModel
     {
         return $this->belongsTo(AcademicYear::class);
     }
+
+    public function departmentSchoolClassPrices()
+    {
+        return $this->hasMany(DepartmentSchoolClassPrice::class);
+    }
 }

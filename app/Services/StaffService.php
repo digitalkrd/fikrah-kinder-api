@@ -6,6 +6,7 @@ use App\Models\Staff;
 use App\Models\Department;
 use App\Models\AcademicContext;
 use App\Models\StaffClassSubject;
+use Illuminate\Validation\ValidationException;
 
 class StaffService
 {
@@ -53,6 +54,166 @@ class StaffService
                         );
                     }
                 }
+            }
+        }
+    }
+
+    public function assignStaffsToClasses(array $staffs, array $filters, int $addedBy): void
+    {
+        $departmentId = $filters['department_id'];
+
+        foreach ($staffs as $staffData) {
+            $staffId = $staffData['staff_id'];
+            $schoolClassIds = $staffData['school_class_ids'];
+            $sectionIds = $staffData['section_ids'];
+
+            $staff = Staff::with('departments')->find($staffId);
+
+            $department = $staff->departments()->where('departments.id', $departmentId)->first();
+            if (!$department) {
+                throw ValidationException::withMessages([
+                    'department_id' => "Staff ID $staffId is not assigned to department ID $departmentId"
+                ]);
+            }
+
+            $schoolId = $department->school_id;
+            $academicYearId = $department->academic_year_id;
+
+            if (!$schoolId || !$academicYearId || !$departmentId) {
+                throw ValidationException::withMessages([
+                    'context' => "Missing academic year or school for staff ID: $staffId"
+                ]);
+            }
+
+            foreach ($schoolClassIds as $schoolClassId) {
+                foreach ($sectionIds as $sectionId) {
+
+                    // Base context logic
+                    $baseContext = AcademicContext::where('school_id', $schoolId)
+                        ->where('academic_year_id', $academicYearId)
+                        ->where('department_id', $departmentId)
+                        ->whereNull('school_class_id')
+                        ->whereNull('section_id')
+                        ->first();
+
+                    if ($baseContext) {
+                        $baseContext->update([
+                            'school_class_id' => $schoolClassId,
+                            'section_id' => $sectionId,
+                        ]);
+                        $academicContext = $baseContext;
+                    } else {
+                        $existingContext = AcademicContext::where('school_id', $schoolId)
+                            ->where('academic_year_id', $academicYearId)
+                            ->where('department_id', $departmentId)
+                            ->where('school_class_id', $schoolClassId)
+                            ->where('section_id', $sectionId)
+                            ->first();
+
+                        if ($existingContext) {
+                            $academicContext = $existingContext;
+                        } else {
+                            $academicContext = AcademicContext::create([
+                                'school_id' => $schoolId,
+                                'academic_year_id' => $academicYearId,
+                                'department_id' => $departmentId,
+                                'school_class_id' => $schoolClassId,
+                                'section_id' => $sectionId,
+                            ]);
+                        }
+                    }
+
+                    StaffClassSubject::updateOrCreate(
+                        [
+                            'staff_id' => $staffId,
+                            'academic_context_id' => $academicContext->id,
+                        ],
+                        [
+                            'added_by' => $addedBy,
+                        ]
+                    );
+                }
+            }
+        }
+    }
+
+
+    public function assignStaffsToSubjects(array $staffs, array $filters, int $addedBy): void
+    {
+        $semesterId = $filters['semester_id'];
+        $departmentId = $filters['department_id'];
+
+        foreach ($staffs as $staffData) {
+            $staffId = $staffData['staff_id'];
+            $subjectIds = $staffData['subject_ids'];
+
+            $staff = Staff::with('departments')->find($staffId);
+
+            $department = $staff->departments()->where('departments.id', $departmentId)->first();
+            if (!$department) {
+                throw ValidationException::withMessages([
+                    'department_id' => "Staff ID $staffId is not assigned to department ID $departmentId"
+                ]);
+            }
+
+            $schoolId = $department->school_id;
+            $academicYearId = $department->academic_year_id;
+
+            if (!$schoolId || !$academicYearId || !$departmentId || !$semesterId) {
+                throw ValidationException::withMessages([
+                    'context' => "Missing academic context data for staff ID: $staffId"
+                ]);
+            }
+
+            foreach ($subjectIds as $subjectId) {
+                // Step 1: Check for a base context (without subject_id)
+                $baseContext = AcademicContext::where('school_id', $schoolId)
+                    ->where('academic_year_id', $academicYearId)
+                    ->where('department_id', $departmentId)
+                    ->whereNull('subject_id')
+                    //->whereNull('semester_id')
+                    ->first();
+
+                if ($baseContext) {
+                    $baseContext->update([
+                        'semester_id' => $semesterId,
+                        'subject_id' => $subjectId,
+                    ]);
+                    $academicContext = $baseContext;
+                } else {
+                    // Step 2: Check if exact context already exists
+                    $existingContext = AcademicContext::where('school_id', $schoolId)
+                        ->where('academic_year_id', $academicYearId)
+                        ->where('department_id', $departmentId)
+                        ->where('semester_id', $semesterId)
+                        ->where('subject_id', $subjectId)
+                        ->first();
+
+                    if ($existingContext) {
+                        $academicContext = $existingContext;
+                    } else {
+                        // Step 3: Create new academic context
+                        $academicContext = AcademicContext::create([
+                            'school_id' => $schoolId,
+                            'academic_year_id' => $academicYearId,
+                            'department_id' => $departmentId,
+                            'semester_id' => $semesterId,
+                            'subject_id' => $subjectId,
+                            // 'school_class_id' => ,
+                            // 'section_id' => ,
+                        ]);
+                    }
+                }
+
+                StaffClassSubject::updateOrCreate(
+                    [
+                        'staff_id' => $staffId,
+                        'academic_context_id' => $academicContext->id,
+                    ],
+                    [
+                        'added_by' => $addedBy,
+                    ]
+                );
             }
         }
     }

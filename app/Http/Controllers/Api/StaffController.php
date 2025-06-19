@@ -298,10 +298,9 @@ class StaffController extends Controller
         return ApiResponseService::success(null, 'Staff deleted successfully');
     }
 
-    public function assignClassAndSubjects(Request $request)
+    public function assignClasses(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'staffs' => 'required|array|min:1',
             'staffs.*.staff_id' => 'required|exists:staffs,id',
@@ -309,6 +308,34 @@ class StaffController extends Controller
             'staffs.*.school_class_ids.*' => 'required|exists:school_classes,id',
             'staffs.*.section_ids' => 'required|array|min:1',
             'staffs.*.section_ids.*' => 'required|exists:sections,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $filters = [
+            'department_id' => $data['department_id'],
+        ];
+
+        $this->staffService->assignStaffsToClasses(
+            $data['staffs'],
+            $filters,
+            $request->user()->id
+        );
+
+        return ApiResponseService::success([], 'Staffs assigned to class successfully.');
+    }
+
+    public function assignSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
+            'staffs' => 'required|array|min:1',
+            'staffs.*.staff_id' => 'required|exists:staffs,id',
             'staffs.*.subject_ids' => 'required|array|min:1',
             'staffs.*.subject_ids.*' => 'required|exists:subjects,id',
         ]);
@@ -324,13 +351,13 @@ class StaffController extends Controller
             'department_id' => $data['department_id'],
         ];
 
-        $this->staffService->assignStaffsToClassAndSubjects(
+        $this->staffService->assignStaffsToSubjects(
             $data['staffs'],
             $filters,
             $request->user()->id
         );
 
-        return ApiResponseService::success([], 'Staffs assigned to class and subjects successfully.');
+        return ApiResponseService::success([], 'Staffs assigned to subjects successfully.');
     }
 
 

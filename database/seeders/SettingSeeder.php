@@ -22,6 +22,8 @@ class SettingSeeder extends Seeder
             ['key' => 'book_fee', 'value' => 100000],
             ['key' => 'student_identity_fee', 'value' => 10000],
             ['key' => 'government_discount_percentage', 'value' => 15],
+            ['key' => 'zindany_syase_discount_percentage', 'value' => 25],
+            ['key' => 'shahidana_discount_percentage', 'value' => 20],
         ]);
     }
 }

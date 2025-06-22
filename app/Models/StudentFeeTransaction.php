@@ -15,6 +15,8 @@ class StudentFeeTransaction extends BaseModel
         'fee_type_id',
         'discount_id',
         'government_discount_percentage',
+        'zindany_syase_discount_percentage',
+        'shahidana_discount_percentage',
         'date',
         'note',
         'debt_amount',

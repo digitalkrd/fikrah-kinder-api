@@ -19,6 +19,7 @@ use App\Services\StudentService;
 use App\Helpers\FileUploadHelper;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
+use App\Models\Discount;
 use App\Services\ApiResponseService;
 use App\Validators\StudentValidator;
 use Illuminate\Support\Facades\Hash;
@@ -153,18 +154,28 @@ class StudentController extends Controller
                     if ($amount && $amount > 0) {
 
                         if ($id === FeeTypeEnum::STUDYFEE->value) {
-
-                            $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
-                            if ($student->is_zindany_syase === 1) {
-                                $discountId = DiscountEnum::ZINDANYSYASE->value;
-                            } else if ($student->is_shahidana === 1) {
-                                $discountId = DiscountEnum::SHAHIDANA->value;
+                            
+                            if ($student->is_zindany_syase == 1) {
+                                $discountId = null;
+                                $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
+                                $shahidanaDiscountPercentage = null;
+                                $governmentDiscountPercentage = null;
+                            } else if ($student->is_shahidana == 1) {
+                                $discountId = null;
+                                $zindanySyaseDiscountPercentage = null;
+                                $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
+                                $governmentDiscountPercentage = null;
                             } else {
-                                $discountId = DiscountEnum::GENERAL->value;
+                                $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
+                                $zindanySyaseDiscountPercentage = null;
+                                $shahidanaDiscountPercentage = null;
+                                $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
                             }
                         } else {
                             $governmentDiscountPercentage = null;
                             $discountId = null;
+                            $zindanySyaseDiscountPercentage = null;
+                            $shahidanaDiscountPercentage = null;
                         }
 
                         StudentFeeTransaction::create([
@@ -173,6 +184,8 @@ class StudentController extends Controller
                             'fee_type_id' => $id,
                             'discount_id' => $discountId,
                             'government_discount_percentage' => $governmentDiscountPercentage,
+                            'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                            'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
                             'date' => $now,
                             'note' => FeeTypeEnum::labelByValue($id),
                             'debt_amount' => $amount,

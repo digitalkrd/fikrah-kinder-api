@@ -84,19 +84,50 @@ class AuthController extends Controller
             $totalDebt = $transactions->sum('debt_amount');
             $totalCredit = $transactions->sum('credit_amount');
 
-            $totalGovDiscount = $transactions->sum(function ($item) {
-                if (!$item->government_discount_percentage) return 0;
-                return $item->debt_amount * ($item->government_discount_percentage / 100);
-            });
+            // $totalGovDiscount = $transactions->sum(function ($item) {
+            //     if (!$item->government_discount_percentage) return 0;
+            //     return $item->debt_amount * ($item->government_discount_percentage / 100);
+            // });
 
-            $totalRegularDiscount = $transactions->sum(function ($item) {
-                if (!$item->discount) return 0;
+            // $totalRegularDiscount = $transactions->sum(function ($item) {
+            //     if (!$item->discount) return 0;
 
-                $discount = $item->discount;
-                return $discount->type === 'fixed'
-                    ? $discount->amount
-                    : ($item->debt_amount * ($discount->amount / 100));
-            });
+            //     $discount = $item->discount;
+            //     return $discount->type === 'fixed'
+            //         ? $discount->amount
+            //         : ($item->debt_amount * ($discount->amount / 100));
+            // });
+             $totalGovDiscount = 0;
+             $totalRegularDiscount = 0;
+
+            foreach ($transactions as $item) {
+                $debt = $item->debt_amount;
+
+                // Zindany Syase discount takes full priority
+                if (!empty($item->zindany_syase_discount_percentage)) {
+                    $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);
+                    continue; // skip regular discount
+                }
+
+                // Shahidana discount has priority over regular and government
+                if (!empty($item->shahidana_discount_percentage)) {
+                    $totalGovDiscount += $debt * ($item->shahidana_discount_percentage / 100);
+                    continue; // skip regular discount
+                }
+
+                // Fallback to government discount if available
+                if (!empty($item->government_discount_percentage)) {
+                    $totalGovDiscount += $debt * ($item->government_discount_percentage / 100);
+                }
+
+                // Include regular discount
+                if ($item->discount) {
+                    $discount = $item->discount;
+                    $totalRegularDiscount += $discount->type === 'fixed'
+                        ? $discount->amount
+                        : ($debt * ($discount->amount / 100));
+                }
+            }
 
             $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount;
             $remainingBalance = $debtAfterAllDiscounts - $totalCredit;

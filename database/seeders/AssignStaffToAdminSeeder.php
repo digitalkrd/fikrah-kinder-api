@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use App\Models\Staff;
 use App\Models\School;
+use App\Enums\RoleEnum;
 use App\Enums\StatusEnum;
 use App\Models\Department;
 use App\Enums\StaffTypeEnum;
@@ -18,6 +19,12 @@ class AssignStaffToAdminSeeder extends Seeder
      */
     public function run(): void
     {
+        User::factory()->create([
+            'name' => 'admin',
+            'email' => 'admin@gmail.com',
+            'role_id' => RoleEnum::ADMIN->value,
+        ]);
+        
         $adminUser = User::where('email', 'admin@gmail.com')->first();
 
         if (!$adminUser) {

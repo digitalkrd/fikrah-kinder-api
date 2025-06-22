@@ -69,7 +69,7 @@ class SettingController extends Controller
         $setting = Setting::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'key' => ['required', 'string', 'max:255', Rule::unique('settings', 'key')->ignore($setting->id)],
+            //'key' => ['required', 'string', 'max:255', Rule::unique('settings', 'key')->ignore($setting->id)],
             'value' => 'required|string|max:255',
         ]);
 

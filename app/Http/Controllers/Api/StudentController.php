@@ -2,19 +2,27 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\RoleEnum;
+use Throwable;
 use App\Models\User;
+use App\Enums\RoleEnum;
+use App\Models\Setting;
 use App\Models\Student;
+use App\Enums\FeeTypeEnum;
 use App\Models\Attachment;
+use App\Models\Department;
+use App\Enums\DiscountEnum;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Services\StudentService;
 use App\Helpers\FileUploadHelper;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use App\Validators\StudentValidator;
 use Illuminate\Support\Facades\Hash;
+use App\Models\StudentFeeTransaction;
 use Illuminate\Support\Facades\Validator;
 
 class StudentController extends Controller
@@ -75,34 +83,124 @@ class StudentController extends Controller
 
         $data = $validator->validated();
 
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'phone_number' => $data['phone_number'],
-            'role_id' => RoleEnum::STUDENT->value,
-            'password' => Hash::make($data['password']),
-        ]);
+        DB::beginTransaction();
 
-        $attachments = $data['attachments'] ?? [];
+        try {
+            // 1. Create user
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone_number' => $data['phone_number'],
+                'role_id' => RoleEnum::STUDENT->value,
+                'password' => Hash::make($data['password']),
+            ]);
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
-        $data['user_id'] = $user->id;
-        $data['added_by'] = $request->user()->id;
+            $attachments = $data['attachments'] ?? [];
 
-        $student = Student::create($data);
+            $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
+            $data['user_id'] = $user->id;
+            $data['added_by'] = $request->user()->id;
 
-        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
-            $attachments,
-            'students/attachments',
-            $request->user()->id,
-            'App\Models\Student',
-            $student->id,
-        );
+            // 2. Create student
+            $student = Student::create($data);
 
-        return ApiResponseService::success([
-            'student' => $student,
-            'attachments' => $uploadedAttachments,
-        ], 'Student created successfully');
+            // 3. Upload attachments
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'students/attachments',
+                $request->user()->id,
+                'App\Models\Student',
+                $student->id,
+            );
+
+            // 4. Assign to class
+            $studentsToAssign = [
+                [
+                    'student_id' => $student->id,
+                    'school_class_id' => $data['current_school_class_id'],
+                    'section_id' => $data['current_section_id'],
+                ]
+            ];
+
+            $this->studentService->assignStudentsToClasses(
+                $studentsToAssign,
+                [],
+                $request->user()->id
+            );
+
+            // 5. Auto-create student fee transactions
+            $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
+
+            $academicContext = AcademicContext::query()
+                ->where('school_id', $department->school_id)
+                ->where('academic_year_id', $department->academic_year_id)
+                ->where('department_id', $student->department_id)
+                ->first();
+
+            if ($academicContext) {
+                $userId = $request->user()->id;
+                $now = now()->toDateTimeString();
+
+                $feeTypes = [
+                    FeeTypeEnum::STUDYFEE->value => $this->getTuitionFee($student),
+                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
+                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
+                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
+                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
+                ];
+
+                foreach ($feeTypes as $id => $amount) {
+                    if ($amount && $amount > 0) {
+
+                        if ($id === FeeTypeEnum::STUDYFEE->value) {
+
+                            $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
+                            if ($student->is_zindany_syase === 1) {
+                                $discountId = DiscountEnum::ZINDANYSYASE->value;
+                            } else if ($student->is_shahidana === 1) {
+                                $discountId = DiscountEnum::SHAHIDANA->value;
+                            } else {
+                                $discountId = DiscountEnum::GENERAL->value;
+                            }
+                        } else {
+                            $governmentDiscountPercentage = null;
+                            $discountId = null;
+                        }
+
+                        StudentFeeTransaction::create([
+                            'student_id' => $student->id,
+                            'academic_context_id' => $academicContext->id,
+                            'fee_type_id' => $id,
+                            'discount_id' => $discountId,
+                            'government_discount_percentage' => $governmentDiscountPercentage,
+                            'date' => $now,
+                            'note' => FeeTypeEnum::labelByValue($id),
+                            'debt_amount' => $amount,
+                            'credit_amount' => 0,
+                            'added_by' => $userId,
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+
+            return ApiResponseService::success([
+                'student' => $student,
+                'attachments' => $uploadedAttachments,
+            ], 'Student created successfully');
+        } catch (Throwable $e) {
+            DB::rollBack();
+            return ApiResponseService::error([], 'Something went wrong: ' . $e->getMessage(), 400);
+        }
+    }
+
+    private function getTuitionFee($student)
+    {
+        return DB::table('department_school_class_prices')
+            ->where('department_id', $student->department_id)
+            ->where('school_class_id', $student->current_school_class_id)
+            ->value('price');
     }
 
     /**

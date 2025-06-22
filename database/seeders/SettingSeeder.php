@@ -1,0 +1,27 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Setting;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+
+class SettingSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        DB::statement('TRUNCATE TABLE settings RESTART IDENTITY CASCADE');
+
+        Setting::insert([
+            ['key' => 'clothing_fee', 'value' => 200000],
+            ['key' => 'food_fee', 'value' => 150000],
+            ['key' => 'book_fee', 'value' => 100000],
+            ['key' => 'student_identity_fee', 'value' => 10000],
+            ['key' => 'government_discount_percentage', 'value' => 15],
+        ]);
+    }
+}

@@ -1,0 +1,221 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\User;
+use App\Enums\RoleEnum;
+use App\Models\Department;
+use Illuminate\Support\Arr;
+use Illuminate\Http\Request;
+use App\Models\AcademicContext;
+use Illuminate\Validation\Rule;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use App\Models\StudentFeeTransaction;
+use Illuminate\Support\Facades\Validator;
+
+class StudentFeeTransactionController extends Controller
+{
+    public function index(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'nullable|exists:semesters,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $perPage = $request->get('per_page', 10);
+        $search = $request->get('search');
+        $filters = $validator->validated();
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFeeTransactionFilters($user);
+
+        $transactions = StudentFeeTransaction::query()
+            ->with([
+                'student:id,full_name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'feeType:id,name',
+                'discount:id,title'
+            ])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('note', 'like', "%$search%")
+                    ->orWhere('id', 'like', "%$search%")
+            )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                    $q->when(
+                        !empty($filters['semester_id']),
+                        fn($q) =>
+                        $q->where('semester_id', $filters['semester_id'])
+                    );
+                });
+            })
+            ->orderByDesc('created_at')
+            ->paginate($perPage);
+
+        return ApiResponseService::success($transactions, 'Student fee transactions fetched successfully');
+    }
+
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_id' => 'required|exists:students,id',
+            'semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'required|exists:departments,id',
+            'fee_type_id' => 'required|exists:fee_types,id',
+            'discount_id' => 'nullable|exists:discounts,id',
+            'date' => 'required|date',
+            'note' => 'nullable|string',
+            'debt_amount' => 'required|numeric|min:0',
+            'credit_amount' => 'required|numeric|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $data['department_id'])
+            ->where('semester_id', $data['semester_id'])
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], 'You haven`t set up the academic structure yet.', 400);
+        }
+
+        $data['academic_context_id'] = $academicContext->id;
+        $data['added_by'] = $request->user()->id;
+
+        $transaction = StudentFeeTransaction::create($data);
+
+        return ApiResponseService::success($transaction, 'Student fee transaction created successfully');
+    }
+
+    public function show(Request $request, string $id)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFeeTransactionFilters($user);
+
+        $transaction = StudentFeeTransaction::query()
+            ->with([
+                'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity,has_food,has_book',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'feeType:id,name',
+                'discount:id,title'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
+        return ApiResponseService::success($transaction, 'Student fee transaction retrieved successfully');
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFeeTransactionFilters($user);
+
+        $transaction = StudentFeeTransaction::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'fee_type_id' => 'required|exists:fee_types,id',
+            'discount_id' => 'nullable|exists:discounts,id',
+            'date' => 'required|date',
+            'note' => 'nullable|string',
+            'debt_amount' => 'required|numeric|min:0',
+            'credit_amount' => 'required|numeric|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $transaction->update($validator->validated());
+
+        return ApiResponseService::success($transaction, 'Student fee transaction updated successfully');
+    }
+
+    public function destroy(Request $request, string $id)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFeeTransactionFilters($user);
+
+        $transaction = StudentFeeTransaction::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
+        $transaction->delete();
+
+        return ApiResponseService::success(null, 'Student fee transaction deleted successfully');
+    }
+
+    private function getStudentFeeTransactionFilters(User $user): array
+    {
+        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+
+        if ($isStudent) {
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $departmentId = false;
+            $schoolId = false;
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
+    }
+}

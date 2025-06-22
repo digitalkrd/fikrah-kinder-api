@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\{
     AuthController,
     DepartmentController,
     DepartmentSchoolClassPriceController,
+    DiscountController,
     GuardianController,
     HomeworkController,
     LanguageController,
@@ -33,6 +34,10 @@ use App\Http\Controllers\Api\{
     TimetableController,
     ExpenseController,
     ExpenseTypeController,
+    FeeTypeController,
+    ProfitFeeTransactionController,
+    StudentFeeTransactionController,
+    StudentFeeTransactionReportController,
 };
 
 
@@ -225,6 +230,45 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view department class price');
             Route::post('{id}', 'update')->middleware('hasPermission:edit department class price');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete department class price');
+        });
+
+        Route::controller(DiscountController::class)->prefix('discounts')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view discount');
+            Route::get('/list', 'getDiscountList');
+            Route::post('/', 'store')->middleware('hasPermission:add discount');
+            Route::get('{id}', 'show')->middleware('hasPermission:view discount');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit discount');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete discount');
+        });
+
+        Route::controller(ProfitFeeTransactionController::class)->prefix('profit-fee-transactions')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view profit fee transaction');
+            Route::post('/', 'store')->middleware('hasPermission:add profit fee transaction');
+            Route::get('{id}', 'show')->middleware('hasPermission:view profit fee transaction');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit profit fee transaction');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete profit fee transaction');
+        });
+
+        Route::controller(StudentFeeTransactionController::class)->prefix('student-fee-transactions')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view student fee transaction');
+            Route::post('/', 'store')->middleware('hasPermission:add student fee transaction');
+            Route::get('{id}', 'show')->middleware('hasPermission:view student fee transaction');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit student fee transaction');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete student fee transaction');
+        });
+
+        Route::controller(StudentFeeTransactionReportController::class)->prefix('student-fee-transaction-reports')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view student fee transaction');
+            Route::get('{studentId}', 'show')->middleware('hasPermission:view student fee transaction');
+        });
+
+        Route::controller(FeeTypeController::class)->prefix('fee-types')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view fee type');
+            Route::get('/list', 'getFeeTypeList');
+            Route::post('/', 'store')->middleware('hasPermission:add fee type');
+            Route::get('{id}', 'show')->middleware('hasPermission:view fee type');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit fee type');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete fee type');
         });
 
         Route::controller(StudentActivityController::class)->prefix('student-activities')->group(function () {

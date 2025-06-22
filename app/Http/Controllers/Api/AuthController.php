@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
+use App\Models\StudentFeeTransaction;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
@@ -54,6 +55,54 @@ class AuthController extends Controller
         $isStudent = $user->role_id === RoleEnum::STUDENT->value;
         if ($isStudent) {
             $userDetail = Student::where('user_id', $user->id)->first();
+            $departmentId = $userDetail->student?->department_id;
+            $schoolId = $userDetail->student?->school_id;
+
+            $transactions = StudentFeeTransaction::query()
+                ->with([
+                    'student:id,full_name,current_school_class_id,current_section_id',
+                    'student.schoolClass:id,name',
+                    'student.section:id,name',
+                    'discount:id,amount,type',
+                    'academicContext:id,department_id,semester_id',
+                    // 'addedBy:id,name',
+                ])
+                ->where('student_id', $userDetail->id)
+                ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+                })
+                ->get();
+
+            $totalDebt = $transactions->sum('debt_amount');
+            $totalCredit = $transactions->sum('credit_amount');
+
+            $totalGovDiscount = $transactions->sum(function ($item) {
+                if (!$item->government_discount_percentage) return 0;
+                return $item->debt_amount * ($item->government_discount_percentage / 100);
+            });
+
+            $totalRegularDiscount = $transactions->sum(function ($item) {
+                if (!$item->discount) return 0;
+
+                $discount = $item->discount;
+                return $discount->type === 'fixed'
+                    ? $discount->amount
+                    : ($item->debt_amount * ($discount->amount / 100));
+            });
+
+            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount;
+            $remainingBalance = $debtAfterAllDiscounts - $totalCredit;
+
+            // Append custom attribute dynamically
+            $userDetail->remaining_balance = round($remainingBalance, 2);
         } else {
             $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->first();
         }

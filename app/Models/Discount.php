@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+
+class Discount extends BaseModel
+{
+    /** @use HasFactory<\Database\Factories\DiscountFactory> */
+    use HasFactory;
+
+    protected $fillable = [
+        'title',
+        'academic_context_id',
+        'amount',
+        'type',
+        'is_hidden',
+        'added_by',
+    ];
+
+    public function academicContext()
+    {
+        return $this->belongsTo(AcademicContext::class);
+    }
+
+    public function addedBy()
+    {
+        return $this->belongsTo(User::class, 'added_by');
+    }
+}

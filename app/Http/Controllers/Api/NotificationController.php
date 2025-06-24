@@ -141,11 +141,16 @@ class NotificationController extends Controller
 
         $data = $validator->validated();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        $department = null;
+        $academicYearId = null;
+        if (!empty($data['department_id'])) {
+            $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+            $academicYearId = $department?->academic_year_id;
+        }
 
         $academicContext = AcademicContext::query()
             ->when($data['school_id'] ?? null, fn($q, $value) => $q->where('school_id', $value))
-            ->when($department?->academic_year_id, fn($q, $value) => $q->where('academic_year_id', $value))
+            ->when($academicYearId, fn($q, $value) => $q->where('academic_year_id', $value))
             ->when($data['department_id'] ?? null, fn($q, $value) => $q->where('department_id', $value))
             ->when($data['subject_id'] ?? null, fn($q, $value) => $q->where('subject_id', $value))
             ->when($data['section_id'] ?? null, fn($q, $value) => $q->where('section_id', $value))

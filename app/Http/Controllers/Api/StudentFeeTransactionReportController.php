@@ -19,10 +19,11 @@ class StudentFeeTransactionReportController extends Controller
         $validator = Validator::make($request->all(), [
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'student_ids' => 'required|array',
+            'student_ids' => 'nullable|array',
             'student_ids.*' => 'exists:students,id',
             'department_id' => 'nullable|exists:departments,id',
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {
@@ -46,7 +47,8 @@ class StudentFeeTransactionReportController extends Controller
                 'student.schoolClass:id,name',
                 'student.section:id,name',
                 'discount:id,amount,type',
-                'academicContext:id,department_id,semester_id',
+                'academicContext:id,department_id,semester_id,academic_year_id',
+                'academicContext.academicYear:id,title',
                 // 'addedBy:id,name',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -74,12 +76,18 @@ class StudentFeeTransactionReportController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
+            ->when(!empty($filters['academic_year_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('academic_year_id', $filters['academic_year_id']);
+                });
+            })
             // ->groupBy('student_id')
             // ->orderBy('student_id')
             ->get();
 
-            $grouped = $transactions->groupBy('student_id')->map(function ($items, $studentId) {
+        $grouped = $transactions->groupBy('student_id')->map(function ($items, $studentId) {
             $student = optional($items->first()->student);
+            $academicContext = optional($items->first()->academicContext);
 
 
             $totalDebt = $items->sum('debt_amount');
@@ -103,6 +111,7 @@ class StudentFeeTransactionReportController extends Controller
 
             $totalGovDiscount = 0;
             $totalRegularDiscount = 0;
+            $totalPersonalAmountDiscount = 0;
 
             foreach ($items as $item) {
                 $debt = $item->debt_amount;
@@ -131,24 +140,30 @@ class StudentFeeTransactionReportController extends Controller
                         ? $discount->amount
                         : ($debt * ($discount->amount / 100));
                 }
+                // Personal fixed amount discount (nullable)
+                 $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
             }
 
             $totalDebtAfterRegularDiscount = $totalDebt - $totalRegularDiscount;
             $debtAfterGovDiscount = $totalDebt - $totalGovDiscount;
+            $totalDebtAfterPersonalAmountDiscount = $totalDebt - $totalPersonalAmountDiscount;
             //$debtAfterAllDiscounts = $debtAfterGovDiscount - $totalDebtAfterRegularDiscount;
-            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount;
-            $remainingBalance = $debtAfterAllDiscounts - $totalCredit;
+            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+            $remainingBalance = $totalCredit - $debtAfterAllDiscounts;
 
             return [
                 'student_id' => $studentId,
                 'full_name' => $student->full_name,
                 'school_class_name' => optional($student->schoolClass)->name,
                 'section_name' => optional($student->section)->name,
+                'academic_year_title' => $academicContext?->academicYear?->title,
                 'total_debt_before_any_discount' => $totalDebt,
                 'total_regular_discount' => $totalRegularDiscount,
                 'government_discount' => $totalGovDiscount,
+                'personal_amount_discount' => $totalPersonalAmountDiscount,
                 'total_debt_after_regular_discount' => $totalDebtAfterRegularDiscount,
                 'total_debt_after_gov_discount' => $debtAfterGovDiscount,
+                'total_debt_after_personal_amount_discount' => $totalDebtAfterPersonalAmountDiscount,
                 'total_debt_after_all_discounts' => $debtAfterAllDiscounts,
                 'total_credit' => $totalCredit,
                 'remaining_balance' => $remainingBalance,
@@ -180,7 +195,8 @@ class StudentFeeTransactionReportController extends Controller
                 'feeType:id,name',
                 'discount:id,title,amount,type',
                 'academicContext.department:id,name',
-                'academicContext.semester:id,name'
+                'academicContext.semester:id,name',
+                'academicContext.academicYear:id,title',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -221,6 +237,7 @@ class StudentFeeTransactionReportController extends Controller
 
         $totalGovDiscount = 0;
         $totalRegularDiscount = 0;
+        $totalPersonalAmountDiscount = 0;
 
         foreach ($transactions as $item) {
             $debt = $item->debt_amount;
@@ -249,21 +266,27 @@ class StudentFeeTransactionReportController extends Controller
                     ? $discount->amount
                     : ($debt * ($discount->amount / 100));
             }
+
+            // Personal fixed amount discount (nullable)
+            $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
         }
 
 
         $totalDebtAfterRegularDiscount = $totalDebt - $totalRegularDiscount;
         $debtAfterGovDiscount = $totalDebt - $totalGovDiscount;
+        $totalDebtAfterPersonalAmountDiscount = $totalDebt - $totalPersonalAmountDiscount;
         //$debtAfterAllDiscounts = $debtAfterGovDiscount - $totalDebtAfterRegularDiscount;
-        $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount;
-        $remainingBalance = $debtAfterAllDiscounts - $totalCredit;
+        $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+        $remainingBalance = $totalCredit - $debtAfterAllDiscounts;
 
         $remaining = [
             'total_debt_before_any_discount' => $totalDebt,
             'total_regular_discount' => $totalRegularDiscount,
             'government_discount' => $totalGovDiscount,
+            'personal_amount_discount' => $totalPersonalAmountDiscount,
             'total_debt_after_regular_discount' => $totalDebtAfterRegularDiscount,
             'total_debt_after_gov_discount' => $debtAfterGovDiscount,
+            'total_debt_after_personal_amount_discount' => $totalDebtAfterPersonalAmountDiscount,
             'total_debt_after_all_discounts' => $debtAfterAllDiscounts,
             'total_credit' => $totalCredit,
             'remaining_balance' => $remainingBalance,

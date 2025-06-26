@@ -45,8 +45,8 @@ class ProfitFeeTransactionController extends Controller
                 $q->where('note', 'like', "%$search%")
                     ->orWhere('id', 'like', "%$search%")
             )
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
                         $q->where('department_id', $departmentId)
                             ->where('school_id', $schoolId);
@@ -54,11 +54,11 @@ class ProfitFeeTransactionController extends Controller
                         $q->whereIn('department_id', $departmentId)
                             ->whereIn('school_id', $schoolId);
                     }
-                    $q->when(
-                        !empty($filters['semester_id']),
-                        fn($q) =>
-                        $q->where('semester_id', $filters['semester_id'])
-                    );
+                });
+            })
+            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('semester_id', $filters['semester_id']);
                 });
             })
             ->orderByDesc('created_at')

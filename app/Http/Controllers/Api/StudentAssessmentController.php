@@ -51,21 +51,20 @@ class StudentAssessmentController extends Controller
                     ->orWhereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]));
                 //->orWhereHas('assessmentDetails.subject', fn($q3) => $q3->where('name', 'like', "%$search%"));
             })
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
                         $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId)
-                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
-                                $query->where('semester_id', $filters['semester_id']);
-                            });
+                            ->where('school_id', $schoolId);
                     } else {
                         $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId)
-                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
-                                $query->where('semester_id', $filters['semester_id']);
-                            });
+                            ->whereIn('school_id', $schoolId);
                     }
+                });
+            })
+            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('semester_id', $filters['semester_id']);
                 });
             })
             ->orderByDesc('created_at')

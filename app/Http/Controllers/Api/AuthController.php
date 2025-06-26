@@ -8,6 +8,7 @@ use App\Enums\RoleEnum;
 use App\Models\Student;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
+use App\Models\Language;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
@@ -27,7 +28,7 @@ class AuthController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $user = User::where('email', $request->email)->first();
+        $user = User::with('language')->where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return ApiResponseService::error(null, 'Invalid credentials', 401);
@@ -97,8 +98,9 @@ class AuthController extends Controller
             //         ? $discount->amount
             //         : ($item->debt_amount * ($discount->amount / 100));
             // });
-             $totalGovDiscount = 0;
-             $totalRegularDiscount = 0;
+            $totalGovDiscount = 0;
+            $totalRegularDiscount = 0;
+            $totalPersonalAmountDiscount = 0;
 
             foreach ($transactions as $item) {
                 $debt = $item->debt_amount;
@@ -127,10 +129,13 @@ class AuthController extends Controller
                         ? $discount->amount
                         : ($debt * ($discount->amount / 100));
                 }
+
+                 // Personal fixed amount discount (nullable)
+                $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
             }
 
-            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount;
-            $remainingBalance = $debtAfterAllDiscounts - $totalCredit;
+            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+            $remainingBalance = $totalCredit - $debtAfterAllDiscounts;
 
             // Append custom attribute dynamically
             $userDetail->remaining_balance = round($remainingBalance, 2);
@@ -146,6 +151,30 @@ class AuthController extends Controller
             'is_student' => $isStudent,
             'user_detail' => $userDetail,
         ], 'User profile fetched successfully');
+    }
+
+    public function changeLanguage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'lang' => 'required|exists:languages,name',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $language = Language::where('name', $data['lang'])->first();
+
+        $user = $request->user();
+        $user->language_id = $language->id;
+        $user->save();
+
+        return ApiResponseService::success([
+            'lang' => $data['lang'],
+            'user' => $user->load('language'),
+        ], 'Language changed successfully');
     }
 
     public function logout(Request $request)

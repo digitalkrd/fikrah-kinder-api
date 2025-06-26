@@ -14,6 +14,7 @@ enum StatusEnum: int
     case REJECTED = 8;
     case SUSPENDED = 9;
     case TRANSFERED = 10;
+    case GRADUATED = 11;
 
      /**
      * Returns a human-readable label.

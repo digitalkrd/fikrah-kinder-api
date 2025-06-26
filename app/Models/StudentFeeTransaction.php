@@ -18,6 +18,7 @@ class StudentFeeTransaction extends BaseModel
         'government_discount_percentage',
         'zindany_syase_discount_percentage',
         'shahidana_discount_percentage',
+        'personal_discount_amount',
         'date',
         'note',
         'debt_amount',

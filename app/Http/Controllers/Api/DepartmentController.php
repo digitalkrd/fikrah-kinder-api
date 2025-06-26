@@ -23,6 +23,7 @@ class DepartmentController extends Controller
 
         $departments = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
+            ->withCount('departmentSchoolClassPrices')
             ->when(
                 $search,
                 fn($q) =>
@@ -53,6 +54,7 @@ class DepartmentController extends Controller
 
         $departments = Department::query()
             ->select('id', 'name')
+            ->withCount('departmentSchoolClassPrices')
             ->when($departmentId, function ($query) use ($isStudent, $departmentId) {
                 if ($isStudent) {
                     $query->where('id', $departmentId);
@@ -100,7 +102,10 @@ class DepartmentController extends Controller
      */
     public function show(string $id)
     {
-        $department = Department::with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])->findOrFail($id);
+        $department = Department::query()
+        ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
+        ->withCount('departmentSchoolClassPrices')
+        ->findOrFail($id);
 
         return ApiResponseService::success($department, 'Department retrieved successfully');
     }

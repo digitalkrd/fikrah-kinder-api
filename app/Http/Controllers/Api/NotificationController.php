@@ -29,7 +29,7 @@ class NotificationController extends Controller
                 $query->where('id', 'like', "%$search%")
                     ->orWhere('title->en', 'like', "%$search%")
                     ->orWhere('title->ar', 'like', "%$search%")
-                    ->orWhere('title->kr', 'like', "%$search%");
+                    ->orWhere('title->ckb', 'like', "%$search%");
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -122,11 +122,11 @@ class NotificationController extends Controller
             'title' => 'required|array',
             'title.en' => 'required|string',
             'title.ar' => 'required|string',
-            'title.kr' => 'required|string',
+            'title.ckb' => 'required|string',
             'body' => 'nullable|array',
             'body.en' => 'nullable|string',
             'body.ar' => 'nullable|string',
-            'body.kr' => 'nullable|string',
+            'body.ckb' => 'nullable|string',
             'school_id' => 'nullable|exists:schools,id',
             'department_id' => 'nullable|exists:departments,id',
             'subject_id' => 'nullable|exists:subjects,id',
@@ -200,11 +200,11 @@ class NotificationController extends Controller
             'title' => 'required|array',
             'title.en' => 'required|string',
             'title.ar' => 'required|string',
-            'title.kr' => 'required|string',
+            'title.ckb' => 'required|string',
             'body' => 'nullable|array',
             'body.en' => 'nullable|string',
             'body.ar' => 'nullable|string',
-            'body.kr' => 'nullable|string',
+            'body.ckb' => 'nullable|string',
             // 'school_id' => 'nullable|exists:schools,id',
             // 'department_id' => 'nullable|exists:departments,id',
             // 'subject_id' => 'nullable|exists:subjects,id',

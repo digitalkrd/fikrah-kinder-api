@@ -350,6 +350,32 @@ class StudentController extends Controller
         return ApiResponseService::success(null, 'Student deleted successfully');
     }
 
+    public function updateStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'students' => 'required|array',
+            'students.*.student_id' => 'required|exists:students,id',
+            'students.*.status_id' => 'required|exists:statuses,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        foreach ($data['students'] as $data) {
+            Student::query()
+            ->where('id', $data['student_id'])
+            ->update([
+                'status_id' => $data['status_id'],
+            ]);
+        }
+
+        return ApiResponseService::success([], 'Student statuses updated successfully');
+    }
+
+
     public function assignClasses(Request $request)
     {
         $validator = Validator::make($request->all(), [

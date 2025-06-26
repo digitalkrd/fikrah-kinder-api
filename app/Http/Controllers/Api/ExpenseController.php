@@ -23,7 +23,6 @@ class ExpenseController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'semester_id' => 'nullable|exists:semesters,id',
             'expense_type_id' => 'nullable|exists:expense_types,id',
         ]);
 
@@ -40,7 +39,7 @@ class ExpenseController extends Controller
         $expenses = Expense::query()
             ->with([
                 'academicContext.department:id,name',
-                'academicContext.semester:id,name',
+                'academicContext.academicYear:id,title',
                 'expenseType:id,name',
                 'addedBy:id,name'
             ])
@@ -51,20 +50,14 @@ class ExpenseController extends Controller
                     ->orWhere('title', 'like', "%$search%")
             )
             ->when(!empty($filters['expense_type_id']), fn($q) => $q->where('expense_type_id', $filters['expense_type_id']))
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $filters) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
                         $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId)
-                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
-                                $query->where('semester_id', $filters['semester_id']);
-                            });
+                            ->where('school_id', $schoolId);
                     } else {
                         $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId)
-                            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
-                                $query->where('semester_id', $filters['semester_id']);
-                            });
+                            ->whereIn('school_id', $schoolId);
                     }
                 });
             })
@@ -80,13 +73,12 @@ class ExpenseController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255',
+            'title' => 'required|string|max:255|unique:expenses,title',
             'amount' => 'required|numeric|min:0',
             'note' => 'nullable|string',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
             'expense_type_id' => 'required|exists:expense_types,id',
-            'semester_id' => 'required|exists:semesters,id',
-            'department_id' => 'required|exists:departments,id',
+            'department_id' => 'nullable|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -95,31 +87,35 @@ class ExpenseController extends Controller
 
         $data = $validator->validated();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        $academicContext = null;
 
-        // $academicContext = AcademicContext::create([
-        //     'semester_id' => $data['semester_id'],
-        //     'department_id' => $data['department_id'],
-        //     'school_id' => $department->school_id,
-        //     'academic_year_id' => $department->academic_year_id,
-        // ]);
+        if (!empty($data['department_id'])) {
 
-        $academicContext = AcademicContext::query()
-            ->where('school_id', $department->school_id)
-            ->where('academic_year_id', $department->academic_year_id)
-            ->where('department_id', $data['department_id'])
-            ->where('semester_id', $data['semester_id'])
-            ->first();
+            $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
-        if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            // $academicContext = AcademicContext::create([
+            //     'semester_id' => $data['semester_id'],
+            //     'department_id' => $data['department_id'],
+            //     'school_id' => $department->school_id,
+            //     'academic_year_id' => $department->academic_year_id,
+            // ]);
+
+            $academicContext = AcademicContext::query()
+                ->where('school_id', $department->school_id)
+                ->where('academic_year_id', $department->academic_year_id)
+                ->where('department_id', $data['department_id'])
+                ->first();
+
+            if (!$academicContext) {
+                return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            }
         }
 
         $attachment = $data['attachment'] ?? null;
 
         $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
         $data['added_by'] = $request->user()->id;
-        $data['academic_context_id'] = $academicContext->id;
+        $data['academic_context_id'] = $academicContext?->id;
 
         $expense = Expense::create($data);
 
@@ -150,7 +146,6 @@ class ExpenseController extends Controller
                 'academicContext.academicYear:id,title',
                 'academicContext.school:id,name',
                 'academicContext.department:id,name',
-                'academicContext.semester:id,name',
                 'addedBy:id,name',
                 'expenseType:id,name',
                 'attachment'

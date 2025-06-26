@@ -25,8 +25,16 @@ class NotificationFactory extends Factory
     public function definition(): array
     {
         return [
-            'title' => ['en' => $this->faker->sentence, 'fr' => $this->faker->sentence],
-            'body' => ['en' => $this->faker->paragraph, 'fr' => $this->faker->paragraph],
+            'title' => [
+                'en' => $this->faker->sentence,
+                'ar' => $this->faker->sentence,
+                'ckb' => $this->faker->sentence,
+            ],
+            'body' => [
+                'en' => $this->faker->paragraph,
+                'ar' => $this->faker->paragraph,
+                'ckb' => $this->faker->paragraph,
+            ],
             'student_id' => Student::inRandomOrder()->value('id') ?? Student::factory(),
             'academic_context_id' => AcademicContext::inRandomOrder()->value('id') ?? AcademicContext::factory(),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),

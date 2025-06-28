@@ -20,6 +20,7 @@ use App\Models\{
     ClassSection,
     Department,
     DepartmentSchoolClassPrice,
+    ExpectedPaymentPercentage,
     Guardian,
     Homework,
     Language,
@@ -106,5 +107,6 @@ class DatabaseSeeder extends Seeder
         StaffAttendance::factory(5)->create();
         Expense::factory(10)->create();
         DepartmentSchoolClassPrice::factory(5)->create();
+        ExpectedPaymentPercentage::factory(5)->create();
     }
 }

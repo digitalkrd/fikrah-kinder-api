@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\{
     DepartmentController,
     DepartmentSchoolClassPriceController,
     DiscountController,
+    ExpectedPaymentPercentageController,
     GuardianController,
     HomeworkController,
     LanguageController,
@@ -109,6 +110,14 @@ Route::middleware(['locale'])->group(function () {
 
 
         Route::controller(LanguageController::class)->prefix('languages')->group(function () {
+            Route::get('/', 'index');
+            Route::post('/', 'store');
+            Route::get('{id}', 'show');
+            Route::post('{id}', 'update');
+            Route::delete('{id}', 'destroy');
+        });
+
+        Route::controller(ExpectedPaymentPercentageController::class)->prefix('expected-payment-percentages')->group(function () {
             Route::get('/', 'index');
             Route::post('/', 'store');
             Route::get('{id}', 'show');

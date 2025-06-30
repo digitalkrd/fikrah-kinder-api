@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
+use App\Enums\StatusEnum;
 use App\Models\Department;
+use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
@@ -76,15 +78,22 @@ class DepartmentController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:departments,name',
             'school_id' => 'required|exists:schools,id',
-            'academic_year_id' => 'required|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();
+
+        if(!$academicYear){
+            return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
+        }
+
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
+        
+        $data['academic_year_id'] = $academicYear->id;
 
         $department = Department::create($data);
 

@@ -304,6 +304,7 @@ Route::middleware(['locale'])->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view academic year');
             Route::get('/list', 'getAcademicYearList');
             Route::post('/', 'store')->middleware('hasPermission:add academic year');
+            Route::post('/update-status', 'updateStatus')->middleware('hasPermission:edit academic year');
             Route::get('{id}', 'show')->middleware('hasPermission:view academic year');
             Route::post('{id}', 'update')->middleware('hasPermission:edit academic year');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete academic year');

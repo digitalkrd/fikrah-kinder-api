@@ -12,6 +12,7 @@ class AcademicYear extends BaseModel
 
     protected $fillable = [
         'title',
+        'status_id',
         'start_date',
         'end_date',
     ];

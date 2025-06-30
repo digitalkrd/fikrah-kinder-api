@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\StatusEnum;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -93,6 +95,34 @@ class AcademicYearController extends Controller
 
         return ApiResponseService::success($academicYear, 'Academic year updated successfully');
     }
+
+    public function updateStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'required|exists:academic_years,id',
+            'status_id' => 'required|exists:statuses,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $statusId = $request->status_id;
+        $academicYearId = $request->academic_year_id;
+
+        if ($statusId == StatusEnum::ACTIVE->value) {
+             AcademicYear::where('id', '!=', $academicYearId)
+                ->update(['status_id' => StatusEnum::INACTIVE->value]);
+
+            Department::query()->update(['academic_year_id' => $academicYearId]);
+        }
+
+        $academicYear = AcademicYear::find($academicYearId);
+        $academicYear->update(['status_id' => $statusId]);
+
+        return ApiResponseService::success($academicYear, 'Academic year status updated successfully');
+    }
+
 
     /**
      * Remove the specified resource from storage.

@@ -44,6 +44,7 @@ class PermissionSeeder extends Seeder
             'fee type' => ['view fee type', 'add fee type', 'edit fee type', 'delete fee type'],
             'student fee transaction' => ['view student fee transaction', 'add student fee transaction', 'edit student fee transaction', 'delete student fee transaction'],
             'profit fee transaction' => ['view profit fee transaction', 'add profit fee transaction', 'edit profit fee transaction', 'delete profit fee transaction'],
+            'dashboard' => ['view dashboard'],
         ];
 
         $allPermissionIds = [];
@@ -66,6 +67,7 @@ class PermissionSeeder extends Seeder
             'teacher' => array_merge(
                 $allPermissionIds['homework'] ?? [],
                 $allPermissionIds['attendance'] ?? [],
+                $allPermissionIds['dashboard'] ?? [],
             ),
             'student' => [],
             'management' => array_merge(
@@ -76,6 +78,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['timetable'] ?? [],
                 $allPermissionIds['student activity'] ?? [],
                 $allPermissionIds['student assessment'] ?? [],
+                $allPermissionIds['dashboard'] ?? [],
             ),
             'accountant' => array_merge(
                 $allPermissionIds['expense'] ?? [],
@@ -86,11 +89,13 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['fee type'] ?? [],
                 $allPermissionIds['student fee transaction'] ?? [],
                 $allPermissionIds['profit fee transaction'] ?? [],
+                $allPermissionIds['dashboard'] ?? [],
             ),
             'hr' => array_merge(
                 $allPermissionIds['attendance'] ?? [],
                 $allPermissionIds['staff attendance'] ?? [],
                 $allPermissionIds['timetable'] ?? [],
+                $allPermissionIds['dashboard'] ?? [],
             ),
         ];
 

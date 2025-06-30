@@ -21,7 +21,7 @@ jobs:
             php artisan migrate
             # php artisan db:seed --class=LanguageSeeder
             # php artisan db:seed --class=ChangeNotificationKurdishKeySeeder
-            # php artisan db:seed --class=PermissionSeeder
+            php artisan db:seed --class=PermissionSeeder
             # php artisan db:seed --class=FeeTypeSeeder
             # php artisan db:seed --class=SettingSeeder
             # php artisan db:seed --class=StatusSeeder

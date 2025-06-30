@@ -40,6 +40,7 @@ use App\Http\Controllers\Api\{
     StudentFeedController,
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
+    DashboardController,
 };
 
 
@@ -356,6 +357,10 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');
+        });
+
+        Route::controller(DashboardController::class)->prefix('dashboards')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view dashboard');
         });
 
         Route::controller(PermissionGroupController::class)->prefix('permission-groups')->group(function () {

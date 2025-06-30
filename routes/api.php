@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\{
     ExpenseTypeController,
     FeeTypeController,
     ProfitFeeTransactionController,
+    StudentFeedController,
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
 };
@@ -351,6 +352,10 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view staff attendance');
             Route::post('{id}', 'update')->middleware('hasPermission:edit staff attendance');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete staff attendance');
+        });
+
+        Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
+            Route::get('/', 'index');
         });
 
         Route::controller(PermissionGroupController::class)->prefix('permission-groups')->group(function () {

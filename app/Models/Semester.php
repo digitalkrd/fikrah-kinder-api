@@ -15,7 +15,8 @@ class Semester extends BaseModel
         'name',
         'department_id',
         'status_id',
-        'added_by'
+        'sort',
+        'added_by',
     ];
 
     public function status()

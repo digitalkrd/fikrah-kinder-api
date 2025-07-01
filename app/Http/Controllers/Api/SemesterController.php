@@ -27,7 +27,7 @@ class SemesterController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
-            ->orderByDesc('created_at')
+            ->orderBy('sort')
             ->paginate($perPage);
 
         return ApiResponseService::success($semesters, 'Semesters fetched successfully');
@@ -37,7 +37,7 @@ class SemesterController extends Controller
     {
         $semesters = Semester::query()
             ->select('id', 'name')
-            ->orderByDesc('created_at')
+            ->orderBy('sort')
             ->get();
 
         return ApiResponseService::success($semesters, 'Semesters list fetched successfully');
@@ -52,6 +52,7 @@ class SemesterController extends Controller
             'name' => 'required|string|max:255|unique:semesters,name',
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
+            'sort' => 'required|integer|unique:semesters,sort',
         ]);
 
         if ($validator->fails()) {
@@ -86,7 +87,8 @@ class SemesterController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('semesters', 'name')->ignore($semester->id)],
             'status_id' => 'required|exists:statuses,id',
-             'department_id' => 'required|exists:departments,id',
+            'department_id' => 'required|exists:departments,id',
+            'sort' => ['required', 'integer', Rule::unique('semesters', 'sort')->ignore($semester->id)],
         ]);
 
         if ($validator->fails()) {

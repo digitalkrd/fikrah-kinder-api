@@ -52,7 +52,7 @@ class SemesterController extends Controller
             'name' => 'required|string|max:255|unique:semesters,name',
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => 'nullable|integer|unique:semesters,sort',
+            'sort' => 'required|integer|unique:semesters,sort',
         ]);
 
         if ($validator->fails()) {
@@ -88,7 +88,7 @@ class SemesterController extends Controller
             'name' => ['required', 'string', 'max:255', Rule::unique('semesters', 'name')->ignore($semester->id)],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => ['nullable', 'integer', Rule::unique('semesters', 'sort')->ignore($semester->id)],
+            'sort' => ['required', 'integer', Rule::unique('semesters', 'sort')->ignore($semester->id)],
         ]);
 
         if ($validator->fails()) {

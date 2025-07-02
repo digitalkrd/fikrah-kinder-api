@@ -105,6 +105,16 @@ class StudentActivityController extends Controller
         $student = Student::findOrFail($data['student_id']);
         $data['school_class_id'] = $student->current_school_class_id;
 
+        $exists = StudentActivity::where('student_id', $data['student_id'])
+            ->where('activity_id', $data['activity_id'])
+            ->where('subject_id', $data['subject_id'])
+            ->where('school_class_id', $data['school_class_id'])
+            ->exists();
+
+        if ($exists) {
+            return ApiResponseService::error([], 'You already added a mark for this student and activity', 400);
+        }
+
         $activity = StudentActivity::create($data);
 
         return ApiResponseService::success($activity, 'Student Activity created successfully');

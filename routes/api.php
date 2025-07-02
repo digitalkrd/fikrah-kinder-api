@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
     DashboardController,
+    StudentResultController,
 };
 
 
@@ -357,6 +358,11 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');
+        });
+
+        Route::controller(StudentResultController::class)->prefix('student-results')->group(function () {
+            Route::get('/', 'index');
+            Route::get('{id}', 'show');
         });
 
         Route::controller(DashboardController::class)->prefix('dashboards')->group(function () {

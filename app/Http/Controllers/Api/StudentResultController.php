@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\Student;
+use Illuminate\Http\Request;
+use App\Services\StudentService;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Support\Facades\Validator;
+
+class StudentResultController extends Controller
+{
+
+    public function index(Request $request, StudentService $studentService)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'required|integer|exists:students,id',
+            'semester_id' => 'nullable|exists:semesters,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+            'section_id' => 'required|exists:sections,id',
+            'department_id' => 'required|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $filters = $validator->validated();
+        $filteredStudentIds = $filters['student_ids'] ?? null;
+
+
+        $students = Student::query()
+            ->where('current_school_class_id', $filters['school_class_id'])
+            ->where('current_section_id', $filters['section_id'])
+            ->where('department_id', $filters['department_id'])
+            ->when(!empty($filteredStudentIds), fn($q) => $q->whereIn('id', $filteredStudentIds))
+            ->select('id', 'full_name')
+            ->get();
+
+        $results = [];
+
+        foreach ($students as $student) {
+            $calculatedResults = $studentService->calculateStudentSubjectsMark($student->id, $filters);
+
+            $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
+                return $subject['status'] === 'Passed';
+            });
+
+            $results[] = [
+                'student' => [
+                    'id' => $student->id,
+                    'full_name' => $student->full_name,
+                    'is_passed' => $allSubjectsPassed,
+                ],
+                'results' => $calculatedResults,
+            ];
+        }
+
+        return ApiResponseService::success($results, 'Student results fetched successfully.');
+    }
+
+
+    public function show(Request $request, int $studentId, StudentService $studentService)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'nullable|exists:semesters,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $filters = $validator->validated();
+        $user = $request->user();
+        $calculatedResults = $studentService->calculateStudentSubjectsMark($studentId, $filters);
+
+        $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
+            return $subject['status'] === 'Passed';
+        });
+
+        return ApiResponseService::success([
+            'results' => $calculatedResults,
+            'is_passed' => $allSubjectsPassed,
+        ], 'Student Results fetched successfully.');
+    }
+}

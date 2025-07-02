@@ -23,6 +23,7 @@ class SemesterFactory extends Factory
             'name' => 'Semester ' . $this->faker->unique()->numberBetween(1, 8),
             'department_id' => Department::inRandomOrder()->value('id') ?? Department::factory(),
             'status_id' => Status::inRandomOrder()->value('id'),
+            'sort' => $this->faker->numberBetween(1, 100),
             'added_by' => User::inRandomOrder()->value('id') ?? User::factory(),
         ];
     }

@@ -2,8 +2,11 @@
 
 namespace App\Services;
 
+use App\Enums\SchoolTypeEnum;
 use App\Models\Student;
 use App\Models\AcademicContext;
+use App\Models\School;
+use App\Models\StudentActivity;
 use App\Models\StudentClassSubject;
 use Illuminate\Validation\ValidationException;
 
@@ -151,6 +154,126 @@ class StudentService
             }
         }
     }
+
+    public function calculateStudentSubjectsMark(int $studentId, array $filters)
+    {
+        $student = Student::with([
+            'schoolClass:id,name',
+            'section:id,name',
+            'school:id,name',
+            'department:id,academic_year_id,name',
+            'classSubjects.academicContext.subject:id,name,credit',
+        ])->findOrFail($studentId);
+
+        $departmentId = $student->department_id;
+        $schoolId = $student->school_id;
+        $academicYearId = $student->department?->academic_year_id;
+        $currentSchoolClassId = $student->current_school_class_id;
+        $currentSectionId = $student->current_section_id;
+
+        // Get subject IDs from academic context
+        $subjects = $student->classSubjects
+            ->pluck('academicContext.subject')
+            ->filter()
+            ->unique('id')
+            ->values();
+
+        $subjectIds = $subjects->pluck('id');
+
+        $schoolTypeId = School::where('id', $schoolId)->value('school_type_id');
+        $isBologna = $schoolTypeId === SchoolTypeEnum::BOLOGNA->value;
+
+        // Fetch student activities matching filters
+        $activities = StudentActivity::query()
+            ->with(['activity:id,name,mark', 'subject:id,name'])
+            ->where('student_id', $student->id)
+            ->where('school_class_id', $currentSchoolClassId)
+            ->whereIn('subject_id', $subjectIds)
+            ->when($departmentId, fn($q) => $q->whereHas(
+                'activity.academicContext',
+                fn($q) =>
+                $q->where('department_id', $departmentId)
+                    ->where('school_id', $schoolId)
+                    ->where('academic_year_id', $academicYearId)
+                    // ->where('school_class_id', $currentSchoolClassId)
+                    //->where('section_id', $currentSectionId)
+                    // ->whereIn('subject_id', $subjectIds)
+                    ->when(
+                        !empty($filters['semester_id']),
+                        fn($q) =>
+                        $q->where('semester_id', $filters['semester_id'])
+                    )
+            ))
+            // ->when(
+            //     !empty($filters['semester_id']),
+            //     fn($q) =>
+            //     $q->whereHas(
+            //         'activity.academicContext',
+            //         fn($q) =>
+            //         $q->where('semester_id', $filters['semester_id'])
+            //     )
+            // )
+            ->get();
+
+        $result = [];
+        $totalCredit = 0;
+        $earnedCredit = 0;
+
+        foreach ($subjects as $subject) {
+            $subjectActivities = $activities->where('subject_id', $subject->id);;
+
+            $totalMark = $subjectActivities->sum('mark');
+            $subjectCredit = $subject->credit ?? 0;
+            $totalCredit += $subjectCredit;
+
+            $isPassed = $totalMark >= 50;
+
+            if ($isPassed) {
+                $earnedCredit += $subjectCredit;
+            }
+
+            $result[] = [
+                'subject_id' => $subject->id,
+                'subject_name' => $subject->name,
+                'subject_credit' => $isBologna ? $subjectCredit : null,
+                'total_mark' => $totalMark,
+                'mark_text' => $this->getMarkText($totalMark),
+                'status' => $isPassed ? 'Passed' : 'Failed',
+                'activity_details' => $subjectActivities->map(function ($act) {
+                    return [
+                        'activity_id' => $act->activity_id,
+                        'activity_name' => $act->activity->name ?? null,
+                        'activity_mark' => $act->activity->mark,
+                        'student_mark' => $act->mark,
+                    ];
+                })->values(),
+            ];
+        }
+
+        return [
+            'total_credit' => $isBologna ? $totalCredit : null,
+            'earned_credit' => $isBologna ? $earnedCredit : null,
+            'subjects' => $result,
+        ];
+    }
+
+    private function getMarkText(float $mark): string
+    {
+        if ($mark < 50) {
+            return 'Failed';
+        } elseif ($mark < 60) {
+            return 'Sufficient';
+        } elseif ($mark < 70) {
+            return 'Satisfactory';
+        } elseif ($mark < 80) {
+            return 'Good';
+        } elseif ($mark < 90) {
+            return 'Very Good';
+        } else {
+            return 'Excellent';
+        }
+    }
+
 
     // public function assignStudentsToClasses(array $studentIds, int $classId, int $addedBy): void
     // {

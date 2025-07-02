@@ -23,6 +23,7 @@ class AcademicYearFactory extends Factory
             'title' => $this->faker->unique()->year . '-' . $this->faker->year,
             'start_date' => $startDate->format('Y-m-d'),
             'end_date' => $endDate->format('Y-m-d'),
+            'sort' => $this->faker->numberBetween(1, 100),
         ];
     }
 }

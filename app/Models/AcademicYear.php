@@ -15,5 +15,6 @@ class AcademicYear extends BaseModel
         'status_id',
         'start_date',
         'end_date',
+        'sort',
     ];
 }

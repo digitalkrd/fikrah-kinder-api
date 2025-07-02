@@ -3,11 +3,13 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\StatusEnum;
+use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Jobs\updateAcademicYearJob;
 use App\Http\Controllers\Controller;
-use App\Models\Department;
+use App\Jobs\updateAcademicYearData;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -28,7 +30,7 @@ class AcademicYearController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
-            ->orderByDesc('created_at')
+            ->orderBy('sort')
             ->paginate($perPage);
 
         return ApiResponseService::success($academicYears, 'Academic years fetched successfully');
@@ -38,7 +40,7 @@ class AcademicYearController extends Controller
     {
         $academicYears = AcademicYear::query()
             ->select('id', 'title')
-            ->orderByDesc('created_at')
+            ->orderBy('sort')
             ->get();
 
         return ApiResponseService::success($academicYears, 'Academic year list fetched successfully');
@@ -53,6 +55,7 @@ class AcademicYearController extends Controller
             'title' => 'required|string|max:255|unique:academic_years,title',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
+            'sort' => 'required|integer|unique:academic_years,sort',
         ]);
 
         if ($validator->fails()) {
@@ -82,9 +85,11 @@ class AcademicYearController extends Controller
         $academicYear = AcademicYear::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('academic_years')->ignore($academicYear->id)],
+            'title' => ['required', 'string', 'max:255', Rule::unique('academic_years', 'title')->ignore($academicYear->id)],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
+            'sort' => 'nullable|integer|unique:academic_years,sort',
+            'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
         ]);
 
         if ($validator->fails()) {
@@ -111,10 +116,12 @@ class AcademicYearController extends Controller
         $academicYearId = $request->academic_year_id;
 
         if ($statusId == StatusEnum::ACTIVE->value) {
-             AcademicYear::where('id', '!=', $academicYearId)
+            AcademicYear::where('id', '!=', $academicYearId)
                 ->update(['status_id' => StatusEnum::INACTIVE->value]);
 
             Department::query()->update(['academic_year_id' => $academicYearId]);
+
+           // updateAcademicYearJob::dispatch();
         }
 
         $academicYear = AcademicYear::find($academicYearId);

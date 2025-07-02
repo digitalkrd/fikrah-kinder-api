@@ -125,6 +125,30 @@ class StudentAssessmentController extends Controller
 
         $userId = $request->user()->id;
 
+        // $studentAssessment = StudentAssessment::create([
+        //     'academic_context_id' => $academicContext->id,
+        //     'student_id' => $data['student_id'],
+        //     'date' => $data['date'],
+        //     'added_by' => $userId,
+        // ]);
+
+        // foreach ($data['assessments'] as $assessment) {
+        //     $studentAssessment->assessmentDetails()->create([
+        //         'subject_id' => $assessment['subject_id'],
+        //         'status' => $assessment['status'],
+        //         'note' => $assessment['note'] ?? null,
+        //     ]);
+        // }
+
+        $studentAssessment = StudentAssessment::where('academic_context_id', $academicContext->id)
+            ->where('student_id', $data['student_id'])
+            ->where('date', $data['date'])
+            ->first();
+
+        if ($studentAssessment) {
+            return ApiResponseService::error([], 'You already added student assessment for this student', 400);
+        }
+
         $studentAssessment = StudentAssessment::create([
             'academic_context_id' => $academicContext->id,
             'student_id' => $data['student_id'],
@@ -133,11 +157,17 @@ class StudentAssessmentController extends Controller
         ]);
 
         foreach ($data['assessments'] as $assessment) {
-            $studentAssessment->assessmentDetails()->create([
-                'subject_id' => $assessment['subject_id'],
-                'status' => $assessment['status'],
-                'note' => $assessment['note'] ?? null,
-            ]);
+            $exists = $studentAssessment->assessmentDetails()
+                ->where('subject_id', $assessment['subject_id'])
+                ->exists();
+
+            if (!$exists) {
+                $studentAssessment->assessmentDetails()->create([
+                    'subject_id' => $assessment['subject_id'],
+                    'status' => $assessment['status'],
+                    'note' => $assessment['note'] ?? null,
+                ]);
+            }
         }
 
         return ApiResponseService::success($studentAssessment->load('assessmentDetails.subject:id,name'), 'Student assessments submitted successfully');

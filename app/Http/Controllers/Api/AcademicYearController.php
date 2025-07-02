@@ -121,7 +121,7 @@ class AcademicYearController extends Controller
 
             Department::query()->update(['academic_year_id' => $academicYearId]);
 
-           // updateAcademicYearJob::dispatch();
+            //updateAcademicYearJob::dispatch();
         }
 
         $academicYear = AcademicYear::find($academicYearId);

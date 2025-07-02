@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
+use App\Models\Activity;
 use Illuminate\Http\Request;
 use App\Models\StudentActivity;
 use Illuminate\Validation\Rule;
@@ -115,6 +116,14 @@ class StudentActivityController extends Controller
             return ApiResponseService::error([], 'You already added a mark for this student and activity', 400);
         }
 
+        if (!is_null($data['mark'])) {
+            $activity = Activity::find($data['activity_id']);
+
+            if ($data['mark'] > $activity->mark) {
+                return ApiResponseService::error([], "Mark cannot exceed the activity's maximum value of {$activity->mark}", 400);
+            }
+        }
+
         $activity = StudentActivity::create($data);
 
         return ApiResponseService::success($activity, 'Student Activity created successfully');
@@ -192,6 +201,14 @@ class StudentActivityController extends Controller
         // Automatically fetch updated school_class_id from student.current_school_class_id
         $student = Student::findOrFail($data['student_id']);
         $data['school_class_id'] = $student->current_school_class_id;
+
+        if (!is_null($data['mark'])) {
+            $activity = Activity::find($data['activity_id']);
+
+            if ($data['mark'] > $activity->mark) {
+                return ApiResponseService::error([], "Mark cannot exceed the activity's maximum value of {$activity->mark}", 400);
+            }
+        }
 
         $activity->update($data);
 

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Carbon\Carbon;
 use App\Models\Student;
 use App\Enums\StatusEnum;
 use App\Models\Attendance;
@@ -171,7 +172,8 @@ class AttendanceController extends Controller
         $validator = Validator::make($request->all(), [
             'student_id' => 'nullable|exists:students,id',
             'status_id' => 'nullable|exists:statuses,id',
-            'date' => 'nullable|date',
+            'year' => 'required|integer',
+            'month' => 'required|integer|min:1|max:12',
             'school_class_id' => 'nullable|exists:school_classes,id',
             'section_id' => 'nullable|exists:sections,id',
             'department_id' => 'nullable|exists:departments,id',
@@ -186,6 +188,13 @@ class AttendanceController extends Controller
         }
 
         $data = $validator->validated();
+
+        $year = $data['year'];
+        $month = $data['month'];
+
+        $startDate = Carbon::create($year, $month)->startOfMonth()->toDateString();
+        $endDate = Carbon::create($year, $month)->endOfMonth()->toDateString();
+
 
         $attendance = Attendance::query()
             ->with([
@@ -208,7 +217,7 @@ class AttendanceController extends Controller
             })
             ->when($data['student_id'] ?? null, fn($q, $studentId) => $q->where('student_id', $studentId))
             ->when($data['status_id'] ?? null, fn($q, $statusId) => $q->where('status_id', $statusId))
-            ->when($data['date'] ?? null, fn($q, $date) => $q->whereDate('date', $date))
+            ->whereBetween('date', [$startDate, $endDate])
             ->when(
                 collect($data)->only([
                     'school_class_id',

@@ -185,7 +185,7 @@ class StudentService
 
         // Fetch student activities matching filters
         $activities = StudentActivity::query()
-            ->with(['activity:id,name,mark', 'subject:id,name'])
+            ->with(['activity:id,name,mark,academic_context_id', 'subject:id,name', 'activity.academicContext'])
             ->where('student_id', $student->id)
             ->where('school_class_id', $currentSchoolClassId)
             ->whereIn('subject_id', $subjectIds)
@@ -222,7 +222,21 @@ class StudentService
         foreach ($subjects as $subject) {
             $subjectActivities = $activities->where('subject_id', $subject->id);;
 
-            $totalMark = $subjectActivities->sum('mark');
+            if (empty($filters['semester_id'])) {
+                // Group by semester ID and calculate average over semesters
+                $groupedBySemester = $subjectActivities
+                    ->groupBy(fn($activity) => $activity->activity?->academicContext?->semester_id)
+                    ->filter(); // remove null keys if any
+
+                $semesterMarks = $groupedBySemester->map(function ($group) {
+                    return $group->sum('mark');
+                });
+
+                $totalMark = $semesterMarks->avg(); // average over all semesters
+            } else {
+                // Use the total mark for the filtered semester
+                $totalMark = $subjectActivities->sum('mark');
+            }
             $subjectCredit = $subject->credit ?? 0;
             $totalCredit += $subjectCredit;
 
@@ -236,8 +250,9 @@ class StudentService
                 'subject_id' => $subject->id,
                 'subject_name' => $subject->name,
                 'subject_credit' => $isBologna ? $subjectCredit : null,
-                'total_mark' => $totalMark,
-                'mark_text' => $this->getMarkText($totalMark),
+                'student_total_mark' => round($totalMark, 2),
+                'activities_total_mark' => round($subjectActivities->sum(fn($a) => $a->activity->mark ?? 0), 2),
+                'mark_text' => $totalMark ? $this->getMarkText($totalMark) : null,
                 'status' => $isPassed ? 'Passed' : 'Failed',
                 'activity_details' => $subjectActivities->map(function ($act) {
                     return [

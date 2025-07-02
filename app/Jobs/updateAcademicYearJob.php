@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Staff;
 use App\Models\Student;
 use App\Models\Activity;
 use App\Enums\StatusEnum;
@@ -10,11 +11,11 @@ use App\Models\SchoolClass;
 use App\Models\AcademicYear;
 use Illuminate\Bus\Queueable;
 use App\Models\AcademicContext;
-use App\Models\Staff;
 use App\Services\StudentService;
+use App\Models\StaffClassSubject;
 use Illuminate\Support\Facades\DB;
 use App\Models\StudentClassSubject;
-use App\Models\StaffClassSubject;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -37,6 +38,7 @@ class UpdateAcademicYearJob implements ShouldQueue
             $oldContexts = AcademicContext::where('academic_year_id', $previousYear->id)->get();
 
             $contextMap = [];
+            $newContextMap = [];
 
             foreach ($oldContexts as $context) {
                 $newContext = $context->replicate();
@@ -46,6 +48,11 @@ class UpdateAcademicYearJob implements ShouldQueue
                 $key = $context->school_id . '-' . $context->department_id . '-' . $context->semester_id . '-' .
                     $context->school_class_id . '-' . $context->section_id . '-' . $context->subject_id;
                 $contextMap[$key] = $newContext->id;
+
+                $newKey = $newContext->school_id . '-' . $newContext->department_id . '-' . $newContext->semester_id . '-' .
+                    $newContext->school_class_id . '-' . $newContext->section_id . '-' . $newContext->subject_id;
+
+                $newContextMap[$newKey] = $newContext->id;
             }
 
             // Step 2: Copy Activities to new year with new academic_context_id
@@ -68,33 +75,96 @@ class UpdateAcademicYearJob implements ShouldQueue
             // Step 3: Update students and insert new StudentClassSubjects
             $students = Student::with(['department', 'schoolClass'])->get();
 
-            foreach ($students as $student) {
-                $filters = ['semester_id' => null];
-                $results = $studentService->calculateStudentSubjectsMark($student->id, $filters);
+            $studentNextClassMap = [];
 
-                $allPassed = collect($results['subjects'] ?? [])->every(fn($subject) => $subject['status'] === 'Passed');
+            $studentNextClassMap = [];
+
+            $groupedByClass = $students->groupBy(function ($student) use ($studentService, &$studentNextClassMap) {
+                $results = $studentService->calculateStudentSubjectsMark($student->id, ['semester_id' => null]);
+                $passed = collect($results['subjects'] ?? [])->every(fn($s) => $s['status'] === 'Passed');
 
                 $nextClassId = $student->current_school_class_id;
-                if ($allPassed && $student->schoolClass) {
-                    $nextClassId = SchoolClass::where('sort', $student->schoolClass->sort + 1)->value('id') ?? $nextClassId;
+                if ($passed && $student->schoolClass) {
+                    $nextClassId = SchoolClass::where('sort', $student->schoolClass->sort + 1)->value('id') ?? $student->current_school_class_id;
                     $student->update(['current_school_class_id' => $nextClassId]);
                 }
 
-                $newContexts = AcademicContext::where('academic_year_id', $newYear->id)
-                    ->where('department_id', $student->department_id)
-                    ->where('school_id', $student->school_id)
-                    ->where('school_class_id', $nextClassId)
-                    ->pluck('id');
+                $studentNextClassMap[$student->id] = $nextClassId;
 
-                $insertStudentData = $newContexts->map(fn($ctxId) => [
-                    'student_id' => $student->id,
-                    'academic_context_id' => $ctxId,
-                    'added_by' => 1,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                return $nextClassId;
+            });
 
-                StudentClassSubject::insert($insertStudentData->toArray());
+            foreach ($groupedByClass as $classId => $studentsInClass) {
+                // $sectionIds = AcademicContext::where('academic_year_id', $newYear->id)
+                //     ->where('school_class_id', $classId)
+                //     ->pluck('section_id')
+                //     ->unique()
+                //     ->values();
+
+                $sectionIds = collect($newContextMap)
+                    ->filter(function ($ctxId, $key) use ($classId) {
+                        $parts = explode('-', $key);
+                        return isset($parts[3]) && (int) $parts[3] === (int) $classId;
+                    })
+                    ->map(function ($_, $key) {
+                        $parts = explode('-', $key);
+                        return $parts[4] ?? null; // section_id is the 5th part (index 4)
+                    })
+                    ->filter()
+                    ->unique()
+                    ->values();
+
+                $studentChunks = $studentsInClass->chunk(ceil($studentsInClass->count() / max($sectionIds->count(), 1)));
+
+                foreach ($studentChunks as $index => $chunk) {
+                    $sectionCount = $sectionIds->count();
+
+                    if ($sectionCount === 0) {
+                        continue; // or handle it with logging or fallback logic
+                    }
+
+                    $sectionId = $sectionIds[$index % $sectionCount] ?? null;
+
+
+                    foreach ($chunk as $student) {
+
+                        if (!isset($studentNextClassMap[$student->id])) {
+                            Log::warning("Student ID {$student->id} not found in next class map. Skipping.");
+                            continue;
+                        }
+
+                        // $newContexts = AcademicContext::where('academic_year_id', $newYear->id)
+                        //     ->where('department_id', $student->department_id)
+                        //     ->where('school_id', $student->school_id)
+                        //     ->where('school_class_id', $studentNextClassMap[$student->id])
+                        //     ->where('section_id', $sectionId)
+                        //     ->pluck('id');
+
+                        $matchingContextIds = collect($newContextMap)
+                            ->filter(function ($ctxId, $key) use ($student, $sectionId, $studentNextClassMap) {
+                                $parts = explode('-', $key);
+                                return isset($parts[0], $parts[1], $parts[3], $parts[4]) &&
+                                    (int)$parts[0] === (int)$student->school_id &&
+                                    (int)$parts[1] === (int)$student->department_id &&
+                                    (int)$parts[3] === (int)$studentNextClassMap[$student->id] &&
+                                    (int)$parts[4] === (int)$sectionId;
+                            })
+                            ->values();
+
+                        $newContexts = $matchingContextIds;
+
+
+                        $insertData = $newContexts->map(fn($ctxId) => [
+                            'student_id' => $student->id,
+                            'academic_context_id' => $ctxId,
+                            'added_by' => 1,
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+
+                        StudentClassSubject::insert($insertData->toArray());
+                    }
+                }
             }
 
             // Step 4: Insert staff class subjects

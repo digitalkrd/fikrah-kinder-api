@@ -60,6 +60,7 @@ class DiscountController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
+            ->where('is_hidden', 0)
             ->orderByDesc('created_at')
             ->paginate($perPage);
 

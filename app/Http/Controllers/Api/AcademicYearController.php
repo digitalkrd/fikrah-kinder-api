@@ -55,7 +55,7 @@ class AcademicYearController extends Controller
             'title' => 'required|string|max:255|unique:academic_years,title',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            //'sort' => 'required|integer|unique:academic_years,sort',
+            'sort' => 'required|integer|unique:academic_years,sort',
         ]);
 
         if ($validator->fails()) {
@@ -63,9 +63,8 @@ class AcademicYearController extends Controller
         }
 
         $data = $validator->validated();
-        $data['sort'] = 1;
 
-        $academicYear = AcademicYear::create($validator->validated());
+        $academicYear = AcademicYear::create($data);
 
         return ApiResponseService::success($academicYear, 'Academic year created successfully');
     }
@@ -91,7 +90,7 @@ class AcademicYearController extends Controller
             'title' => ['required', 'string', 'max:255', Rule::unique('academic_years', 'title')->ignore($academicYear->id)],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            //'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
+            'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
         ]);
 
         if ($validator->fails()) {

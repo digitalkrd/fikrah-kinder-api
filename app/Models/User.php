@@ -79,4 +79,17 @@ class User extends Authenticatable
     {
         return $this->belongsTo(Role::class);
     }
+
+    public function attachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable');
+    }
+
+    public function seenNotifications()
+    {
+        return $this->belongsToMany(Notification::class)
+                    ->withPivot('is_seen')
+                    ->withTimestamps();
+    }
+
 }

@@ -2,7 +2,7 @@
 
 ---
 
-track student naje7 u saqet bun 
+track student naje7 u saqet bun (done)
 
 in get departments show number of school_classes (done)
 

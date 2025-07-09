@@ -10,6 +10,7 @@ use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
 use App\Services\StaffService;
 use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
@@ -76,6 +77,8 @@ class StaffController extends Controller
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
             'role_id' => 'exists:roles,id',
             'password' => 'required|string|min:8',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
 
             // Staff fields
             'full_name' => 'required|string|max:255',
@@ -115,17 +118,30 @@ class StaffController extends Controller
             'password' => Hash::make($data['password']),
         ]);
 
-        $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids']);
+        $attachments = $data['attachments'] ?? [];
+
+        $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids', 'attachments']);
 
         $data['user_id'] = $user->id;
         $data['added_by'] = $request->user()->id;
 
         $staff = Staff::create($data);
 
+        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+            $attachments,
+            'staffs/attachments',
+            $request->user()->id,
+            'App\Models\Staff',
+            $staff->id,
+        );
+
         $staff->schools()->sync($schoolIds);
         $staff->departments()->sync($departmentIds);
 
-        return ApiResponseService::success($staff, 'Staff and user created successfully');
+        return ApiResponseService::success([
+            'staff' => $staff,
+            'attachments' => $uploadedAttachments,
+        ], 'Staff and user created successfully');
     }
 
 
@@ -150,6 +166,7 @@ class StaffController extends Controller
                 'classSubjects.academicContext.school:id,name',
                 'classSubjects.academicContext.academicYear:id,title',
                 'classSubjects.academicContext.department:id,name',
+                'attachments',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -210,6 +227,8 @@ class StaffController extends Controller
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'role_id' => 'exists:roles,id',
             'password' => 'nullable|string|min:8',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
             // Staff fields
             'full_name' => 'required|string|max:255',
             'gender' => 'required|in:male,female,other',
@@ -249,8 +268,25 @@ class StaffController extends Controller
             $user->update($userData);
         }
 
-        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids']);
+        $attachments = $data['attachments'] ?? [];
+        $existingFiles = $staff?->attachments->pluck('file_path')->toArray();
+
+        $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids', 'attachments']);
         $staff->update($staffData);
+
+        $uploadedAttachments = [];
+
+        if (!empty($attachments)) {
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'staffs/attachments',
+                $request->user()->id,
+                'App\Models\Staff',
+                $staff->id,
+                $existingFiles
+            );
+        }
+
         $staff->schools()->sync($schoolIds);
         $staff->departments()->sync($departmentIds);
 

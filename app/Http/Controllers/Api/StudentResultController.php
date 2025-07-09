@@ -21,6 +21,7 @@ class StudentResultController extends Controller
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
             'department_id' => 'required|exists:departments,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {
@@ -66,6 +67,7 @@ class StudentResultController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {

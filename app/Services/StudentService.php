@@ -167,7 +167,7 @@ class StudentService
 
         $departmentId = $student->department_id;
         $schoolId = $student->school_id;
-        $academicYearId = $student->department?->academic_year_id;
+        $academicYearId = !empty($filters['academic_year_id']) ? $filters['academic_year_id'] : $student->department?->academic_year_id;
         $currentSchoolClassId = $student->current_school_class_id;
         $currentSectionId = $student->current_section_id;
 

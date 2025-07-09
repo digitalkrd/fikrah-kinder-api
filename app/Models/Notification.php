@@ -22,6 +22,7 @@ class Notification extends BaseModel
         'student_id',
         'academic_context_id',
         'added_by',
+        'is_for_staff',
     ];
 
     protected $casts = [
@@ -68,4 +69,12 @@ class Notification extends BaseModel
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+    public function seenByUsers()
+    {
+        return $this->belongsToMany(User::class)
+                    ->withPivot('is_seen')
+                    ->withTimestamps();
+    }
+
 }

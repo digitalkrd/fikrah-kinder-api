@@ -4,14 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use Throwable;
 use App\Models\User;
+use App\Models\School;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
 use App\Models\Student;
+use App\Models\Discount;
 use App\Enums\FeeTypeEnum;
 use App\Models\Attachment;
 use App\Models\Department;
 use App\Enums\DiscountEnum;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
@@ -19,7 +22,6 @@ use App\Services\StudentService;
 use App\Helpers\FileUploadHelper;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
-use App\Models\Discount;
 use App\Services\ApiResponseService;
 use App\Validators\StudentValidator;
 use Illuminate\Support\Facades\Hash;
@@ -35,11 +37,17 @@ class StudentController extends Controller
      */
     public function index(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+            'school_class_id' => 'nullable:exists:school_classes,id',
+        ]);
+
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $locale = app()->getLocale();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        $filters = $validator->validated();
 
         $students = Student::query()
             ->with([
@@ -56,15 +64,27 @@ class StudentController extends Controller
                     ->orWhere('student_code', 'like', "%$search%")
                     ->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
             })
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                if ($isStudent) {
-                    $query->where('department_id', $departmentId)
-                        ->where('school_id', $schoolId);
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
+                if (!empty($filters['department_id'])) {
+                    if ($isStudent) {
+                        $query->where('department_id', $filters['department_id'])
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $query->where('department_id', $filters['department_id'])
+                            ->whereIn('school_id', $schoolId);
+                    }
                 } else {
-                    $query->whereIn('department_id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStudent) {
+                        $query->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
+            ->when(!empty($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
+            ->when(!empty($filters['school_class_id']), fn($q) => $q->where('current_school_class_id', $filters['school_class_id']))
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -101,7 +121,15 @@ class StudentController extends Controller
             $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
             $data['user_id'] = $user->id;
             $data['added_by'] = $request->user()->id;
-
+            $schoolName = School::where('id', $data['school_id'])->value('name');
+            // $schoolAbbreviation = strtoupper(Str::slug($schoolName, ''));
+            // $randomNumber = random_int(100000, 999999);
+            // $data['student_code'] = $schoolAbbreviation . $randomNumber;
+            // Generate abbreviation from the school name (e.g. "Green Valley School" → "GVS")
+            $words = explode(' ', $schoolName);
+            $abbreviation = strtoupper(collect($words)->map(fn($word) => $word[0])->join(''));
+            $randomNumber = random_int(100000, 999999);
+            $data['student_code'] = $abbreviation . $randomNumber;
             // 2. Create student
             $student = Student::create($data);
 
@@ -154,7 +182,7 @@ class StudentController extends Controller
                     if ($amount && $amount > 0) {
 
                         if ($id === FeeTypeEnum::STUDYFEE->value) {
-                            
+
                             if ($student->is_zindany_syase == 1) {
                                 $discountId = null;
                                 $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
@@ -366,10 +394,10 @@ class StudentController extends Controller
 
         foreach ($data['students'] as $data) {
             Student::query()
-            ->where('id', $data['student_id'])
-            ->update([
-                'status_id' => $data['status_id'],
-            ]);
+                ->where('id', $data['student_id'])
+                ->update([
+                    'status_id' => $data['status_id'],
+                ]);
         }
 
         return ApiResponseService::success([], 'Student statuses updated successfully');

@@ -62,4 +62,9 @@ class Staff extends BaseModel
     {
         return $this->hasMany(StaffClassSubject::class);
     }
+
+    public function attachments()
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
 }

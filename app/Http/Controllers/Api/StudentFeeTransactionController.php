@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
+use App\Models\Student;
 use App\Services\ApiResponseService;
 use App\Models\StudentFeeTransaction;
 use Illuminate\Support\Facades\Validator;
@@ -74,7 +75,7 @@ class StudentFeeTransactionController extends Controller
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
             'semester_id' => 'required|exists:semesters,id',
-            'department_id' => 'required|exists:departments,id',
+            //'department_id' => 'required|exists:departments,id',
             'fee_type_id' => 'required|exists:fee_types,id',
             'discount_id' => 'nullable|exists:discounts,id',
             'personal_discount_amount' => 'nullable|numeric|min:0',
@@ -90,12 +91,14 @@ class StudentFeeTransactionController extends Controller
 
         $data = $validator->validated();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
+        $studentDepartment = Student::where('id', $data['student_id'])->value('department_id');
+
+        $department = Department::select('school_id', 'academic_year_id')->find($studentDepartment);
 
         $academicContext = AcademicContext::query()
             ->where('school_id', $department->school_id)
             ->where('academic_year_id', $department->academic_year_id)
-            ->where('department_id', $data['department_id'])
+            ->where('department_id', $studentDepartment)
             ->where('semester_id', $data['semester_id'])
             ->first();
 

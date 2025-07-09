@@ -70,7 +70,7 @@ class StudentValidator
             'full_name.ar' => 'required|string|max:255',
             'full_name.ckb' => 'required|string|max:255',
             'record_page_number' => 'required|string|max:100',
-            'student_code' => 'required|string|max:100|unique:students,student_code',
+            //'student_code' => 'required|string|max:100|unique:students,student_code',
             'school_id' => 'required|exists:schools,id',
             'department_id' => 'required|exists:departments,id',
             'current_school_class_id' => 'required|exists:school_classes,id',

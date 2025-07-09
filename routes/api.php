@@ -57,6 +57,7 @@ Route::middleware(['locale'])->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
         Route::get('/me', [AuthController::class, 'me']);
         Route::post('/change-language', [AuthController::class, 'changeLanguage']);
+        Route::post('/update-profile-image', [AuthController::class, 'updateProfileImage']);
 
         Route::controller(ActionLogController::class)->prefix('action-logs')->group(function () {
             Route::get('/', 'index');

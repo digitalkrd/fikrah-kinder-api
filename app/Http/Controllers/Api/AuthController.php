@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\Language;
 use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
@@ -238,7 +239,7 @@ class AuthController extends Controller
         }
 
         return ApiResponseService::success([
-            'user' => $currentUser,
+            'user' => $currentUser->load('attachment'),
             'role' => $user->role?->name,
             'permissions' => $permissions,
             'permission_ids' => $permissionIds,
@@ -269,6 +270,38 @@ class AuthController extends Controller
             'lang' => $data['lang'],
             'user' => $user->load('language'),
         ], 'Language changed successfully');
+    }
+
+    public function updateProfileImage(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+        $user = $request->user();
+
+        $attachment = $data['attachment'] ?? null;
+        $existingFile = $user?->attachment?->file_path;
+
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'profile/attachments',
+                $user->id,
+                'App\Models\User',
+                $user->id,
+                $existingFile
+            );
+        }
+
+        return ApiResponseService::success($uploadedAttachment, 'Profile image updated successfully');
     }
 
     public function logout(Request $request)

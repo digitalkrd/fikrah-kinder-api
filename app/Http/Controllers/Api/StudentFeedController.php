@@ -117,8 +117,8 @@ class StudentFeedController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('created_at', '>=', $startDate))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('created_at', '<=', $endDate))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
             ->where('status_id', StatusEnum::APPROVED->value)
             ->orderByDesc('created_at')
             ->get();
@@ -150,8 +150,9 @@ class StudentFeedController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('date', '>=', Carbon::parse($startDate)->toDateString()))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('date', '<=', Carbon::parse($endDate)->toDateString()))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('date', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('date', '<=', $filters['end_date']))
+            ->where('student_id', $student->id)
             ->orderByDesc('date')
             ->get();
 

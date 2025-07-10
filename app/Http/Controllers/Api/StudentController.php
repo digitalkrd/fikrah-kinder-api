@@ -40,6 +40,8 @@ class StudentController extends Controller
         $validator = Validator::make($request->all(), [
             'department_id' => 'nullable|exists:departments,id',
             'school_class_id' => 'nullable:exists:school_classes,id',
+            'section_id' => 'nullable:exists:sections,id',
+            'status_id' => 'nullable:exists:statuses,id',
         ]);
 
         $perPage = $request->get('per_page', 10);
@@ -85,6 +87,8 @@ class StudentController extends Controller
             })
             ->when(!empty($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->when(!empty($filters['school_class_id']), fn($q) => $q->where('current_school_class_id', $filters['school_class_id']))
+            ->when(!empty($filters['section_id']), fn($q) => $q->where('current_section_id', $filters['section_id']))
+            ->when(!empty($filters['status_id']), fn($q) => $q->where('status_id', $filters['status_id']))
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -117,8 +121,9 @@ class StudentController extends Controller
             ]);
 
             $attachments = $data['attachments'] ?? [];
+            $certificateAttachment = $data['certificate_attachment'] ?? null;
 
-            $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
+            $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
             $data['user_id'] = $user->id;
             $data['added_by'] = $request->user()->id;
             $schoolName = School::where('id', $data['school_id'])->value('name');
@@ -133,14 +138,29 @@ class StudentController extends Controller
             // 2. Create student
             $student = Student::create($data);
 
+            $uploadedAttachments = [];
+            $uploadedCertificateAttachment = null;
+
             // 3. Upload attachments
-            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
-                $attachments,
-                'students/attachments',
-                $request->user()->id,
-                'App\Models\Student',
-                $student->id,
-            );
+            if (!empty($attachments)) {
+                $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                    $attachments,
+                    'students/attachments',
+                    $request->user()->id,
+                    'App\Models\Student',
+                    $student->id,
+                );
+            }
+
+            if ($certificateAttachment) {
+                $uploadedCertificateAttachment = FileUploadHelper::uploadAttachment(
+                    $certificateAttachment,
+                    'students/certificates',
+                    $request->user()->id,
+                    'App\Models\Student',
+                    $student->id,
+                );
+            }
 
             // 4. Assign to class
             $studentsToAssign = [
@@ -229,6 +249,7 @@ class StudentController extends Controller
             return ApiResponseService::success([
                 'student' => $student,
                 'attachments' => $uploadedAttachments,
+                'cerificate_attachment' => $uploadedCertificateAttachment,
             ], 'Student created successfully');
         } catch (Throwable $e) {
             DB::rollBack();
@@ -269,6 +290,7 @@ class StudentController extends Controller
                 'classSubjects.academicContext.academicYear:id,title',
                 'classSubjects.academicContext.department:id,name',
                 'attachments',
+                'certificateAttachment',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -323,11 +345,14 @@ class StudentController extends Controller
 
         $attachments = $data['attachments'] ?? [];
         $existingFiles = $student?->attachments->pluck('file_path')->toArray();
+        $certificateAttachment = $data['certificate_attachment'] ?? null;
+        $existingCertificateFile = $student?->certificateAttachment->file_path;
 
-        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments']);
+        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
         $student->update($studentData);
 
         $uploadedAttachments = [];
+        $uploadedCertificateAttachment = null;
 
         if (!empty($attachments)) {
             $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
@@ -340,9 +365,21 @@ class StudentController extends Controller
             );
         }
 
+        if ($certificateAttachment) {
+            $uploadedCertificateAttachment = FileUploadHelper::uploadAttachment(
+                $certificateAttachment,
+                'students/certificates',
+                $request->user()->id,
+                'App\Models\Student',
+                $student->id,
+                $existingCertificateFile
+            );
+        }
+
         return ApiResponseService::success([
             'student' => $student->fresh(),
             'attachments' => $uploadedAttachments,
+            'certificate_attachment' => $uploadedCertificateAttachment,
         ], 'Student updated successfully');
     }
 

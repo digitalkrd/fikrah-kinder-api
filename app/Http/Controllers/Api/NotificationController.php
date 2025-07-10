@@ -127,6 +127,7 @@ class NotificationController extends Controller
         // Step 2: Get already seen notification IDs for this user
         $seenNotificationIds = DB::table('notification_user')
             ->where('user_id', $user->id)
+            ->where('is_seen', true)
             ->pluck('notification_id')
             ->toArray();
 
@@ -149,7 +150,7 @@ class NotificationController extends Controller
         }
 
         // Step 4: Bulk insert or update the pivot table
-        if (!empty($toMarkAsSeen)) {
+        if (!empty($toMarkAsSeen) && $request->is_opened == 1) {
             DB::table('notification_user')->upsert(
                 $toMarkAsSeen,
                 ['notification_id', 'user_id'], // unique key

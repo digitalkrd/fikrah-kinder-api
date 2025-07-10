@@ -141,7 +141,7 @@ class StudentFeeTransactionReportController extends Controller
                         : ($debt * ($discount->amount / 100));
                 }
                 // Personal fixed amount discount (nullable)
-                 $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
+                $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
             }
 
             $totalDebtAfterRegularDiscount = $totalDebt - $totalRegularDiscount;
@@ -179,6 +179,7 @@ class StudentFeeTransactionReportController extends Controller
         $validator = Validator::make($request->all(), [
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
         ]);
 
         if ($validator->fails()) {
@@ -207,6 +208,11 @@ class StudentFeeTransactionReportController extends Controller
                         $q->whereIn('department_id', $departmentId)
                             ->whereIn('school_id', $schoolId);
                     }
+                });
+            })
+            ->when(!empty($filters['academic_year_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('academic_year_id', $filters['academic_year_id']);
                 });
             });
 

@@ -16,6 +16,7 @@ class StudentValidator
             'password' => 'nullable|string|min:6',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'certificate_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
 
             'full_name' => 'required|array',
             'full_name.en' => 'required|string|max:255',
@@ -62,6 +63,7 @@ class StudentValidator
             'password' => 'required|string|min:6',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'certificate_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
 
 
             // Student fields

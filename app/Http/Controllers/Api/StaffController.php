@@ -25,10 +25,15 @@ class StaffController extends Controller
      */
     public function index(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'role_id' => 'nullable|exists:roles,id',
+        ]);
+
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        $filters = $validator->validated();
 
         $staffs = Staff::query()
             ->with([
@@ -61,6 +66,11 @@ class StaffController extends Controller
                         $q->whereIn('school_id', $schoolId);
                     });
                 }
+            })
+            ->when(!empty($filters['role_id']), function ($query) use ($filters) {
+                $query->whereHas('user', function ($q) use ($filters) {
+                    $q->where('role_id', $filters['role_id']);
+                });
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -127,13 +137,16 @@ class StaffController extends Controller
 
         $staff = Staff::create($data);
 
-        $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
-            $attachments,
-            'staffs/attachments',
-            $request->user()->id,
-            'App\Models\Staff',
-            $staff->id,
-        );
+        if (!empty($attachments)) {
+
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'staffs/attachments',
+                $request->user()->id,
+                'App\Models\Staff',
+                $staff->id,
+            );
+        }
 
         $staff->schools()->sync($schoolIds);
         $staff->departments()->sync($departmentIds);

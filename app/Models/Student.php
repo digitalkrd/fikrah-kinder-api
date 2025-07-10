@@ -108,4 +108,10 @@ class Student extends BaseModel
     {
         return $this->morphMany(Attachment::class, 'attachable');
     }
+
+    public function certificateAttachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable')
+            ->where('file_path', 'like', '%students/certificates%');
+    }
 }

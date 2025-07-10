@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\RoleEnum;
-use App\Enums\StatusEnum;
 use App\Models\Student;
 use App\Models\Homework;
+use App\Enums\StatusEnum;
+use App\Models\Timetable;
 use App\Models\Attendance;
+use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -26,6 +28,12 @@ class StudentFeedController extends Controller
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();
+
+        if (!$academicYear) {
+            return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
         }
 
         $filters = $validator->validated();
@@ -123,6 +131,39 @@ class StudentFeedController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
+        $timetables = Timetable::query()
+            ->with([
+                'academicContext.academicYear:id,title',
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'attachment'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('semester_id', $filters['semester_id']);
+                });
+            })
+            ->when($academicYear, function ($query) use ($academicYear) {
+                $query->whereHas('academicContext', function ($q) use ($academicYear) {
+                    $q->where('academic_year_id', $academicYear->id);
+                });
+            })
+            ->orderBy('sort')
+            ->get();
+
         $attendances = Attendance::query()
             ->with([
                 'academicContext.semester:id,name',
@@ -170,6 +211,10 @@ class StudentFeedController extends Controller
             unset($homework->academicContext);
         });
 
+        $timetables->each(function ($timetable) {
+            unset($timetable->academicContext);
+        });
+
         // Remove academicContext from each attendance item
         $attendances->each(function ($attendance) {
             unset($attendance->academicContext);
@@ -180,6 +225,7 @@ class StudentFeedController extends Controller
             'homework' => $homeworks,
             'attendance' => $attendances,
             'subjects' => $subjects,
+            'timetables' => $timetables,
             'student' => $student,
         ], 'Student feed fetched successfully');
     }

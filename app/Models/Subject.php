@@ -27,4 +27,9 @@ class Subject extends BaseModel
     {
         return $this->belongsTo(User::class, 'added_by');
     }
+
+    public function academicContexts()
+    {
+        return $this->hasMany(AcademicContext::class, 'subject_id');
+    }
 }

@@ -16,8 +16,18 @@ class SubjectController extends Controller
      */
     public function index(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'nullable|exists:semesters,id',
+            'department_id' => 'nullable|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $filters = $validator->validated();
 
         $subjects = Subject::query()
             ->with(['status:id,name', 'addedBy:id,name'])
@@ -26,6 +36,22 @@ class SubjectController extends Controller
                 fn($q) =>
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
+            )
+            ->when(
+                !empty($filters['department_id']) || !empty($filters['semester_id']),
+                function ($query) use ($filters) {
+                    $query->whereHas('academicContexts', function ($q) use ($filters) {
+                        $q->where('subject_id', '!=', null); // This links subject to academic context
+
+                        if (!empty($filters['department_id'])) {
+                            $q->where('department_id', $filters['department_id']);
+                        }
+
+                        if (!empty($filters['semester_id'])) {
+                            $q->where('semester_id', $filters['semester_id']);
+                        }
+                    });
+                }
             )
             ->orderByDesc('created_at')
             ->paginate($perPage);

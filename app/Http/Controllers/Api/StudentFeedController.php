@@ -205,7 +205,8 @@ class StudentFeedController extends Controller
         // $student->each(function ($student) {
         //     unset($student->classSubjects);
         // });
-        unset($student->classSubjects);
+
+        //unset($student->classSubjects);
         // Remove academicContext from each homework item
         $homeworks->each(function ($homework) {
             unset($homework->academicContext);

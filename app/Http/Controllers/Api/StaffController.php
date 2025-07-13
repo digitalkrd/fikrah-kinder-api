@@ -98,13 +98,22 @@ class StaffController extends Controller
             'address' => 'required|string|max:500',
             'marital_status' => 'required|string',
             'status_id' => 'required|exists:statuses,id',
-            'salary' => 'required|numeric|min:0',
+            //'salary' => 'required|numeric|min:0',
             'type' => ['required', new Enum(StaffTypeEnum::class)],
             'employment_type' => 'nullable|string|max:100',
             'certificate' => 'nullable|string|max:255',
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
+            'basic_salary' => 'nullable|numeric',
+            'extra_salary' => 'nullable|numeric',
+            'per_subject_price' => 'nullable|numeric',
+            'has_social_security' => 'nullable|boolean',
+            'contract_salary_type' => 'nullable|string',
+            'monthly_working_hour' => 'nullable|numeric',
+            'per_section_price' => 'nullable|numeric',
+            'total_subjects' => 'nullable|integer',
+            'total_sections' => 'nullable|integer',
             'school_ids' => 'required|array|min:1',
             'school_ids.*' => 'exists:schools,id',
             'department_ids' => 'required|array|min:1',
@@ -136,6 +145,8 @@ class StaffController extends Controller
         $data['added_by'] = $request->user()->id;
 
         $staff = Staff::create($data);
+
+        $uploadedAttachments = [];
 
         if (!empty($attachments)) {
 
@@ -250,13 +261,22 @@ class StaffController extends Controller
             'address' => 'required|string|max:500',
             'marital_status' => 'required|string',
             'status_id' => 'required|exists:statuses,id',
-            'salary' => 'required|numeric|min:0',
+            //'salary' => 'required|numeric|min:0',
             'type' => ['required', new Enum(StaffTypeEnum::class)],
             'employment_type' => 'nullable|string|max:100',
             'certificate' => 'nullable|string|max:255',
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
+            'basic_salary' => 'nullable|numeric',
+            'extra_salary' => 'nullable|numeric',
+            'per_subject_price' => 'nullable|numeric',
+            'has_social_security' => 'nullable|boolean',
+            'contract_salary_type' => 'nullable|string',
+            'monthly_working_hour' => 'nullable|numeric',
+            'per_section_price' => 'nullable|numeric',
+            'total_subjects' => 'nullable|integer',
+            'total_sections' => 'nullable|integer',
             'school_ids' => 'required|array|min:1',
             'school_ids.*' => 'exists:schools,id',
             'department_ids' => 'required|array|min:1',

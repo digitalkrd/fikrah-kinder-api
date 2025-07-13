@@ -29,6 +29,15 @@ class Staff extends BaseModel
         'specialty',
         'nationality',
         'blood_group',
+        'basic_salary',
+        'extra_salary',
+        'per_subject_price',
+        'has_social_security',
+        'contract_salary_type',
+        'monthly_working_hour',
+        'per_section_price',
+        'total_subjects',
+        'total_sections',
         'added_by',
     ];
 
@@ -66,5 +75,10 @@ class Staff extends BaseModel
     public function attachments()
     {
         return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    public function staffSalaryTransactions()
+    {
+        return $this->hasMany(StaffSalaryTransaction::class);
     }
 }

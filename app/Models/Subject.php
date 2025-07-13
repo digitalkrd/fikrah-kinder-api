@@ -15,6 +15,10 @@ class Subject extends BaseModel
         'name',
         'credit',
         'status_id',
+        'on_campus',
+        'off_campus',
+        'theory',
+        'practical',
         'added_by',
     ];
 

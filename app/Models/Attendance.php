@@ -17,6 +17,7 @@ class Attendance extends BaseModel
         // 'section_id',
         // 'subject_id',
         'academic_context_id',
+        'subject_type',
         'status_id',
         'date',
         'added_by',

@@ -45,6 +45,7 @@ class PermissionSeeder extends Seeder
             'student fee transaction' => ['view student fee transaction', 'add student fee transaction', 'edit student fee transaction', 'delete student fee transaction'],
             'profit fee transaction' => ['view profit fee transaction', 'add profit fee transaction', 'edit profit fee transaction', 'delete profit fee transaction'],
             'dashboard' => ['view dashboard'],
+            'staff salary transaction' => ['view staff salary transaction', 'add staff salary transaction', 'edit staff salary transaction', 'delete staff salary transaction'],
         ];
 
         $allPermissionIds = [];

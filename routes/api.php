@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
     DashboardController,
+    StaffSalaryTransactionController,
     StudentResultController,
 };
 
@@ -136,6 +137,16 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view notification');
             Route::post('{id}', 'update')->middleware('hasPermission:edit notification');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete notification');
+        });
+
+
+        Route::controller(StaffSalaryTransactionController::class)->prefix('staff-salary-transactions')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view staff salary transaction');
+            Route::get('/staff-list', 'getStaffList')->middleware('hasPermission:view staff salary transaction');
+            Route::post('/', 'store')->middleware('hasPermission:add staff salary transaction');
+            Route::get('{id}', 'show')->middleware('hasPermission:view staff salary transaction');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit staff salary transaction');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete staff salary transaction');
         });
 
 
@@ -297,6 +308,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(SubjectController::class)->prefix('subjects')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view subject');
             Route::get('/list', 'getSubjectList');
+            Route::get('/types', 'getSubjectTypes');
             Route::post('/', 'store')->middleware('hasPermission:add subject');
             Route::get('{id}', 'show')->middleware('hasPermission:view subject');
             Route::post('{id}', 'update')->middleware('hasPermission:edit subject');

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\SubjectTypeEnum;
 use App\Models\Subject;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -19,6 +20,7 @@ class SubjectController extends Controller
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
             'department_id' => 'nullable|exists:departments,id',
+            'subject_type' => 'nullable|integer',
         ]);
 
         if ($validator->fails()) {
@@ -53,6 +55,8 @@ class SubjectController extends Controller
                     });
                 }
             )
+            ->when(isset($filters['subject_type']) && $filters['subject_type'] == SubjectTypeEnum::THEORY->value, fn($q) => $q->whereNotNull('theory'))
+            ->when(isset($filters['subject_type']) && $filters['subject_type'] == SubjectTypeEnum::PRACTICAL->value, fn($q) => $q->whereNotNull('practical'))
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -69,6 +73,13 @@ class SubjectController extends Controller
         return ApiResponseService::success($subjects, 'Subject list fetched successfully');
     }
 
+    public function getSubjectTypes()
+    {
+        $subjectTypes = SubjectTypeEnum::values();
+
+        return ApiResponseService::success($subjectTypes, 'Subject types fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */
@@ -77,6 +88,10 @@ class SubjectController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:subjects,name',
             'credit' => 'nullable|numeric',
+            'on_campus' => 'nullable|integer',
+            'off_campus' => 'nullable|integer',
+            'theory' => 'nullable|integer',
+            'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
         ]);
 
@@ -112,6 +127,10 @@ class SubjectController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('subjects', 'name')->ignore($subject->id)],
             'credit' => 'nullable|numeric',
+            'on_campus' => 'nullable|integer',
+            'off_campus' => 'nullable|integer',
+            'theory' => 'nullable|integer',
+            'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
         ]);
 

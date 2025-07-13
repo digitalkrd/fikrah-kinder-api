@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use Carbon\Carbon;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Enums\StatusEnum;
 use App\Models\Attendance;
 use App\Models\Department;
 use Illuminate\Http\Request;
+use App\Enums\SubjectTypeEnum;
 use App\Models\AcademicContext;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -78,6 +80,7 @@ class AttendanceController extends Controller
             'section_id' => 'required|exists:sections,id',
             'school_class_id' => 'required|exists:school_classes,id',
             'date' => 'required|date',
+            'subject_type' => 'required|integer',
             'students' => 'required|array',
             'students.*.student_id' => 'required|exists:students,id',
             'students.*.is_present' => 'required|boolean',
@@ -88,6 +91,20 @@ class AttendanceController extends Controller
         }
 
         $data = $validator->validated();
+
+        $subject = Subject::where('id', $data['subject_id'])->first();
+
+        if ($subject && !$subject->theory && $data['subject_type'] === SubjectTypeEnum::THEORY->value) {
+            return ApiResponseService::validation([
+                'subject_type' => ['the selected subject doesn`t have thoery']
+            ], 'Validation failed');
+        }
+
+        if ($subject && !$subject->practical && $data['subject_type'] === SubjectTypeEnum::PRACTICAL->value) {
+            return ApiResponseService::validation([
+                'subject_type' => ['the selected subject doesn`t have practical']
+            ], 'Validation failed');
+        }
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
@@ -119,6 +136,7 @@ class AttendanceController extends Controller
             return [
                 'student_id' => $item['student_id'],
                 'academic_context_id' => $academicContext->id,
+                'subject_type' => $data['subject_type'],
                 'status_id' => $item['is_present'] ? StatusEnum::PRESENT : StatusEnum::ABSENT,
                 'date' => $data['date'],
                 'added_by' => $request->user()->id,
@@ -181,6 +199,7 @@ class AttendanceController extends Controller
             'subject_id' => 'nullable|exists:subjects,id',
             'school_id' => 'nullable|exists:schools,id',
             'academic_year_id' => 'nullable|exists:academic_years,id',
+            'subject_type' => 'nullable|integer',
         ]);
 
         if ($validator->fails()) {
@@ -216,6 +235,7 @@ class AttendanceController extends Controller
                 });
             })
             ->when($data['student_id'] ?? null, fn($q, $studentId) => $q->where('student_id', $studentId))
+            ->when($data['subject_type'] ?? null, fn($q, $subjectType) => $q->where('subject_type', $subjectType))
             ->when($data['status_id'] ?? null, fn($q, $statusId) => $q->where('status_id', $statusId))
             ->whereBetween('date', [$startDate, $endDate])
             ->when(

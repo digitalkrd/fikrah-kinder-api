@@ -16,6 +16,7 @@ use App\Enums\DiscountEnum;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Services\StudentService;
@@ -116,7 +117,7 @@ class StudentController extends Controller
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone_number' => $data['phone_number'],
-                'role_id' => RoleEnum::STUDENT->value,
+                'role_id' => $data['role_id'],
                 'password' => Hash::make($data['password']),
             ]);
 
@@ -334,7 +335,6 @@ class StudentController extends Controller
         }
 
         $data = $validator->validated();
-        $data['role_id'] = RoleEnum::STUDENT->value;
 
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
@@ -594,7 +594,7 @@ class StudentController extends Controller
 
     private function getStudentFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

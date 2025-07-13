@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use App\Models\StaffAttendance;
 use Illuminate\Validation\Rule;
@@ -267,7 +268,7 @@ class StaffAttendanceController extends Controller
 
     private function getStaffAttendanceFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

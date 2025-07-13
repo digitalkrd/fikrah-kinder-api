@@ -2,8 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\RoleEnum;
 use App\Models\Role;
+use App\Enums\RoleEnum;
+use App\Enums\RoleTypeEnum;
 use Illuminate\Http\Request;
 use App\Models\PermissionGroup;
 use Illuminate\Validation\Rule;
@@ -34,15 +35,32 @@ class RoleController extends Controller
         return ApiResponseService::success($roles, 'Roles fetched successfully');
     }
 
-    public function getRoleList()
+    public function getRoleList(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'type' => 'nullable|string|in:student,staff,teacher',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $filters = $validator->validated();
+
         $roles = Role::query()
-            ->select('id', 'name')
-            ->whereNotIn('id', [RoleEnum::STUDENT->value])
+            ->select('id', 'name', 'type')
+            ->when(isset($filters['type']), fn($q) => $q->where('type', $filters['type']))
             ->orderByDesc('created_at')
             ->get();
 
         return ApiResponseService::success($roles, 'Roles list fetched successfully');
+    }
+
+    public function getRoleTypes()
+    {
+        $roleTypes = RoleTypeEnum::values();
+
+        return ApiResponseService::success($roleTypes, 'Role types fetched successfully');
     }
 
     /**
@@ -52,6 +70,7 @@ class RoleController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:roles,name',
+            'type' => 'required|string|in:student,staff,teacher',
         ]);
 
         if ($validator->fails()) {
@@ -82,6 +101,7 @@ class RoleController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role->id)],
+            'type' => 'required|string|in:student,staff,teacher',
         ]);
 
         if ($validator->fails()) {

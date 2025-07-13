@@ -7,6 +7,7 @@ use App\Enums\StatusEnum;
 use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -41,7 +42,7 @@ class DepartmentController extends Controller
     public function getDepartmentList(Request $request)
     {
         $user = $request->user();
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;
@@ -86,13 +87,13 @@ class DepartmentController extends Controller
 
         $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();
 
-        if(!$academicYear){
+        if (!$academicYear) {
             return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
         }
 
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
-        
+
         $data['academic_year_id'] = $academicYear->id;
 
         $department = Department::create($data);
@@ -112,9 +113,9 @@ class DepartmentController extends Controller
     public function show(string $id)
     {
         $department = Department::query()
-        ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
-        ->withCount('departmentSchoolClassPrices')
-        ->findOrFail($id);
+            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
+            ->withCount('departmentSchoolClassPrices')
+            ->findOrFail($id);
 
         return ApiResponseService::success($department, 'Department retrieved successfully');
     }

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -188,7 +189,7 @@ class DepartmentSchoolClassPriceController extends Controller
 
     private function getDepartmentSchoolClassPriceFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

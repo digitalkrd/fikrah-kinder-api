@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
-use App\Enums\StatusEnum;
 use App\Models\Homework;
+use App\Enums\StatusEnum;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -121,7 +122,7 @@ class HomeworkController extends Controller
         $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
         $data['added_by'] = $user->id;
         $data['academic_context_id'] = $academicContext->id;
-        $isTeacher = $user->role_id === RoleEnum::TEACHER->value;
+        $isTeacher = UtilityHelper::isTeacher($user);
         $data['status_id'] = $isTeacher ? StatusEnum::PENDING->value : StatusEnum::APPROVED;
 
         $homework = Homework::create($data);
@@ -274,7 +275,7 @@ class HomeworkController extends Controller
 
     private function getHomeworkFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

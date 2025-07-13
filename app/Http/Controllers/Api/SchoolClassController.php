@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\RoleEnum;
 use App\Models\SchoolClass;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -37,7 +38,7 @@ class SchoolClassController extends Controller
     public function getSchoolClassList(Request $request)
     {
         $user = $request->user();
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

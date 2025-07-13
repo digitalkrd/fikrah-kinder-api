@@ -8,6 +8,7 @@ use App\Models\Discount;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -217,7 +218,7 @@ class DiscountController extends Controller
 
     private function getDiscountFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $departmentId = $user->student?->department_id;

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -306,7 +307,7 @@ class StudentFeeTransactionReportController extends Controller
 
     private function getStudentFeeTransactionFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $departmentId = $user->student?->department_id;

@@ -5,9 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
+use App\Enums\RoleTypeEnum;
+use App\Rules\RoleTypeRule;
 use Illuminate\Support\Arr;
 use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Services\StaffService;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
@@ -85,7 +88,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
-            'role_id' => 'exists:roles,id',
+            'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STAFF->value, RoleTypeEnum::TEACHER->value])],
             'password' => 'required|string|min:8',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
@@ -249,7 +252,7 @@ class StaffController extends Controller
             'name' => 'required|string|max:255',
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
-            'role_id' => 'exists:roles,id',
+            'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STAFF->value, RoleTypeEnum::TEACHER->value])],
             'password' => 'nullable|string|min:8',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
@@ -532,7 +535,7 @@ class StaffController extends Controller
 
     private function getStaffFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

@@ -12,6 +12,7 @@ use App\Models\Timetable;
 use App\Models\Attendance;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -234,7 +235,7 @@ class StudentFeedController extends Controller
 
     private function getStudentFeedFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

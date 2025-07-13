@@ -7,6 +7,7 @@ use App\Models\Staff;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use App\Models\StaffSalaryTransaction;
@@ -390,7 +391,7 @@ class StaffSalaryTransactionController extends Controller
 
     private function getStaffSalaryTransactionFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

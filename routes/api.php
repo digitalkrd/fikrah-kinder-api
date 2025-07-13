@@ -329,6 +329,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(RoleController::class)->prefix('roles')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view role');
             Route::get('/list', 'getRoleList');
+            Route::get('/types', 'getRoleTypes');
             Route::post('/', 'store')->middleware('hasPermission:add role');
             Route::post('{id}/permissions', 'assignPermissions')->middleware('hasPermission:assign permission');
             Route::get('{id}', 'show')->middleware('hasPermission:view role');

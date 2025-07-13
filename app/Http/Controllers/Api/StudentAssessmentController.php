@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Models\Department;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use App\Models\StudentAssessment;
 use App\Http\Controllers\Controller;
@@ -328,7 +329,7 @@ class StudentAssessmentController extends Controller
 
     private function getStudentAssessmentFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

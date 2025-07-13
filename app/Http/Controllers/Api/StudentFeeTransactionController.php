@@ -4,13 +4,14 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
+use App\Models\Student;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
-use App\Models\Student;
 use App\Services\ApiResponseService;
 use App\Models\StudentFeeTransaction;
 use Illuminate\Support\Facades\Validator;
@@ -208,7 +209,7 @@ class StudentFeeTransactionController extends Controller
 
     private function getStudentFeeTransactionFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $departmentId = $user->student?->department_id;

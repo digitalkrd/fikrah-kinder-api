@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\Language;
 use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -37,7 +38,7 @@ class AuthController extends Controller
             return ApiResponseService::error(null, 'Invalid credentials', 401);
         }
 
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
         $userDetail = null;
         $expectedPercentage = null;
         $actualPaidPercentage = null;
@@ -143,7 +144,7 @@ class AuthController extends Controller
         $permissionIds = $user->role?->permissions->pluck('id') ?? collect();
 
         $userDetail = null;
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
         if ($isStudent) {
             $userDetail = Student::where('user_id', $user->id)->first();
             $departmentId = $userDetail?->department_id;

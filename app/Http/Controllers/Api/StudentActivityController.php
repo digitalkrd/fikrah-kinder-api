@@ -7,6 +7,7 @@ use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Models\Activity;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\StudentActivity;
 use Illuminate\Validation\Rule;
 use App\Services\ActionLogService;
@@ -264,7 +265,7 @@ class StudentActivityController extends Controller
 
     private function getStudentActivityFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

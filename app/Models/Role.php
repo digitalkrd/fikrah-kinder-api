@@ -11,7 +11,8 @@ class Role extends BaseModel
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name'
+        'name',
+        'type',
     ];
 
     public function permissions()

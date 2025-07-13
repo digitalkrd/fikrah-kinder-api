@@ -9,6 +9,7 @@ use App\Models\Department;
 use Illuminate\Support\Arr;
 use App\Models\Notification;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
@@ -26,7 +27,7 @@ class NotificationController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $user = $request->user();
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         $notifications = Notification::query()
             ->with(['addedBy:id,name'])
@@ -46,8 +47,8 @@ class NotificationController extends Controller
     public function getNotificationList(Request $request)
     {
         $user = $request->user();
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
-        $isTeacher = $user->role_id === RoleEnum::TEACHER->value;
+        $isStudent = UtilityHelper::isStudent($user);
+        $isTeacher = UtilityHelper::isTeacher($user);
 
         if ($isStudent) {
             $schoolId = $user->student?->school_id;

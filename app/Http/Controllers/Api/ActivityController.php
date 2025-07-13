@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
+use App\Helpers\UtilityHelper;
 use App\Models\Activity;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -225,7 +226,7 @@ class ActivityController extends Controller
 
     private function getActivityFilters(User $user): array
     {
-        $isStudent = $user->role_id === RoleEnum::STUDENT->value;
+        $isStudent = UtilityHelper::isStudent($user);
 
         if ($isStudent) {
             $isStudent = true;

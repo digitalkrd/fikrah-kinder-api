@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Models\Staff;
+use App\Models\School;
 use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Models\Language;
 use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
+use App\Enums\SchoolTypeEnum;
 use App\Helpers\UtilityHelper;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
@@ -145,10 +147,13 @@ class AuthController extends Controller
 
         $userDetail = null;
         $isStudent = UtilityHelper::isStudent($user);
+        $isBologna = null;
         if ($isStudent) {
             $userDetail = Student::where('user_id', $user->id)->first();
             $departmentId = $userDetail?->department_id;
             $schoolId = $userDetail?->school_id;
+            $schoolTypeId = School::where('id', $schoolId)->value('school_type_id');
+            $isBologna = $schoolTypeId === SchoolTypeEnum::BOLOGNA->value;
 
             $transactions = StudentFeeTransaction::query()
                 ->with([
@@ -237,6 +242,9 @@ class AuthController extends Controller
             $userDetail->paid_percentage = $actualPaidPercentage;
         } else {
             $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->first();
+            $schoolIds = $userDetail?->schools->pluck('id')->toArray();
+            $schoolTypeIds = School::whereIn('id', $schoolIds)->pluck('school_type_id')->toArray();
+            $isBologna = in_array(SchoolTypeEnum::BOLOGNA->value, $schoolTypeIds);
         }
 
         return ApiResponseService::success([
@@ -245,6 +253,7 @@ class AuthController extends Controller
             'permissions' => $permissions,
             'permission_ids' => $permissionIds,
             'is_student' => $isStudent,
+            'is_bologna' => $isBologna,
             'user_detail' => $userDetail,
         ], 'User profile fetched successfully');
     }

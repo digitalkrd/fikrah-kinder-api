@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\SubjectTypeEnum;
+use App\Helpers\UtilityHelper;
 use App\Models\Subject;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -63,10 +64,19 @@ class SubjectController extends Controller
         return ApiResponseService::success($subjects, 'Subjects fetched successfully');
     }
 
-    public function getSubjectList()
+    public function getSubjectList(Request $request)
     {
+        $user = $request->user();
+        $isTeacher = UtilityHelper::isTeacher($user);
+        $classSubjects = [];
+        $subjectIds = [];
+        if ($isTeacher) {
+            $classSubjects = $user->staff?->classSubjects;
+            $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
+        }
         $subjects = Subject::query()
             ->select('id', 'name')
+            ->when($isTeacher, fn($q) => $q->whereIn('id', $subjectIds))
             ->orderByDesc('created_at')
             ->get();
 

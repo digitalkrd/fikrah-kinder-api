@@ -41,6 +41,7 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
     DashboardController,
+    QualityAssuranceController,
     StaffSalaryTransactionController,
     StudentResultController,
 };
@@ -216,11 +217,13 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StaffController::class)->prefix('staffs')->group(function () {
             Route::post('assign-classes', 'assignClasses')->middleware('hasPermission:assign staff class');
             Route::post('assign-subjects', 'assignSubjects')->middleware('hasPermission:assign staff subject');
+            Route::post('update-hr-details/{id}', 'updateHrDetails')->middleware('hasPermission:edit salary details');
             // Route::post('assign-to-classes', 'assignToClasses');
             // Route::post('assign-to-subjects', 'assignToSubjects');
             // Route::post('remove-classes', 'removeClasses');
             // Route::post('remove-subjects', 'removeSubjects');
             Route::get('/', 'index')->middleware('hasPermission:view staff');
+            Route::get('/certificates', 'getCertificates');
             Route::post('/', 'store')->middleware('hasPermission:add staff');
             Route::get('{id}', 'show')->middleware('hasPermission:view staff');
             Route::post('{id}', 'update')->middleware('hasPermission:edit staff');
@@ -324,6 +327,15 @@ Route::middleware(['locale'])->group(function () {
             Route::get('{id}', 'show')->middleware('hasPermission:view academic year');
             Route::post('{id}', 'update')->middleware('hasPermission:edit academic year');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete academic year');
+        });
+
+        
+        Route::controller(QualityAssuranceController::class)->prefix('quality-assurances')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view quality assurance');
+            Route::post('/', 'store')->middleware('hasPermission:add quality assurance');
+            Route::get('{id}', 'show')->middleware('hasPermission:view quality assurance');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit quality assurance');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete quality assurance');
         });
 
         Route::controller(RoleController::class)->prefix('roles')->group(function () {

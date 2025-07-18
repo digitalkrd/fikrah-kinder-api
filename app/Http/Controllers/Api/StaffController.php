@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\CertificateEnum;
 use App\Models\User;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
+use App\Models\Setting;
 use App\Enums\RoleTypeEnum;
 use App\Rules\RoleTypeRule;
 use Illuminate\Support\Arr;
@@ -78,6 +80,27 @@ class StaffController extends Controller
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
+        $settings = Setting::select('key', 'value')->get()->pluck('value', 'key');
+
+        $staffs->getCollection()->transform(function ($staff) use ($settings) {
+
+            $isBolognaStaff = UtilityHelper::isBolognaStaff($staff);
+            $certificate = strtolower($staff->certificate ?? '');
+
+            $settingKey = match ($certificate) {
+                'diploma' => 'diploma_per_hour_price',
+                'bachelor' => 'bachelor_per_hour_price',
+                'master' => 'master_per_hour_price',
+                'phd' => 'phd_per_hour_price',
+                default => null,
+            };
+
+            $staff->per_hour_price = $settingKey && isset($settings[$settingKey]) ? (float) $settings[$settingKey] : 0;
+            $staff->is_bologna = $isBolognaStaff;
+            return $staff;
+        });
+
+
         return ApiResponseService::success($staffs, 'Staffs fetched successfully');
     }
 
@@ -103,20 +126,10 @@ class StaffController extends Controller
             'status_id' => 'required|exists:statuses,id',
             //'salary' => 'required|numeric|min:0',
             'type' => ['required', new Enum(StaffTypeEnum::class)],
-            'employment_type' => 'nullable|string|max:100',
-            'certificate' => 'nullable|string|max:255',
+            'certificate' => 'nullable|string|max:255|in:diploma,bachelor,master,phd',
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
-            'basic_salary' => 'nullable|numeric',
-            'extra_salary' => 'nullable|numeric',
-            'per_subject_price' => 'nullable|numeric',
-            'has_social_security' => 'nullable|boolean',
-            'contract_salary_type' => 'nullable|string',
-            'monthly_working_hour' => 'nullable|numeric',
-            'per_section_price' => 'nullable|numeric',
-            'total_subjects' => 'nullable|integer',
-            'total_sections' => 'nullable|integer',
             'school_ids' => 'required|array|min:1',
             'school_ids.*' => 'exists:schools,id',
             'department_ids' => 'required|array|min:1',
@@ -171,6 +184,89 @@ class StaffController extends Controller
         ], 'Staff and user created successfully');
     }
 
+    public function getCertificates()
+    {
+        $certificates = CertificateEnum::values();
+
+        return ApiResponseService::success($certificates, 'Certificates fetched successfully');
+    }
+
+    public function updateHrDetails(Request $request, string $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'employment_type' => 'nullable|string|max:100|in:permanent,contract,lecturer,special_contract,observer',
+            'basic_salary' => 'nullable|numeric',
+            'extra_salary' => 'nullable|numeric',
+            'contract_salary' => 'nullable|numeric',
+            'per_subject_price' => 'nullable|numeric',
+            'per_hour_price' => 'nullable|numeric',
+            'per_section_price' => 'nullable|numeric',
+            'has_social_security' => 'nullable|boolean',
+            'contract_salary_type' => 'nullable|string|in:subject,hour,section',
+            'monthly_working_hour' => 'nullable|numeric',
+            'total_subjects' => 'nullable|integer',
+            'total_sections' => 'nullable|integer',
+            'total_working_days' => 'nullable|integer',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $data = $validator->validated();
+
+        $employmentType = $data['employment_type'] ?? null;
+        $basic = $data['basic_salary'] ?? 0;
+        $extra = $data['extra_salary'] ?? 0;
+        $contractSalary = $data['contract_salary'] ?? 0;
+        $hasSocial = $data['has_social_security'] ?? false;
+        $contractSalaryType = $data['contract_salary_type'] ?? null;
+
+        $totalSalary = 0;
+        // Permanent staff
+        if ($employmentType === 'permanent') {
+            $totalSalary = $basic + $extra;
+
+            if ($hasSocial) {
+                $socialPercentage = (float) Setting::where('key', 'social_security_percentage')->value('value');
+                $socialDeduction = ($socialPercentage > 0) ? ($basic * ($socialPercentage / 100)) : 0;
+                $totalSalary -= $socialDeduction;
+            }
+            // Special Contract staff
+        } elseif ($employmentType === 'special_contract') {
+            $totalDays = $data['total_working_days'] ?? 0;
+            $perDayPrice = ($totalDays > 0) ? ($contractSalary / $totalDays) : 0;
+            $totalSalary = $perDayPrice * $totalDays;
+            $data['per_day_price'] = $perDayPrice;
+            // Other types with subject/hour/section based salary
+        } else {
+            switch ($contractSalaryType) {
+                case 'subject':
+                    $totalSubjects = $data['total_subjects'] ?? 0;
+                    $perSubjectPrice = $data['per_subject_price'] ?? 0;
+                    $totalSalary = $totalSubjects * $perSubjectPrice;
+                    break;
+
+                case 'section':
+                    $totalSections = $data['total_sections'] ?? 0;
+                    $perSectionPrice = $data['per_section_price'] ?? 0;
+                    $totalSalary = $totalSections * $perSectionPrice;
+                    break;
+
+                case 'hour':
+                    $monthlyHours = $data['monthly_working_hour'] ?? 0;
+                    $perHourPrice = $data['per_hour_price'] ?? 0;
+                    $totalSalary = $monthlyHours * $perHourPrice;
+                    break;
+            }
+        }
+
+        $staff = Staff::findOrFail($id);
+        $data['total_salary'] = $totalSalary;
+        $staff->update($data);
+
+        return ApiResponseService::success($staff->fresh(), 'Staff HR details updated successfully');
+    }
 
     /**
      * Display the specified resource.
@@ -213,6 +309,24 @@ class StaffController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        $isBolognaStaff = UtilityHelper::isBolognaStaff($staff);
+        $certificate = strtolower($staff->certificate ?? '');
+
+        $settingKey = match ($certificate) {
+            'diploma' => 'diploma_per_hour_price',
+            'bachelor' => 'bachelor_per_hour_price',
+            'master' => 'master_per_hour_price',
+            'phd' => 'phd_per_hour_price',
+            default => null,
+        };
+
+        $settingValue = $settingKey
+            ? Setting::where('key', $settingKey)->value('value')
+            : 0;
+
+        $staff->per_hour_price = $settingValue ? (float) ($settingValue) : 0;
+        $staff->is_bologna = $isBolognaStaff;
 
         return ApiResponseService::success($staff, 'Staff retrieved successfully');
     }
@@ -266,20 +380,10 @@ class StaffController extends Controller
             'status_id' => 'required|exists:statuses,id',
             //'salary' => 'required|numeric|min:0',
             'type' => ['required', new Enum(StaffTypeEnum::class)],
-            'employment_type' => 'nullable|string|max:100',
-            'certificate' => 'nullable|string|max:255',
+            'certificate' => 'nullable|string|max:255|in:diploma,bachelor,master,phd',
             'specialty' => 'nullable|string|max:255',
             'nationality' => 'required|string|max:100',
             'blood_group' => 'required|string|max:5',
-            'basic_salary' => 'nullable|numeric',
-            'extra_salary' => 'nullable|numeric',
-            'per_subject_price' => 'nullable|numeric',
-            'has_social_security' => 'nullable|boolean',
-            'contract_salary_type' => 'nullable|string',
-            'monthly_working_hour' => 'nullable|numeric',
-            'per_section_price' => 'nullable|numeric',
-            'total_subjects' => 'nullable|integer',
-            'total_sections' => 'nullable|integer',
             'school_ids' => 'required|array|min:1',
             'school_ids.*' => 'exists:schools,id',
             'department_ids' => 'required|array|min:1',

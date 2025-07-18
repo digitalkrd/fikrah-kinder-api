@@ -38,6 +38,11 @@ class Staff extends BaseModel
         'per_section_price',
         'total_subjects',
         'total_sections',
+        'per_hour_price',
+        'per_day_price',
+         'total_salary',
+        'contract_salary',
+        'total_working_days',
         'added_by',
     ];
 

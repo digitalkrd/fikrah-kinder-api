@@ -26,7 +26,7 @@ class PermissionSeeder extends Seeder
             'class' => ['view class', 'add class', 'edit class', 'delete class'],
             'subject' => ['view subject', 'add subject', 'edit subject', 'delete subject'],
             'section' => ['view section', 'add section', 'edit section', 'delete section'],
-            'staff' => ['view staff', 'add staff', 'edit staff', 'delete staff', 'assign staff class', 'assign staff subject'],
+            'staff' => ['view staff', 'add staff', 'edit staff', 'delete staff', 'assign staff class', 'assign staff subject', 'edit salary details'],
             'student' => ['view student', 'add student', 'edit student', 'delete student', 'assign student class', 'assign student subject'],
             'setting' => ['view setting', 'add setting', 'edit setting', 'delete setting'],
             'academic year' => ['view academic year', 'add academic year', 'edit academic year', 'delete academic year'],
@@ -46,6 +46,7 @@ class PermissionSeeder extends Seeder
             'profit fee transaction' => ['view profit fee transaction', 'add profit fee transaction', 'edit profit fee transaction', 'delete profit fee transaction'],
             'dashboard' => ['view dashboard'],
             'staff salary transaction' => ['view staff salary transaction', 'add staff salary transaction', 'edit staff salary transaction', 'delete staff salary transaction'],
+            'quality assurance' => ['view quality assurance', 'add quality assurance', 'edit quality assurance', 'delete quality assurance'],
         ];
 
         $allPermissionIds = [];

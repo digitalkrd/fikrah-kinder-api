@@ -152,8 +152,7 @@ class AuthController extends Controller
             $userDetail = Student::where('user_id', $user->id)->first();
             $departmentId = $userDetail?->department_id;
             $schoolId = $userDetail?->school_id;
-            $schoolTypeId = School::where('id', $schoolId)->value('school_type_id');
-            $isBologna = $schoolTypeId === SchoolTypeEnum::BOLOGNA->value;
+            $isBologna = UtilityHelper::isBolognaStudent($userDetail);
 
             $transactions = StudentFeeTransaction::query()
                 ->with([
@@ -242,9 +241,7 @@ class AuthController extends Controller
             $userDetail->paid_percentage = $actualPaidPercentage;
         } else {
             $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->first();
-            $schoolIds = $userDetail?->schools->pluck('id')->toArray();
-            $schoolTypeIds = School::whereIn('id', $schoolIds)->pluck('school_type_id')->toArray();
-            $isBologna = in_array(SchoolTypeEnum::BOLOGNA->value, $schoolTypeIds);
+            $isBologna = UtilityHelper::isBolognaStaff($userDetail);
         }
 
         return ApiResponseService::success([

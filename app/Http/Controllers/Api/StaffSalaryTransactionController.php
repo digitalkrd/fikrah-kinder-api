@@ -109,7 +109,7 @@ class StaffSalaryTransactionController extends Controller
         }
 
         $query = StaffSalaryTransaction::query()
-            ->with('staff:id,full_name,employment_type,contract_salary_type, has_social_security')
+            ->with('staff:id,full_name,employment_type,contract_salary_type, has_social_security,total_salary')
             ->where('month', $prevMonth)
             ->where('year', $prevYear)
             ->when($filters['staff_id'] ?? null, fn($q) => $q->where('staff_id', $filters['staff_id']))
@@ -149,7 +149,8 @@ class StaffSalaryTransactionController extends Controller
                     'total_sections',
                     'has_social_security',
                     'per_subject_price',
-                    'per_section_price'
+                    'per_section_price',
+                    'total_salary',
                 )
                 ->when($filters['staff_id'] ?? null, fn($q) => $q->where('id', $filters['staff_id']))
                 ->when($filters['employment_type'] ?? null, fn($q) => $q->where('employment_type', $filters['employment_type']))
@@ -173,13 +174,13 @@ class StaffSalaryTransactionController extends Controller
                 $subtracted = 0;
                 $socialPercentage = $staff->has_social_security ? $socialSecurityPercentage : 0;
 
-                $salaryData = [
-                    'basic_salary' => $basic,
-                    'extra_salary' => $extra,
-                    'added_amount' => $added,
-                    'subtracted_amount' => $subtracted,
-                    'social_security_percentage' => $socialPercentage,
-                ];
+                // $salaryData = [
+                //     'basic_salary' => $basic,
+                //     'extra_salary' => $extra,
+                //     'added_amount' => $added,
+                //     'subtracted_amount' => $subtracted,
+                //     'social_security_percentage' => $socialPercentage,
+                // ];
 
                 return [
                     'staff_id' => $staff->id,
@@ -188,16 +189,20 @@ class StaffSalaryTransactionController extends Controller
                     'extra_salary' => $extra,
                     'per_subject_price' => $staff->per_subject_price,
                     'per_section_price' => $staff->per_section_price,
+                    'per_hour_price' => $staff->per_hour_price,
+                    'per_day_price' => $staff->per_day_price,
                     'social_security_percentage' => $socialPercentage,
                     'contract_salary_type' => $staff->contract_salary_type,
                     'employment_type' => $staff->employment_type,
                     'monthly_working_hour' => $staff->monthly_working_hour,
                     'total_subjects' => $staff->total_subjects,
-                    'total_sections' => $staff->total_sections,
+                    'total_sections' => $staff->total_sections, 
+                    'total_working_days' => $staff->total_working_days, 
+                    'contract_salary' => $staff->contract_salary, 
                     'added_amount' => $added,
                     'subtracted_amount' => $subtracted,
                     'note' => null,
-                    'total_salary' => $this->calculateTotalSalary($salaryData),
+                    'total_salary' => $staff->total_salary,
                     'month' => now()->month,
                     'year' => now()->year,
                     'date' => now()->format('Y-m-d'),
@@ -226,13 +231,17 @@ class StaffSalaryTransactionController extends Controller
             'records.*.extra_salary' => 'nullable|numeric',
             'records.*.per_subject_price' => 'nullable|numeric',
             'records.*.per_section_price' => 'nullable|numeric',
+            'records.*.per_hour_price' => 'nullable|numeric',
             'records.*.social_security_percentage' => 'nullable|numeric',
-            'records.*.contract_salary_type' => 'nullable|string',
-            'records.*.employment_type' => 'nullable|string',
+            'records.*.contract_salary_type' => 'nullable|string|in:subject,hour,section',
+            'records.*.contract_salary' => 'nullable|numeric',
+            'records.*.employment_type' => 'nullable|string|max:100|in:permanent,contract,lecturer,special_contract,observer',
             'records.*.monthly_working_hour' => 'nullable|numeric',
+            'records.*.total_working_days' => 'nullable|numeric',
             'records.*.total_subjects' => 'nullable|integer',
             'records.*.total_sections' => 'nullable|integer',
             'records.*.added_amount' => 'nullable|numeric',
+            'records.*.total_salary' => 'nullable|numeric',
             'records.*.subtracted_amount' => 'nullable|numeric',
             'records.*.note' => 'nullable|string',
         ]);
@@ -253,7 +262,8 @@ class StaffSalaryTransactionController extends Controller
                 'added_by' => $addedBy,
             ]);
 
-            $data['total_salary'] = $this->calculateTotalSalary($data);
+            $totalSalary = $data['total_salary'] + $data['added_amount'] - $data['subtracted_amount'];
+            $data['total_salary'] = $totalSalary;
 
             $transaction = StaffSalaryTransaction::updateOrCreate(
                 [
@@ -325,13 +335,17 @@ class StaffSalaryTransactionController extends Controller
             'extra_salary' => 'nullable|numeric',
             'per_subject_price' => 'nullable|numeric',
             'per_section_price' => 'nullable|numeric',
+            'per_hour_price' => 'nullable|numeric',
             'social_security_percentage' => 'nullable|numeric',
-            'contract_salary_type' => 'nullable|string',
-            'employment_type' => 'nullable|string',
+            'contract_salary_type' => 'nullable|string|in:subject,hour,section',
+            'contract_salary' => 'nullable|numeric',
+            'employment_type' => 'nullable|string|max:100|in:permanent,contract,lecturer,special_contract,observer',
             'monthly_working_hour' => 'nullable|numeric',
+            'total_working_days' => 'nullable|numeric',
             'total_subjects' => 'nullable|integer',
             'total_sections' => 'nullable|integer',
             'added_amount' => 'nullable|numeric',
+            'total_salary' => 'nullable|numeric',
             'subtracted_amount' => 'nullable|numeric',
             'note' => 'nullable|string',
         ]);
@@ -341,7 +355,9 @@ class StaffSalaryTransactionController extends Controller
         }
 
         $data = $validator->validated();
-        $data['total_salary'] = $this->calculateTotalSalary($data);
+        //$data['total_salary'] = $this->calculateTotalSalary($data);
+        $totalSalary = $data['total_salary'] + $data['added_amount'] - $data['subtracted_amount'];
+        $data['total_salary'] = $totalSalary;
 
         $transaction->update($data);
 

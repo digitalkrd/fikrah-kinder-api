@@ -346,7 +346,7 @@ class StudentController extends Controller
         $attachments = $data['attachments'] ?? [];
         $existingFiles = $student?->attachments->pluck('file_path')->toArray();
         $certificateAttachment = $data['certificate_attachment'] ?? null;
-        $existingCertificateFile = $student?->certificateAttachment->file_path;
+        $existingCertificateFile = $student?->certificateAttachment?->file_path;
 
         $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
         $student->update($studentData);

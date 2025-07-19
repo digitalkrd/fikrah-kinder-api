@@ -7,6 +7,9 @@ enum StaffTypeEnum: string
     case TEACHER = 'teacher';
     case ACCOUNTANT = 'accountant';
     case HR = 'hr';
+    case ADMIN = 'admin';
+    case SUPPORT = 'support';
+    case MANAGEMENT = 'management';
 
      /**
      * Get all enum values as an array of strings.

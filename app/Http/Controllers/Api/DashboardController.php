@@ -56,8 +56,8 @@ class DashboardController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
                 $query->whereHas('academicContext', $academicFilter);
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('created_at', '>=', Carbon::parse($startDate)->toDateTimeString()))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('created_at', '<=', Carbon::parse($endDate)->toDateTimeString()))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
             ->count();
 
         // Activity count
@@ -84,8 +84,8 @@ class DashboardController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
                 $query->whereHas('academicContext', $academicFilter);
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('created_at', '>=', Carbon::parse($startDate)->toDateTimeString()))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('created_at', '<=', Carbon::parse($endDate)->toDateTimeString()))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
             ->sum('amount');
 
         // Total staff
@@ -98,8 +98,8 @@ class DashboardController extends Controller
                     $q->whereIn('school_id', $schoolId);
                 });
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('created_at', '>=', Carbon::parse($startDate)->toDateTimeString()))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('created_at', '<=', Carbon::parse($endDate)->toDateTimeString()))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
             ->count();
 
         // Total student
@@ -108,8 +108,8 @@ class DashboardController extends Controller
                 $query->whereIn('department_id', $departmentId)
                     ->whereIn('school_id', $schoolId);
             })
-            ->when(!empty($filters['start_date']), fn($q, $startDate) => $q->where('created_at', '>=', Carbon::parse($startDate)->toDateTimeString()))
-            ->when(!empty($filters['end_date']), fn($q, $endDate) => $q->where('created_at', '<=', Carbon::parse($endDate)->toDateTimeString()))
+            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
             ->count();
 
         return ApiResponseService::success([

@@ -61,6 +61,7 @@ class StudentController extends Controller
                 'school:id,name',
                 'department:id,name',
                 'addedBy:id,name',
+                'status:id,name',
             ])
             ->when($search, function ($q) use ($search, $locale) {
                 $q->where('id', 'like', "%$search%")

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Section;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -30,10 +31,20 @@ class SectionController extends Controller
         return ApiResponseService::success($sections, 'Sections fetched successfully');
     }
 
-    public function getSectionList()
+    public function getSectionList(Request $request)
     {
+        $user = $request->user();
+        $isTeacher = UtilityHelper::isTeacher($user);
+        $classSubjects = [];
+        $sectionIds = [];
+        if ($isTeacher) {
+            $classSubjects = $user->staff?->classSubjects;
+            $sectionIds = $classSubjects?->pluck('academicContext.section_id')->filter()->unique()->toArray() ?? [];
+        }
+
         $sections = Section::query()
             ->select('id', 'name')
+            ->when($isTeacher, fn($q) => $q->whereIn('id', $sectionIds))
             ->orderByDesc('created_at')
             ->get();
 

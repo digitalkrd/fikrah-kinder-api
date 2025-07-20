@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\School;
+use App\Enums\RoleEnum;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -33,10 +35,31 @@ class SchoolController extends Controller
         return ApiResponseService::success($schools, 'Schools fetched successfully');
     }
 
-    public function getSchoolList()
+    public function getSchoolList(Request $request)
     {
+        $user = $request->user();
+        $isStudent = UtilityHelper::isStudent($user);
+
+        if ($isStudent) {
+            $isStudent = true;
+            $schoolId = $user->student?->school_id;
+        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+            $isStudent = false;
+             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        } else {
+            $isStudent = false;
+            $schoolId = false;
+        }
+        
         $schools = School::query()
             ->select('id', 'name')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('id', $schoolId);
+                } else {
+                    $query->whereIn('id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 

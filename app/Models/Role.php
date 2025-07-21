@@ -13,6 +13,7 @@ class Role extends BaseModel
     protected $fillable = [
         'name',
         'type',
+        'school_id',
     ];
 
     public function permissions()

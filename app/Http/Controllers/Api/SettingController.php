@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Setting;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -18,14 +19,23 @@ class SettingController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $settings = Setting::query()
             ->when(
                 $search,
-                fn ($q) =>
+                fn($q) =>
                 $q->where('key', 'like', "%$search%")
                     ->orWhere('value', 'like', "%$search%")
             )
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -46,7 +56,13 @@ class SettingController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $setting = Setting::create($validator->validated());
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $data = $validator->validated();
+        $data['school_id'] = $schoolId;
+
+        $setting = Setting::create($data);
 
         return ApiResponseService::success($setting, 'Setting created successfully');
     }
@@ -54,9 +70,19 @@ class SettingController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $setting = Setting::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $setting = Setting::query()
+            ->when($schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($setting, 'Setting retrieved successfully');
     }
@@ -66,7 +92,17 @@ class SettingController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $setting = Setting::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $setting = Setting::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             //'key' => ['required', 'string', 'max:255', Rule::unique('settings', 'key')->ignore($setting->id)],
@@ -85,9 +121,19 @@ class SettingController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $setting = Setting::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $setting = Setting::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $setting->delete();
 
         return ApiResponseService::success(null, 'Setting deleted successfully');

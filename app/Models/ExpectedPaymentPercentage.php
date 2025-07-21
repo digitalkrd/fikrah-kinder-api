@@ -14,6 +14,7 @@ class ExpectedPaymentPercentage extends Model
         'date',
         'percentage',
         'added_by',
+        'school_id',
     ];
 
     public function addedBy()

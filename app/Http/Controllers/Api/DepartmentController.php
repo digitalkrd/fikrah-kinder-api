@@ -23,6 +23,8 @@ class DepartmentController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $departments = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
@@ -33,6 +35,15 @@ class DepartmentController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -42,27 +53,18 @@ class DepartmentController extends Controller
     public function getDepartmentList(Request $request)
     {
         $user = $request->user();
-        $isStudent = UtilityHelper::isStudent($user);
-
-        if ($isStudent) {
-            $isStudent = true;
-            $departmentId = $user->student?->department_id;
-        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
-            $isStudent = false;
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-        } else {
-            $isStudent = false;
-            $departmentId = false;
-        }
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $departments = Department::query()
             ->select('id', 'name')
             ->withCount('departmentSchoolClassPrices')
-            ->when($departmentId, function ($query) use ($isStudent, $departmentId) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
-                    $query->where('id', $departmentId);
+                    $query->where('id', $departmentId)
+                        ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId);
+                    $query->whereIn('id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
                 }
             })
             ->orderByDesc('created_at')
@@ -85,7 +87,19 @@ class DepartmentController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $academicYear = AcademicYear::query()
+            ->when($schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->where('status_id', StatusEnum::ACTIVE)
+            ->first();
 
         if (!$academicYear) {
             return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
@@ -93,7 +107,6 @@ class DepartmentController extends Controller
 
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
-
         $data['academic_year_id'] = $academicYear->id;
 
         $department = Department::create($data);
@@ -110,11 +123,23 @@ class DepartmentController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
         $department = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
             ->withCount('departmentSchoolClassPrices')
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->findOrFail($id);
 
         return ApiResponseService::success($department, 'Department retrieved successfully');
@@ -125,7 +150,20 @@ class DepartmentController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $department = Department::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $department = Department::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
@@ -145,9 +183,22 @@ class DepartmentController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $department = Department::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $department = Department::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $department->delete();
 
         return ApiResponseService::success(null, 'Department deleted successfully');

@@ -6,6 +6,7 @@ use App\Models\Role;
 use App\Enums\RoleEnum;
 use App\Enums\RoleTypeEnum;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\PermissionGroup;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -22,12 +23,21 @@ class RoleController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
 
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $roles = Role::query()
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
                         ->orWhere('name', 'like', "%$search%");
                 });
+            })
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -46,10 +56,19 @@ class RoleController extends Controller
         }
 
         $filters = $validator->validated();
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $roles = Role::query()
             ->select('id', 'name', 'type')
             ->when(isset($filters['type']), fn($q) => $q->where('type', $filters['type']))
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -77,7 +96,13 @@ class RoleController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $role = Role::create($validator->validated());
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $data = $validator->validated();
+        $data['school_id'] = $schoolId;
+
+        $role = Role::create($data);
 
         return ApiResponseService::success($role, 'Role created successfully');
     }
@@ -85,9 +110,20 @@ class RoleController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $role = Role::with('permissions:id,name,permission_group_id')->findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $role = Role::query()
+            ->with('permissions:id,name,permission_group_id')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($role, 'Role retrieved successfully');
     }
@@ -97,7 +133,17 @@ class RoleController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $role = Role::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role->id)],
@@ -116,9 +162,19 @@ class RoleController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $role = Role::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $role->permissions()->detach();
         $role->delete();
 
@@ -128,7 +184,18 @@ class RoleController extends Controller
     // Assign permissions to role
     public function assignPermissions(Request $request, $id)
     {
-        $role = Role::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $role = Role::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'permission_ids' => 'required|array',

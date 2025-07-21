@@ -13,6 +13,7 @@ class FeeType extends BaseModel
     protected $fillable = [
         'name',
         'added_by',
+        'school_id',
     ];
 
     public function addedBy()

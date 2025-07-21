@@ -29,5 +29,6 @@ jobs:
             # php artisan db:seed --class=SemesterSortSeeder
             # php artisan db:seed --class=AcademicYearSortSeeder
             # php artisan db:seed --class=AssignTheoryToSubjectsSeeder
+            php artisan db:seed --class=FillSchoolAndDepartmentIdSeeder
             php artisan optimize:clear
 

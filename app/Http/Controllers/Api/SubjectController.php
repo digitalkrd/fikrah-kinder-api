@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\SubjectTypeEnum;
-use App\Helpers\UtilityHelper;
+use App\Enums\RoleEnum;
 use App\Models\Subject;
 use Illuminate\Http\Request;
+use App\Enums\SubjectTypeEnum;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -31,6 +32,9 @@ class SubjectController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $filters = $validator->validated();
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
 
         $subjects = Subject::query()
             ->with(['status:id,name', 'addedBy:id,name'])
@@ -56,8 +60,18 @@ class SubjectController extends Controller
                     });
                 }
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->when(isset($filters['subject_type']) && $filters['subject_type'] == SubjectTypeEnum::THEORY->value, fn($q) => $q->whereNotNull('theory'))
             ->when(isset($filters['subject_type']) && $filters['subject_type'] == SubjectTypeEnum::PRACTICAL->value, fn($q) => $q->whereNotNull('practical'))
+            ->when(isset($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -74,9 +88,21 @@ class SubjectController extends Controller
             $classSubjects = $user->staff?->classSubjects;
             $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
         }
+
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
         $subjects = Subject::query()
             ->select('id', 'name')
             ->when($isTeacher, fn($q) => $q->whereIn('id', $subjectIds))
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -109,8 +135,13 @@ class SubjectController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
-        $data['added_by'] = $request->user()->id;
+        $data['added_by'] = $user->id;
+        $data['department_id'] = $departmentId;
+        $data['school_id'] = $schoolId;
 
         $subject = Subject::create($data);
 
@@ -120,9 +151,22 @@ class SubjectController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $subject = Subject::with(['status:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $subject = Subject::query()
+            ->with(['status:id,name', 'addedBy:id,name'])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($subject, 'Subject retrieved successfully');
     }
@@ -132,7 +176,19 @@ class SubjectController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $subject = Subject::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $subject = Subject::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('subjects', 'name')->ignore($subject->id)],
@@ -156,9 +212,21 @@ class SubjectController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $subject = Subject::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $subject = Subject::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $subject->delete();
 
         return ApiResponseService::success(null, 'Subject deleted successfully');

@@ -3,10 +3,11 @@
 namespace App\Http\Controllers\Api;
 
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
-use App\Models\ExpectedPaymentPercentage;
 use App\Services\ApiResponseService;
+use App\Models\ExpectedPaymentPercentage;
 use Illuminate\Support\Facades\Validator;
 
 class ExpectedPaymentPercentageController extends Controller
@@ -18,6 +19,8 @@ class ExpectedPaymentPercentageController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $expectedPaymentPercentages = ExpectedPaymentPercentage::query()
             ->with(['addedBy:id,name'])
@@ -27,6 +30,13 @@ class ExpectedPaymentPercentageController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('date', 'like', "%$search%")
             )
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -47,9 +57,12 @@ class ExpectedPaymentPercentageController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $data = $validator->validated();
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
+        $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
+        $data['school_id'] = $schoolId;
 
         $expectedPaymentPercentage = ExpectedPaymentPercentage::create($data);
 
@@ -59,9 +72,21 @@ class ExpectedPaymentPercentageController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $expectedPaymentPercentage = ExpectedPaymentPercentage::with(['addedBy:id,name'])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $expectedPaymentPercentage = ExpectedPaymentPercentage::query()
+            ->with(['addedBy:id,name'])
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($expectedPaymentPercentage, 'Expected payment percentage retrieved successfully');
     }
@@ -71,7 +96,18 @@ class ExpectedPaymentPercentageController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $expectedPaymentPercentage = ExpectedPaymentPercentage::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $expectedPaymentPercentage = ExpectedPaymentPercentage::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'date' => ['required', 'date', Rule::unique('expected_payment_percentages', 'date')->ignore($expectedPaymentPercentage->id)],
@@ -90,9 +126,20 @@ class ExpectedPaymentPercentageController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $expectedPaymentPercentage = ExpectedPaymentPercentage::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $expectedPaymentPercentage = ExpectedPaymentPercentage::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $expectedPaymentPercentage->delete();
 
         return ApiResponseService::success(null, 'Expected payment percentage deleted successfully');

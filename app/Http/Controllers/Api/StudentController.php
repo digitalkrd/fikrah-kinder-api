@@ -55,7 +55,7 @@ class StudentController extends Controller
         $students = Student::query()
             ->with([
                 'user:id,name,email,phone_number,role_id',
-                'guardian:id,full_name,job,kinship',
+                // 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
                 'school:id,name',
@@ -278,7 +278,7 @@ class StudentController extends Controller
         $student = Student::query()
             ->with([
                 'user:id,name,email,phone_number,role_id',
-                'guardian:id,full_name,job,kinship',
+                // 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
                 'school:id,name',

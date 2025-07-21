@@ -20,6 +20,8 @@ class Subject extends BaseModel
         'theory',
         'practical',
         'added_by',
+        'school_id',
+        'department_id',
     ];
 
     public function status()

@@ -6,6 +6,7 @@ use App\Enums\StatusEnum;
 use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Jobs\updateAcademicYearJob;
 use App\Http\Controllers\Controller;
@@ -23,6 +24,9 @@ class AcademicYearController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
 
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
         $academicYears = AcademicYear::query()
             ->when(
                 $search,
@@ -30,16 +34,33 @@ class AcademicYearController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderBy('sort')
             ->paginate($perPage);
 
         return ApiResponseService::success($academicYears, 'Academic years fetched successfully');
     }
 
-    public function getAcademicYearList()
+    public function getAcademicYearList(Request $request)
     {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
         $academicYears = AcademicYear::query()
             ->select('id', 'title')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderBy('sort')
             ->get();
 
@@ -62,7 +83,11 @@ class AcademicYearController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
+        $data['school_id'] = $schoolId;
 
         $academicYear = AcademicYear::create($data);
 
@@ -72,9 +97,20 @@ class AcademicYearController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $academicYear = AcademicYear::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $academicYear = AcademicYear::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($academicYear, 'Academic year retrieved successfully');
     }
@@ -84,7 +120,18 @@ class AcademicYearController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $academicYear = AcademicYear::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $academicYear = AcademicYear::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('academic_years', 'title')->ignore($academicYear->id)],
@@ -112,20 +159,46 @@ class AcademicYearController extends Controller
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $statusId = $request->status_id;
         $academicYearId = $request->academic_year_id;
 
         if ($statusId == StatusEnum::ACTIVE->value) {
-            AcademicYear::where('id', '!=', $academicYearId)
+            AcademicYear::query()
+                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                    if ($isStudent) {
+                        $query->where('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('school_id', $schoolId);
+                    }
+                })
+                ->where('id', '!=', $academicYearId)
                 ->update(['status_id' => StatusEnum::INACTIVE->value]);
 
-            Department::query()->update(['academic_year_id' => $academicYearId]);
+            Department::query()
+                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                    if ($isStudent) {
+                        $query->where('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('school_id', $schoolId);
+                    }
+                })
+                ->update(['academic_year_id' => $academicYearId]);
 
             //updateAcademicYearJob::dispatch();
         }
 
-        $academicYear = AcademicYear::find($academicYearId);
+        $academicYear = AcademicYear::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->find($academicYearId);
         $academicYear->update(['status_id' => $statusId]);
 
         return ApiResponseService::success($academicYear, 'Academic year status updated successfully');
@@ -135,9 +208,20 @@ class AcademicYearController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $academicYear = AcademicYear::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $academicYear = AcademicYear::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $academicYear->delete();
 
         return ApiResponseService::success(null, 'Academic year deleted successfully');

@@ -14,5 +14,6 @@ class Setting extends BaseModel
     protected $fillable = [
         'key',
         'value',
+        'school_id',
     ];
 }

@@ -17,6 +17,8 @@ class Section extends BaseModel
         'sort',
         'language_id',
         'added_by',
+        'school_id',
+        'department_id',
     ];
 
     public function status()

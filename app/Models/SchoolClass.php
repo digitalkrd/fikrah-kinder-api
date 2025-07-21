@@ -16,6 +16,8 @@ class SchoolClass extends BaseModel
         'sort',
         'status_id',
         'added_by',
+        'school_id',
+        'department_id',
     ];
 
     public function status()

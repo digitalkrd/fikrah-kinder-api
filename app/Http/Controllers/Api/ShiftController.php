@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Shift;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -18,6 +19,8 @@ class ShiftController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $shifts = Shift::query()
             ->when(
@@ -26,6 +29,13 @@ class ShiftController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -45,7 +55,11 @@ class ShiftController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
+        $data['school_id'] = $schoolId;
 
         $shift = Shift::create($data);
 
@@ -55,9 +69,19 @@ class ShiftController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $shift = Shift::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $shift = Shift::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($shift, 'Shift retrieved successfully');
     }
@@ -67,7 +91,17 @@ class ShiftController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $shift = Shift::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $shift = Shift::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('shifts', 'name')->ignore($shift->id)],
@@ -85,9 +119,19 @@ class ShiftController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $shift = Shift::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $shift = Shift::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $shift->delete();
 
         return ApiResponseService::success(null, 'Shift deleted successfully');

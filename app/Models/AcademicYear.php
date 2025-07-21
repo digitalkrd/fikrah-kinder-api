@@ -16,5 +16,6 @@ class AcademicYear extends BaseModel
         'start_date',
         'end_date',
         'sort',
+        'school_id',
     ];
 }

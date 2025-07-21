@@ -5,6 +5,7 @@ namespace App\Helpers;
 use App\Models\User;
 use App\Models\Staff;
 use App\Models\School;
+use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Enums\RoleTypeEnum;
 use App\Enums\SchoolTypeEnum;
@@ -43,5 +44,35 @@ class UtilityHelper
         $isBolognaStaff = in_array(SchoolTypeEnum::BOLOGNA->value, $schoolTypeIds);
 
         return $isBolognaStaff;
+    }
+
+    public static function getSchoolAndDepartmentFilter(User $user): array
+    {
+        $isStudent = UtilityHelper::isStudent($user);
+
+        if ($isStudent) {
+            $departmentId = $user->student?->department_id;
+            $schoolId = $user->student?->school_id;
+        } else {
+            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        }
+
+        return [$isStudent, $departmentId, $schoolId];
+    }
+
+    public static function getDepartmentAndSchoolId(User $user): array
+    {
+        [$isStudent, $departmentId, $schoolId] = self::getSchoolAndDepartmentFilter($user);
+
+        if ($isStudent) {
+            $selectedDepartmentId = $departmentId;
+            $selectedSchoolId = $schoolId;
+        } else {
+            $selectedDepartmentId = $departmentId[0] ?? null;
+            $selectedSchoolId = $schoolId[0] ?? null;
+        }
+
+        return [$selectedDepartmentId, $selectedSchoolId];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\FeeType;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -15,6 +16,8 @@ class FeeTypeController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $feeTypes = FeeType::query()
             ->with(['addedBy:id,name'])
@@ -24,16 +27,32 @@ class FeeTypeController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
         return ApiResponseService::success($feeTypes, 'Fee types fetched successfully');
     }
 
-    public function getFeeTypeList()
+    public function getFeeTypeList(Request $request)
     {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $feeTypes = FeeType::query()
             ->select('id', 'name')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -50,24 +69,51 @@ class FeeTypeController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
+        $data['school_id'] = $schoolId;
 
         $feeType = FeeType::create($data);
 
         return ApiResponseService::success($feeType, 'Fee type created successfully');
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $feeType = FeeType::with(['addedBy:id,name'])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $feeType = FeeType::query()
+            ->with(['addedBy:id,name'])
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($feeType, 'Fee type retrieved successfully');
     }
 
     public function update(Request $request, string $id)
     {
-        $feeType = FeeType::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $feeType = FeeType::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('fee_types', 'name')->ignore($feeType->id)],
@@ -82,9 +128,20 @@ class FeeTypeController extends Controller
         return ApiResponseService::success($feeType, 'Fee type updated successfully');
     }
 
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $feeType = FeeType::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $feeType = FeeType::query()
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $feeType->delete();
 

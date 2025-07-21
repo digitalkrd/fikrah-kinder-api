@@ -11,6 +11,7 @@ class ExpenseType extends BaseModel
     use HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'name'
+        'name',
+        'school_id',
     ];
 }

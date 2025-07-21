@@ -16,6 +16,8 @@ class SectionController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $sections = Section::query()
             ->with(['status:id,name', 'language:id,name', 'addedBy:id,name'])
@@ -25,6 +27,15 @@ class SectionController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderBy('sort')
             ->paginate($perPage);
 
@@ -41,10 +52,20 @@ class SectionController extends Controller
             $classSubjects = $user->staff?->classSubjects;
             $sectionIds = $classSubjects?->pluck('academicContext.section_id')->filter()->unique()->toArray() ?? [];
         }
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $sections = Section::query()
             ->select('id', 'name')
             ->when($isTeacher, fn($q) => $q->whereIn('id', $sectionIds))
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
             ->orderByDesc('created_at')
             ->get();
 
@@ -67,8 +88,13 @@ class SectionController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
+        $data['department_id'] = $departmentId;
+        $data['school_id'] = $schoolId;
 
         $section = Section::create($data);
 
@@ -78,9 +104,22 @@ class SectionController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $section = Section::with(['status:id,name', 'language:id,name', 'addedBy:id,name'])->findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $section = Section::query()
+            ->with(['status:id,name', 'language:id,name', 'addedBy:id,name'])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         return ApiResponseService::success($section, 'Section retrieved successfully');
     }
@@ -90,7 +129,19 @@ class SectionController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $section = Section::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $section = Section::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('sections', 'name')->ignore($section->id)],
@@ -111,9 +162,21 @@ class SectionController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $section = Section::findOrFail($id);
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $section = Section::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
         $section->delete();
 
         return ApiResponseService::success(null, 'Section deleted successfully');

@@ -40,10 +40,14 @@ class Staff extends BaseModel
         'total_sections',
         'per_hour_price',
         'per_day_price',
-         'total_salary',
+        'total_salary',
         'contract_salary',
         'total_working_days',
         'added_by',
+    ];
+
+    protected $hidden = [
+        'deleted_at',
     ];
 
     public function status()

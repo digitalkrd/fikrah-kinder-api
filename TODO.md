@@ -2,11 +2,13 @@
 
 ---
 
-in assign staff and student for get subject according to department and school
+make login according to student code and email
 
-get class and section and subject according to department and school
+make school crud edit and create has one single attachment
 
-in get role and all other separate cruds
+add button for doing transactions in staff salary transaction only for the basic salary for all staffs
 
-in settings also
+in create staff transactions in HR send data in the banners now its static
+
+when employement type chnages for staff you have to empty previus salary data for example if its permanenet change to obseerver empty the basic salary and extra salary
 ---

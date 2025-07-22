@@ -16,6 +16,10 @@ class School extends BaseModel
         'school_type_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function schoolType()
     {
         return $this->belongsTo(SchoolType::class);

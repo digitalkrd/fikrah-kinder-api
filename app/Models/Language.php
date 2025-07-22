@@ -14,4 +14,8 @@ class Language extends BaseModel
     protected $fillable = [
         'name'
     ];
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

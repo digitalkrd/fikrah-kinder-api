@@ -78,7 +78,7 @@ class TimetableController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string|max:255|unique:timetables,title',
-            'sort' => 'required|integer|unique:timetables,sort',
+            'sort' => 'nullable|integer|unique:timetables,sort',
             'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
@@ -189,7 +189,7 @@ class TimetableController extends Controller
 
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', Rule::unique('timetables', 'title')->ignore($timetable->id)],
-            'sort' => ['required', 'integer', Rule::unique('timetables', 'sort')->ignore($timetable->id)],
+            'sort' => ['nullable', 'integer', Rule::unique('timetables', 'sort')->ignore($timetable->id)],
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',

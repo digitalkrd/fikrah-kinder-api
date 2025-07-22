@@ -20,6 +20,10 @@ class Activity extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     // public function semester()
     // {
     //     return $this->belongsTo(Semester::class, 'semester_id');

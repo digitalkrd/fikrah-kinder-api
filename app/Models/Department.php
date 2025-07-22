@@ -18,6 +18,10 @@ class Department extends BaseModel
         'academic_year_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function school()
     {
         return $this->belongsTo(School::class, 'school_id');

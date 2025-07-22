@@ -38,19 +38,8 @@ class SchoolController extends Controller
     public function getSchoolList(Request $request)
     {
         $user = $request->user();
-        $isStudent = UtilityHelper::isStudent($user);
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
-        if ($isStudent) {
-            $isStudent = true;
-            $schoolId = $user->student?->school_id;
-        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
-            $isStudent = false;
-             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
-        } else {
-            $isStudent = false;
-            $schoolId = false;
-        }
-        
         $schools = School::query()
             ->select('id', 'name')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {

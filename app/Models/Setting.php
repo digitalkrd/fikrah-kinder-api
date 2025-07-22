@@ -16,4 +16,8 @@ class Setting extends BaseModel
         'value',
         'school_id',
     ];
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

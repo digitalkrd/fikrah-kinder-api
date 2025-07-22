@@ -18,4 +18,8 @@ class AcademicYear extends BaseModel
         'sort',
         'school_id',
     ];
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

@@ -16,6 +16,10 @@ class Role extends BaseModel
         'school_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function permissions()
     {
         return $this->belongsToMany(Permission::class, 'role_permission');

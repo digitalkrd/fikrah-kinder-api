@@ -37,7 +37,7 @@ class SubjectController extends Controller
 
 
         $subjects = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name'])
+            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -80,10 +80,20 @@ class SubjectController extends Controller
 
     public function getSubjectList(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
         $user = $request->user();
         $isTeacher = UtilityHelper::isTeacher($user);
         $classSubjects = [];
         $subjectIds = [];
+        $filters = $validator->validated();
+
         if ($isTeacher) {
             $classSubjects = $user->staff?->classSubjects;
             $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
@@ -103,6 +113,7 @@ class SubjectController extends Controller
                         ->whereIn('school_id', $schoolId);
                 }
             })
+            ->when(isset($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->orderByDesc('created_at')
             ->get();
 
@@ -129,6 +140,7 @@ class SubjectController extends Controller
             'theory' => 'nullable|integer',
             'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -140,7 +152,7 @@ class SubjectController extends Controller
 
         $data = $validator->validated();
         $data['added_by'] = $user->id;
-        $data['department_id'] = $departmentId;
+        // $data['department_id'] = $departmentId;
         $data['school_id'] = $schoolId;
 
         $subject = Subject::create($data);
@@ -156,7 +168,7 @@ class SubjectController extends Controller
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $subject = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name'])
+            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name'])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -198,6 +210,7 @@ class SubjectController extends Controller
             'theory' => 'nullable|integer',
             'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {

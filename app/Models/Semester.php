@@ -20,6 +20,10 @@ class Semester extends BaseModel
         'school_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function status()
     {
         return $this->belongsTo(Status::class);

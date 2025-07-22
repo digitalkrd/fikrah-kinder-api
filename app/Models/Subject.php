@@ -24,6 +24,10 @@ class Subject extends BaseModel
         'department_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function status()
     {
         return $this->belongsTo(Status::class);
@@ -37,5 +41,10 @@ class Subject extends BaseModel
     public function academicContexts()
     {
         return $this->hasMany(AcademicContext::class, 'subject_id');
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
     }
 }

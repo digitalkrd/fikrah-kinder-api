@@ -10,4 +10,8 @@ class Status extends BaseModel
 {
     /** @use HasFactory<\Database\Factories\StatusFactory> */
     use HasFactory, SoftDeletes;
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

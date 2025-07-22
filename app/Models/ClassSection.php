@@ -17,6 +17,10 @@ class ClassSection extends BaseModel
         'added_by'
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function schoolClass()
     {
         return $this->belongsTo(SchoolClass::class);

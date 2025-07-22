@@ -20,7 +20,7 @@ class SectionController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $sections = Section::query()
-            ->with(['status:id,name', 'language:id,name', 'addedBy:id,name'])
+            ->with(['status:id,name', 'language:id,name', 'addedBy:id,name', 'department:id,name'])
             ->when(
                 $search,
                 fn($q) =>
@@ -44,6 +44,14 @@ class SectionController extends Controller
 
     public function getSectionList(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
         $user = $request->user();
         $isTeacher = UtilityHelper::isTeacher($user);
         $classSubjects = [];
@@ -53,6 +61,7 @@ class SectionController extends Controller
             $sectionIds = $classSubjects?->pluck('academicContext.section_id')->filter()->unique()->toArray() ?? [];
         }
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $filters = $validator->validated();
 
         $sections = Section::query()
             ->select('id', 'name')
@@ -66,6 +75,7 @@ class SectionController extends Controller
                         ->whereIn('school_id', $schoolId);
                 }
             })
+            ->when(isset($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->orderByDesc('created_at')
             ->get();
 
@@ -82,6 +92,7 @@ class SectionController extends Controller
             'sort' => 'required|integer|unique:sections,sort',
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {
@@ -93,7 +104,7 @@ class SectionController extends Controller
 
         $data = $validator->validated();
         $data['added_by'] = $request->user()->id;
-        $data['department_id'] = $departmentId;
+        // $data['department_id'] = $departmentId;
         $data['school_id'] = $schoolId;
 
         $section = Section::create($data);
@@ -109,7 +120,7 @@ class SectionController extends Controller
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $section = Section::query()
-            ->with(['status:id,name', 'language:id,name', 'addedBy:id,name'])
+            ->with(['status:id,name', 'language:id,name', 'addedBy:id,name', 'department:id,name'])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -148,6 +159,7 @@ class SectionController extends Controller
             'sort' => ['required', 'integer', Rule::unique('sections', 'sort')->ignore($section->id)],
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
+            'department_id' => 'required|exists:departments,id',
         ]);
 
         if ($validator->fails()) {

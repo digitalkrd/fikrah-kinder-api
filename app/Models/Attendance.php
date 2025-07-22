@@ -23,6 +23,10 @@ class Attendance extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function status()
     {
         return $this->belongsTo(Status::class);

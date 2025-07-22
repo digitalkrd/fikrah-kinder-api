@@ -10,4 +10,8 @@ class SchoolType extends BaseModel
 {
     /** @use HasFactory<\Database\Factories\SchoolTypeFactory> */
     use HasFactory, SoftDeletes;
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

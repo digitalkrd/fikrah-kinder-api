@@ -19,6 +19,10 @@ class StudentClassSubject extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
 
     public function student()
     {

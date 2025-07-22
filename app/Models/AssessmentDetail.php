@@ -13,6 +13,10 @@ class AssessmentDetail extends BaseModel
 
     protected $fillable = ['student_assessment_id', 'subject_id', 'status', 'note'];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function subject()
     {
         return $this->belongsTo(Subject::class);

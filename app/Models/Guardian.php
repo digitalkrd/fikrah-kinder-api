@@ -19,6 +19,10 @@ class Guardian extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class);

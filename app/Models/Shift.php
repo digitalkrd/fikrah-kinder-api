@@ -15,4 +15,8 @@ class Shift extends BaseModel
         'name',
         'school_id',
     ];
+
+    protected $hidden = [
+        'deleted_at',
+    ];
 }

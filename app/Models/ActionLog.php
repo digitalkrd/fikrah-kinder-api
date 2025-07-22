@@ -26,6 +26,10 @@ class ActionLog extends BaseModel
         'new_data' => 'array',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function user()
     {
         return $this->belongsTo(User::class);

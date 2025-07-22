@@ -36,6 +36,10 @@ class StaffSalaryTransaction extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function staff()
     {
         return $this->belongsTo(Staff::class);

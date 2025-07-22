@@ -22,6 +22,10 @@ class ProfitFeeTransaction extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function academicContext()
     {
         return $this->belongsTo(AcademicContext::class);

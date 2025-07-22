@@ -21,6 +21,10 @@ class Section extends BaseModel
         'department_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function status()
     {
         return $this->belongsTo(Status::class);
@@ -34,5 +38,10 @@ class Section extends BaseModel
     public function language()
     {
         return $this->belongsTo(Language::class);
+    }
+
+    public function department()
+    {
+        return $this->belongsTo(Department::class);
     }
 }

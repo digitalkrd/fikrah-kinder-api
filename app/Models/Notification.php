@@ -30,6 +30,10 @@ class Notification extends BaseModel
         'body' => 'array',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     // public function school()
     // {
     //     return $this->belongsTo(School::class);
@@ -73,8 +77,7 @@ class Notification extends BaseModel
     public function seenByUsers()
     {
         return $this->belongsToMany(User::class)
-                    ->withPivot('is_seen')
-                    ->withTimestamps();
+            ->withPivot('is_seen')
+            ->withTimestamps();
     }
-
 }

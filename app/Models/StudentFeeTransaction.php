@@ -26,6 +26,10 @@ class StudentFeeTransaction extends BaseModel
         'added_by',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function student()
     {
         return $this->belongsTo(Student::class);

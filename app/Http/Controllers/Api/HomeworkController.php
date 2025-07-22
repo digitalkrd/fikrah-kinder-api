@@ -240,6 +240,18 @@ class HomeworkController extends Controller
 
         $homework = Homework::find($request->homework_id);
 
+        if (in_array($homework->status_id, [StatusEnum::APPROVED, StatusEnum::REJECTED])) {
+            return ApiResponseService::validation([
+                'status_id' => ['Cannot update status. Homework already approved or rejected.']
+            ], 'Validation failed');
+        }
+
+        if (!in_array($request->status_id, [StatusEnum::APPROVED, StatusEnum::REJECTED, StatusEnum::PENDING])) {
+            return ApiResponseService::validation([
+                'status_id' => ['Invalid status. Only approved, rejected, or pending are allowed.']
+            ], 'Validation failed');
+        }
+
         $homework->update(['status_id' => $request->status_id]);
 
         return ApiResponseService::success($homework, 'Homework status updated successfully');

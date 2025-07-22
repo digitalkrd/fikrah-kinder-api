@@ -38,6 +38,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'deleted_at',
     ];
 
     /**
@@ -88,8 +89,7 @@ class User extends Authenticatable
     public function seenNotifications()
     {
         return $this->belongsToMany(Notification::class)
-                    ->withPivot('is_seen')
-                    ->withTimestamps();
+            ->withPivot('is_seen')
+            ->withTimestamps();
     }
-
 }

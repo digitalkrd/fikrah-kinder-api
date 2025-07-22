@@ -49,6 +49,10 @@ class Student extends BaseModel
         'full_name' => 'array',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function status()
     {
         return $this->belongsTo(Status::class);

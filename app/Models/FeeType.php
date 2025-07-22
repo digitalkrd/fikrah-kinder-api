@@ -16,6 +16,10 @@ class FeeType extends BaseModel
         'school_id',
     ];
 
+    protected $hidden = [
+        'deleted_at',
+    ];
+
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by');

@@ -144,6 +144,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StaffSalaryTransactionController::class)->prefix('staff-salary-transactions')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view staff salary transaction');
             Route::get('/staff-list', 'getStaffList')->middleware('hasPermission:view staff salary transaction');
+            Route::post('/add-permanent-staff', 'permanentStaffStore')->middleware('hasPermission:add staff salary transaction');
             Route::post('/', 'store')->middleware('hasPermission:add staff salary transaction');
             Route::get('{id}', 'show')->middleware('hasPermission:view staff salary transaction');
             Route::post('{id}', 'update')->middleware('hasPermission:edit staff salary transaction');
@@ -329,7 +330,7 @@ Route::middleware(['locale'])->group(function () {
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete academic year');
         });
 
-        
+
         Route::controller(QualityAssuranceController::class)->prefix('quality-assurances')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view quality assurance');
             Route::post('/', 'store')->middleware('hasPermission:add quality assurance');

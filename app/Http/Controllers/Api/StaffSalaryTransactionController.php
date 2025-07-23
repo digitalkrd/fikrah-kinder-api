@@ -84,8 +84,8 @@ class StaffSalaryTransactionController extends Controller
             'year' => 'nullable|integer|min:1900|max:2100',
             'department_id' => 'nullable|exists:departments,id',
             'school_id' => 'nullable|exists:schools,id',
-            'employment_type' => 'nullable|string',
-            'contract_salary_type' => 'nullable|string',
+            'employment_type' => 'nullable|string|max:100|in:permanent,contract,lecturer,special_contract,observer',
+            'contract_salary_type' => 'nullable|string|in:subject,hour,section',
         ]);
 
         if ($validator->fails()) {
@@ -196,9 +196,9 @@ class StaffSalaryTransactionController extends Controller
                     'employment_type' => $staff->employment_type,
                     'monthly_working_hour' => $staff->monthly_working_hour,
                     'total_subjects' => $staff->total_subjects,
-                    'total_sections' => $staff->total_sections, 
-                    'total_working_days' => $staff->total_working_days, 
-                    'contract_salary' => $staff->contract_salary, 
+                    'total_sections' => $staff->total_sections,
+                    'total_working_days' => $staff->total_working_days,
+                    'contract_salary' => $staff->contract_salary,
                     'added_amount' => $added,
                     'subtracted_amount' => $subtracted,
                     'note' => null,
@@ -211,7 +211,17 @@ class StaffSalaryTransactionController extends Controller
             });
         }
 
-        return ApiResponseService::success($staffTransactions, 'Filtered staff salary data fetched successfully');
+        $staffSummary = [
+            'total_staff' => $staffTransactions->count(),
+            'total_basic_salary' => $staffTransactions->sum('basic_salary'),
+            'total_extra_salary' => $staffTransactions->sum('extra_salary'),
+            'total_all_salary' => $staffTransactions->sum('total_salary'),
+        ];
+
+        return ApiResponseService::success([
+            'staffs' => $staffTransactions,
+            'staffs_summary' => $staffSummary,
+        ], 'Filtered staff salary data fetched successfully');
     }
 
 
@@ -278,6 +288,64 @@ class StaffSalaryTransactionController extends Controller
         }
 
         return ApiResponseService::success($createdOrUpdated, 'Staff salary transactions processed successfully');
+    }
+
+    public function permanentStaffStore(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'month' => 'required|integer|min:1|max:12',
+            'year' => 'required|integer|min:1900|max:2100',
+            'date' => 'required|date',
+            'employment_type' => 'required|string|in:permanent',
+            'records' => 'required|array|min:1',
+            'records.*.staff_id' => 'required|exists:staffs,id',
+            'records.*.basic_salary' => 'required|numeric',
+            // 'records.*.extra_salary' => 'required|numeric',
+            'records.*.social_security_percentage' => 'required|numeric',
+            'records.*.employment_type' => 'required|string|in:permanent',
+            'records.*.added_amount' => 'nullable|numeric',
+            'records.*.total_salary' => 'nullable|numeric',
+            'records.*.subtracted_amount' => 'nullable|numeric',
+            'records.*.note' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+        }
+
+        $commonData = $validator->validated();
+        $addedBy = $request->user()->id;
+        $createdOrUpdated = [];
+
+        foreach ($commonData['records'] as $record) {
+            $data = array_merge($record, [
+                'month' => $commonData['month'],
+                'year' => $commonData['year'],
+                'date' => $commonData['date'],
+                'added_by' => $addedBy,
+            ]);
+
+            $socialPercentage = $data['social_security_percentage'];
+            $basicSalary = $data['basic_salary'];
+            $socialDeduction = ($socialPercentage > 0) ? ($basicSalary * ($socialPercentage / 100)) : 0;
+
+            $totalSalary = $basicSalary + $data['added_amount'] - $data['subtracted_amount'];
+            $totalSalary -= $socialDeduction;
+            $data['total_salary'] = $totalSalary;
+
+            $transaction = StaffSalaryTransaction::updateOrCreate(
+                [
+                    'staff_id' => $data['staff_id'],
+                    'month' => $data['month'],
+                    'year' => $data['year'],
+                ],
+                $data
+            );
+
+            $createdOrUpdated[] = $transaction;
+        }
+
+        return ApiResponseService::success($createdOrUpdated, 'Staff salary transaction of permanenet staffs processed successfully');
     }
 
 

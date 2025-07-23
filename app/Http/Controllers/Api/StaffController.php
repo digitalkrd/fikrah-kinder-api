@@ -232,31 +232,77 @@ class StaffController extends Controller
                 $socialDeduction = ($socialPercentage > 0) ? ($basic * ($socialPercentage / 100)) : 0;
                 $totalSalary -= $socialDeduction;
             }
+
+            // Clear unrelated salary fields
+            $data['contract_salary'] = 0;
+            $data['total_working_days'] = 0;
+            $data['per_day_price'] = 0;
+            $data['total_subjects'] = 0;
+            $data['per_subject_price'] = 0;
+            $data['total_sections'] = 0;
+            $data['per_section_price'] = 0;
+            $data['monthly_working_hour'] = 0;
+            $data['per_hour_price'] = 0;
+
             // Special Contract staff
         } elseif ($employmentType === 'special_contract') {
             $totalDays = $data['total_working_days'] ?? 0;
             $perDayPrice = ($totalDays > 0) ? ($contractSalary / $totalDays) : 0;
             $totalSalary = $perDayPrice * $totalDays;
             $data['per_day_price'] = $perDayPrice;
+
+            // Clear unrelated salary fields
+            $data['basic_salary'] = 0;
+            $data['extra_salary'] = 0;
+            $data['total_subjects'] = 0;
+            $data['per_subject_price'] = 0;
+            $data['total_sections'] = 0;
+            $data['per_section_price'] = 0;
+            $data['monthly_working_hour'] = 0;
+            $data['per_hour_price'] = 0;
+            $data['has_social_security'] = false;
             // Other types with subject/hour/section based salary
         } else {
+
+            $data['basic_salary'] = 0;
+            $data['extra_salary'] = 0;
+            $data['contract_salary'] = 0;
+            $data['total_working_days'] = 0;
+            $data['per_day_price'] = 0;
+            $data['has_social_security'] = false;
+
             switch ($contractSalaryType) {
                 case 'subject':
                     $totalSubjects = $data['total_subjects'] ?? 0;
                     $perSubjectPrice = $data['per_subject_price'] ?? 0;
                     $totalSalary = $totalSubjects * $perSubjectPrice;
+
+                    $data['total_sections'] = 0;
+                    $data['per_section_price'] = 0;
+                    $data['monthly_working_hour'] = 0;
+                    $data['per_hour_price'] = 0;
                     break;
 
                 case 'section':
                     $totalSections = $data['total_sections'] ?? 0;
                     $perSectionPrice = $data['per_section_price'] ?? 0;
                     $totalSalary = $totalSections * $perSectionPrice;
+
+                    $data['total_subjects'] = 0;
+                    $data['per_subject_price'] = 0;
+                    $data['monthly_working_hour'] = 0;
+                    $data['per_hour_price'] = 0;
                     break;
 
                 case 'hour':
                     $monthlyHours = $data['monthly_working_hour'] ?? 0;
                     $perHourPrice = $data['per_hour_price'] ?? 0;
                     $totalSalary = $monthlyHours * $perHourPrice;
+
+                    $data['total_subjects'] = 0;
+                    $data['per_subject_price'] = 0;
+                    $data['total_sections'] = 0;
+                    $data['per_section_price'] = 0;
                     break;
             }
         }

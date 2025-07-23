@@ -114,20 +114,6 @@ class StudentController extends Controller
 
         try {
             // 1. Create user
-            $user = User::create([
-                'name' => $data['name'],
-                'email' => $data['email'],
-                'phone_number' => $data['phone_number'],
-                'role_id' => $data['role_id'],
-                'password' => Hash::make($data['password']),
-            ]);
-
-            $attachments = $data['attachments'] ?? [];
-            $certificateAttachment = $data['certificate_attachment'] ?? null;
-
-            $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
-            $data['user_id'] = $user->id;
-            $data['added_by'] = $request->user()->id;
             $schoolName = School::where('id', $data['school_id'])->value('name');
             // $schoolAbbreviation = strtoupper(Str::slug($schoolName, ''));
             // $randomNumber = random_int(100000, 999999);
@@ -136,7 +122,25 @@ class StudentController extends Controller
             $words = explode(' ', $schoolName);
             $abbreviation = strtoupper(collect($words)->map(fn($word) => $word[0])->join(''));
             $randomNumber = random_int(100000, 999999);
-            $data['student_code'] = $abbreviation . $randomNumber;
+            $studentCode = $abbreviation . $randomNumber;
+
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'phone_number' => $data['phone_number'],
+                'role_id' => $data['role_id'],
+                'password' => Hash::make($data['password']),
+                'code' => $studentCode,
+            ]);
+
+            $attachments = $data['attachments'] ?? [];
+            $certificateAttachment = $data['certificate_attachment'] ?? null;
+
+            $data = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
+            $data['user_id'] = $user->id;
+            $data['added_by'] = $request->user()->id;
+            
+            $data['student_code'] = $studentCode;
             // 2. Create student
             $student = Student::create($data);
 
@@ -340,6 +344,7 @@ class StudentController extends Controller
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
+            $userData['code'] = $data['student_code'];
         }
 
         $user->update($userData);

@@ -29,4 +29,9 @@ class School extends BaseModel
     {
         return $this->belongsToMany(Staff::class, 'school_staff');
     }
+
+    public function attachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable');
+    }
 }

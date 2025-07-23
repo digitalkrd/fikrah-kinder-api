@@ -2,9 +2,9 @@
 
 ---
 
-make login according to student code and email
+make login according to student code and email (done)
 
-make school crud edit and create has one single attachment
+make school crud edit and create has one single attachment (done)
 
 add button for doing transactions in staff salary transaction only for the basic salary for all staffs
 

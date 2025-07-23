@@ -28,6 +28,7 @@ class User extends Authenticatable
         'phone_number',
         'language_id',
         'role_id',
+        'code',
     ];
 
     /**

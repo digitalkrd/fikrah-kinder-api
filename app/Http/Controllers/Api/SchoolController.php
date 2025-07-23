@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\School;
 use App\Enums\RoleEnum;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +24,7 @@ class SchoolController extends Controller
         $search = $request->get('search');
 
         $schools = School::query()
-            ->with(['schoolType:id,name'])
+            ->with(['schoolType:id,name', 'attachment'])
             ->when(
                 $search,
                 fn($q) =>
@@ -41,6 +43,7 @@ class SchoolController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $schools = School::query()
+            ->with('attachment')
             ->select('id', 'name')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
@@ -63,6 +66,7 @@ class SchoolController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:schools,name',
             'school_type_id' => 'required|exists:school_types,id',
+            'attachment' => 'nullable|file|mimes:jpeg,jpg,png|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -70,10 +74,26 @@ class SchoolController extends Controller
         }
 
         $data = $validator->validated();
+        $attachment = $data['attachment'] ?? null;
 
-        $school = School::create($data);
+        $schoolData = Arr::except($data, ['attachment']);
 
-        return ApiResponseService::success($school, 'School created successfully');
+        $school = School::create($schoolData);
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'schools/attachments',
+                $request->user()->id,
+                'App\Models\School',
+                $school->id,
+            );
+        }
+
+        return ApiResponseService::success([
+            'school' => $school,
+            'attachment' => $uploadedAttachment,
+        ], 'School created successfully');
     }
 
     /**
@@ -81,7 +101,7 @@ class SchoolController extends Controller
      */
     public function show(string $id)
     {
-        $school = School::with(['schoolType:id,name'])->findOrFail($id);
+        $school = School::with(['schoolType:id,name', 'attachment'])->findOrFail($id);
 
         return ApiResponseService::success($school, 'School retrieved successfully');
     }
@@ -96,15 +116,38 @@ class SchoolController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('schools', 'name')->ignore($school->id)],
             'school_type_id' => 'required|exists:school_types,id',
+            'attachment' => 'nullable|file|mimes:jpeg,jpg,png|max:5120',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $school->update($validator->validated());
+        $data = $validator->validated();
 
-        return ApiResponseService::success($school, 'School updated successfully');
+        $attachment = $data['attachment'] ?? null;
+        $existingFile = $school?->attachment?->file_path;
+        $schoolData = Arr::except($data, ['attachment']);
+
+        $school->update($schoolData);
+
+        $uploadedAttachment = null;
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'schools/attachments',
+                $request->user()->id,
+                'App\Models\School',
+                $school->id,
+                $existingFile
+            );
+        }
+
+
+        return ApiResponseService::success([
+            'school' => $school->fresh(),
+            'attachment' => $uploadedAttachment,
+        ], 'School updated successfully');
     }
 
     /**

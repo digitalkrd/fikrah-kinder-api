@@ -26,7 +26,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'email' => 'required|email',
+            'email' => 'required|string',
             'password' => 'required',
         ]);
 
@@ -34,7 +34,10 @@ class AuthController extends Controller
             return ApiResponseService::validation($validator->errors(), 'Validation failed');
         }
 
-        $user = User::with('language')->where('email', $request->email)->first();
+        $user = User::with('language')
+                    ->where('email', $request->email)
+                    ->orWhere('code', $request->email)
+                    ->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return ApiResponseService::error(null, 'Invalid credentials', 401);

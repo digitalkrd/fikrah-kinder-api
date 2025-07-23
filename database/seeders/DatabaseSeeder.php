@@ -108,5 +108,16 @@ class DatabaseSeeder extends Seeder
         Expense::factory(10)->create();
         DepartmentSchoolClassPrice::factory(5)->create();
         ExpectedPaymentPercentage::factory(5)->create();
+
+        $this->call(LanguageSeeder::class);
+        $this->call(ChangeNotificationKurdishKeySeeder::class);
+        $this->call(FeeTypeSeeder::class);
+        $this->call(SettingSeeder::class);
+        $this->call(StatusSeeder::class);
+        $this->call(AssignStaffToAdminSeeder::class);
+        $this->call(SemesterSortSeeder::class);
+        $this->call(AcademicYearSortSeeder::class);
+        $this->call(AssignTheoryToSubjectsSeeder::class);
+        $this->call(FillSchoolAndDepartmentIdSeeder::class);
     }
 }

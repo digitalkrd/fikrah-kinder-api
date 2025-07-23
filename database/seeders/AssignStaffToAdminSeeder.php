@@ -24,7 +24,7 @@ class AssignStaffToAdminSeeder extends Seeder
             'email' => 'admin@gmail.com',
             'role_id' => RoleEnum::ADMIN->value,
         ]);
-        
+
         $adminUser = User::where('email', 'admin@gmail.com')->first();
 
         if (!$adminUser) {
@@ -49,7 +49,7 @@ class AssignStaffToAdminSeeder extends Seeder
             'address' => 'Erbil',
             'marital_status' => 'single',
             'status_id' => StatusEnum::ACTIVE->value,
-            'salary' => 0,
+            // 'salary' => 0,
             'type' => StaffTypeEnum::TEACHER->value,
             'employment_type' => 'Full-time',
             'certificate' => null,

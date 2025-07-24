@@ -16,7 +16,6 @@ use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
-
 class NotificationController extends Controller
 {
     /**
@@ -31,25 +30,26 @@ class NotificationController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $notifications = Notification::query()
-            ->with(['addedBy:id,name'])
+            ->with(['addedBy:id,name', 'academicContext:id,school_id,department_id'])
             ->when($search, function ($query) use ($search) {
-                $query->where('id', 'like', "%$search%")
+                $query
+                    ->where('id', 'like', "%$search%")
                     ->orWhere('title->en', 'like', "%$search%")
                     ->orWhere('title->ar', 'like', "%$search%")
                     ->orWhere('title->ckb', 'like', "%$search%");
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                if ($isStudent) {
-                    $query->where(function ($q) use ($departmentId) {
-                        $q->where('department_id', $departmentId)
-                            ->orWhereNull('department_id');
-                    })->where('school_id', $schoolId);
-                } else {
-                    $query->where(function ($q) use ($departmentId) {
-                        $q->whereIn('department_id', $departmentId)
-                            ->orWhereNull('department_id');
-                    })->whereIn('school_id', $schoolId);
-                }
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where(function ($sub) use ($departmentId) {
+                            $sub->where('department_id', $departmentId)->orWhereNull('department_id');
+                        })->where('school_id', $schoolId);
+                    } else {
+                        $q->where(function ($sub) use ($departmentId) {
+                            $sub->whereIn('department_id', $departmentId)->orWhereNull('department_id');
+                        })->whereIn('school_id', $schoolId);
+                    }
+                });
             })
             ->when($isStudent, fn($q) => $q->where('is_for_staff', 0))
             ->orderByDesc('created_at')
@@ -89,62 +89,71 @@ class NotificationController extends Controller
             ->take(20)
             ->get();
 
-        $filtered = $allNotifications->filter(function ($notification) use (
-            $isStudent,
-            $schoolId,
-            $departmentId,
-            $subjectIds,
-            $studentId,
-            $schoolClassId,
-            $sectionId,
-            $isTeacher,
-        ) {
-            // If school_id exists, must match
-            if (!is_null($notification->academicContext?->school_id)) {
-                if ($isStudent && $notification->academicContext?->school_id !== $schoolId) return false;
-                if (!$isStudent && !in_array($notification->academicContext?->school_id, $schoolId)) return false;
-            }
-
-            // If department_id exists, must match
-            if (!is_null($notification->academicContext?->department_id)) {
-                if ($isStudent && $notification->academicContext?->department_id !== $departmentId) return false;
-                if (!$isStudent && !in_array($notification->academicContext?->department_id, $departmentId)) return false;
-            }
-
-            if ($isStudent || $isTeacher) {
-                // School class
-                if (!is_null($notification->academicContext?->school_class_id)) {
-                    if ($isStudent && $notification->academicContext?->school_class_id !== $schoolClassId) return false;
-                    if (!$isStudent && !in_array($notification->academicContext?->school_class_id, $schoolClassId)) return false;
+        $filtered = $allNotifications
+            ->filter(function ($notification) use ($isStudent, $schoolId, $departmentId, $subjectIds, $studentId, $schoolClassId, $sectionId, $isTeacher) {
+                // If school_id exists, must match
+                if (!is_null($notification->academicContext?->school_id)) {
+                    if ($isStudent && $notification->academicContext?->school_id !== $schoolId) {
+                        return false;
+                    }
+                    if (!$isStudent && !in_array($notification->academicContext?->school_id, $schoolId)) {
+                        return false;
+                    }
                 }
 
-                // Section
-                if (!is_null($notification->academicContext?->section_id)) {
-                    if ($isStudent && $notification->academicContext?->section_id !== $sectionId) return false;
-                    if (!$isStudent && !in_array($notification->academicContext?->section_id, $sectionId)) return false;
+                // If department_id exists, must match
+                if (!is_null($notification->academicContext?->department_id)) {
+                    if ($isStudent && $notification->academicContext?->department_id !== $departmentId) {
+                        return false;
+                    }
+                    if (!$isStudent && !in_array($notification->academicContext?->department_id, $departmentId)) {
+                        return false;
+                    }
                 }
 
-                // Subject
-                if (!is_null($notification->academicContext?->subject_id)) {
-                    if (!in_array($notification->academicContext?->subject_id, $subjectIds)) return false;
+                if ($isStudent || $isTeacher) {
+                    // School class
+                    if (!is_null($notification->academicContext?->school_class_id)) {
+                        if ($isStudent && $notification->academicContext?->school_class_id !== $schoolClassId) {
+                            return false;
+                        }
+                        if (!$isStudent && !in_array($notification->academicContext?->school_class_id, $schoolClassId)) {
+                            return false;
+                        }
+                    }
+
+                    // Section
+                    if (!is_null($notification->academicContext?->section_id)) {
+                        if ($isStudent && $notification->academicContext?->section_id !== $sectionId) {
+                            return false;
+                        }
+                        if (!$isStudent && !in_array($notification->academicContext?->section_id, $sectionId)) {
+                            return false;
+                        }
+                    }
+
+                    // Subject
+                    if (!is_null($notification->academicContext?->subject_id)) {
+                        if (!in_array($notification->academicContext?->subject_id, $subjectIds)) {
+                            return false;
+                        }
+                    }
                 }
-            }
 
-            // Student-specific
-            if (!is_null($notification->student_id)) {
-                if (!$isStudent || $notification->student_id !== $studentId) return false;
-            }
+                // Student-specific
+                if (!is_null($notification->student_id)) {
+                    if (!$isStudent || $notification->student_id !== $studentId) {
+                        return false;
+                    }
+                }
 
-            // Passed all relevant filters
-            return true;
-        })->values(); // reset collection indexes
+                // Passed all relevant filters
+                return true;
+            })
+            ->values(); // reset collection indexes
 
         // Step 2: Get already seen notification IDs for this user
-        $seenNotificationIds = DB::table('notification_user')
-            ->where('user_id', $user->id)
-            ->where('is_seen', true)
-            ->pluck('notification_id')
-            ->toArray();
+        $seenNotificationIds = DB::table('notification_user')->where('user_id', $user->id)->where('is_seen', true)->pluck('notification_id')->toArray();
 
         // Step 3: Mark unseen notifications as seen and collect count
         $unseenCount = 0;
@@ -169,16 +178,18 @@ class NotificationController extends Controller
             DB::table('notification_user')->upsert(
                 $toMarkAsSeen,
                 ['notification_id', 'user_id'], // unique key
-                ['is_seen']       // fields to update if exists
+                ['is_seen'], // fields to update if exists
             );
         }
 
-        return ApiResponseService::success([
-            'notifications' => $filtered,
-            'unseen_count' => $unseenCount,
-        ], 'Notifications list fetched successfully');
+        return ApiResponseService::success(
+            [
+                'notifications' => $filtered,
+                'unseen_count' => $unseenCount,
+            ],
+            'Notifications list fetched successfully',
+        );
     }
-
 
     /**
      * Store a newly created resource in storage.
@@ -269,21 +280,19 @@ class NotificationController extends Controller
         $targetUserIds = array_unique(array_merge($studentUserIds, $staffUserIds));
 
         // Insert into notification_user
-        $inserts = collect($targetUserIds)->map(function ($userId) use ($notification, $request) {
-            return [
-                'notification_id' => $notification->id,
-                'user_id' => $userId,
-                'is_seen' => false,
-                'added_by' => $request->user()->id,
-            ];
-        })->toArray();
+        $inserts = collect($targetUserIds)
+            ->map(function ($userId) use ($notification, $request) {
+                return [
+                    'notification_id' => $notification->id,
+                    'user_id' => $userId,
+                    'is_seen' => false,
+                    'added_by' => $request->user()->id,
+                ];
+            })
+            ->toArray();
 
         if (!empty($inserts)) {
-            DB::table('notification_user')->upsert(
-                $inserts,
-                ['notification_id', 'user_id'],
-                ['is_seen']
-            );
+            DB::table('notification_user')->upsert($inserts, ['notification_id', 'user_id'], ['is_seen']);
         }
 
         return ApiResponseService::success($notification, 'Notification created successfully');
@@ -294,16 +303,7 @@ class NotificationController extends Controller
      */
     public function show(string $id)
     {
-        $notification = Notification::with([
-            'academicContext.academicYear:id,title',
-            'academicContext.school:id,name',
-            'academicContext.department:id,name',
-            'academicContext.subject:id,name',
-            'academicContext.schoolClass:id,name',
-            'academicContext.section:id,name',
-            'student:id,full_name',
-            'addedBy:id,name'
-        ])->findOrFail($id);
+        $notification = Notification::with(['academicContext.academicYear:id,title', 'academicContext.school:id,name', 'academicContext.department:id,name', 'academicContext.subject:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'student:id,full_name', 'addedBy:id,name'])->findOrFail($id);
 
         return ApiResponseService::success($notification, 'Notification retrieved successfully');
     }

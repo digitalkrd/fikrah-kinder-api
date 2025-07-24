@@ -211,13 +211,6 @@ class StaffSalaryTransactionController extends Controller
             });
         }
 
-        // $staffSummary = [
-        //     'total_staff' => $staffTransactions->count(),
-        //     'total_basic_salary' => $staffTransactions->sum('basic_salary'),
-        //     'total_extra_salary' => $staffTransactions->sum('extra_salary'),
-        //     'total_all_salary' => $staffTransactions->sum('total_salary'),
-        // ];
-
         return ApiResponseService::success($staffTransactions, 'Filtered staff salary data fetched successfully');
     }
 

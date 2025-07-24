@@ -207,12 +207,9 @@ class ProfitFeeTransactionController extends Controller
         if ($isStudent) {
             $departmentId = $user->student?->department_id;
             $schoolId = $user->student?->school_id;
-        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+        } else {
             $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
-        } else {
-            $departmentId = false;
-            $schoolId = false;
         }
 
         return [$isStudent, $departmentId, $schoolId];

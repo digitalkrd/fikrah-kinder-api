@@ -6,6 +6,7 @@ use App\Models\Student;
 use Illuminate\Http\Request;
 use App\Services\StudentService;
 use App\Http\Controllers\Controller;
+use App\Models\Department;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -30,12 +31,13 @@ class StudentResultController extends Controller
 
         $filters = $validator->validated();
         $filteredStudentIds = $filters['student_ids'] ?? null;
-
+        $department = Department::findOrFail($filters['department_id']);
 
         $students = Student::query()
             ->where('current_school_class_id', $filters['school_class_id'])
             ->where('current_section_id', $filters['section_id'])
             ->where('department_id', $filters['department_id'])
+            ->where('school_id', $department->school_id)
             ->when(!empty($filteredStudentIds), fn($q) => $q->whereIn('id', $filteredStudentIds))
             ->select('id', 'full_name')
             ->get();

@@ -195,15 +195,21 @@ class DepartmentSchoolClassPriceController extends Controller
             $isStudent = true;
             $departmentId = $user->student?->department_id;
             $schoolId = $user->student?->school_id;
-        } else if ($user->role_id !== RoleEnum::ADMIN->value) {
+        } else {
             $isStudent = false;
             $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
-        } else {
-            $isStudent = false;
-            $departmentId = false;
-            $schoolId = false;
         }
+        // else if ($user->role_id !== RoleEnum::ADMIN->value) {
+        //     $isStudent = false;
+        //     $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+        //     $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        // } 
+        // else {
+        //     $isStudent = false;
+        //     $departmentId = false;
+        //     $schoolId = false;
+        // }
 
         return [$isStudent, $departmentId, $schoolId];
     }

@@ -125,21 +125,21 @@ class DashboardController extends Controller
 
     private function getDashboardFilters(User $user): array
     {
-        if ($user->role_id !== RoleEnum::ADMIN->value) {
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        // if ($user->role_id !== RoleEnum::ADMIN->value) {
+        $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+        $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
 
-            $academicYearId = Department::whereIn('id', $departmentId)
-                ->pluck('academic_year_id')
-                ->filter()
-                ->unique()
-                ->values()
-                ->toArray();
-        } else {
-            $departmentId = false;
-            $schoolId = false;
-            $academicYearId = false;
-        }
+        $academicYearId = Department::whereIn('id', $departmentId)
+            ->pluck('academic_year_id')
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
+        // } else {
+        //     $departmentId = false;
+        //     $schoolId = false;
+        //     $academicYearId = false;
+        // }
 
         return [$academicYearId, $departmentId, $schoolId];
     }

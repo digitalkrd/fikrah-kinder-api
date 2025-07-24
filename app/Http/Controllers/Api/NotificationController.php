@@ -28,6 +28,7 @@ class NotificationController extends Controller
         $search = $request->get('search');
         $user = $request->user();
         $isStudent = UtilityHelper::isStudent($user);
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $notifications = Notification::query()
             ->with(['addedBy:id,name'])
@@ -36,6 +37,19 @@ class NotificationController extends Controller
                     ->orWhere('title->en', 'like', "%$search%")
                     ->orWhere('title->ar', 'like', "%$search%")
                     ->orWhere('title->ckb', 'like', "%$search%");
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where(function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId)
+                            ->orWhereNull('department_id');
+                    })->where('school_id', $schoolId);
+                } else {
+                    $query->where(function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId)
+                            ->orWhereNull('department_id');
+                    })->whereIn('school_id', $schoolId);
+                }
             })
             ->when($isStudent, fn($q) => $q->where('is_for_staff', 0))
             ->orderByDesc('created_at')
@@ -180,7 +194,7 @@ class NotificationController extends Controller
             'body.en' => 'nullable|string',
             'body.ar' => 'nullable|string',
             'body.ckb' => 'nullable|string',
-            'school_id' => 'nullable|exists:schools,id',
+            'school_id' => 'required|exists:schools,id',
             'department_id' => 'nullable|exists:departments,id',
             'subject_id' => 'nullable|exists:subjects,id',
             'section_id' => 'nullable|exists:sections,id',

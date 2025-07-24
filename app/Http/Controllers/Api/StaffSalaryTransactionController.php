@@ -135,7 +135,7 @@ class StaffSalaryTransactionController extends Controller
         $staffTransactions = $query->get();
 
         if ($staffTransactions->isEmpty()) {
-            dd('h');
+            
             $staffQuery = Staff::query()
                 //->with('departments', 'schools')
                 ->select(

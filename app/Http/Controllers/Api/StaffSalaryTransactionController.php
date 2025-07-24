@@ -109,7 +109,7 @@ class StaffSalaryTransactionController extends Controller
         }
 
         $query = StaffSalaryTransaction::query()
-            ->with('staff:id,full_name,employment_type,contract_salary_type, has_social_security,total_salary')
+            ->with('staff:id,full_name,employment_type,contract_salary_type,has_social_security,total_salary')
             ->where('month', $prevMonth)
             ->where('year', $prevYear)
             ->when($filters['staff_id'] ?? null, fn($q) => $q->where('staff_id', $filters['staff_id']))
@@ -135,6 +135,7 @@ class StaffSalaryTransactionController extends Controller
         $staffTransactions = $query->get();
 
         if ($staffTransactions->isEmpty()) {
+            dd('h');
             $staffQuery = Staff::query()
                 //->with('departments', 'schools')
                 ->select(

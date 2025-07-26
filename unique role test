@@ -1,0 +1,73 @@
+// store academic year 
+   $validator = Validator::make($request->all(), [
+            'title' => ['required', 'string', 'max:255', new UniqueRule('academic_years', 'title', $request->user())],
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'sort' => 'required|integer|unique:academic_years,sort',
+        ]);
+
+//update academic year
+$validator = Validator::make($request->all(), [
+            'title' => ['required', 'string', 'max:255', (new UniqueRule('academic_years', 'title', $request->user()))->ignore($academicYear->id)],
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
+        ]);
+
+
+unique role //
+
+<?php
+
+namespace App\Rules;
+
+use App\Models\User;
+use App\Helpers\UtilityHelper;
+use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\DB;
+
+class UniqueRule implements ValidationRule
+{
+    protected string $table;
+    protected string $column;
+    protected User $user;
+    protected ?int $ignoreId = null;
+    protected string $ignoreColumn = 'id';
+
+    public function __construct(string $table, string $column, User $user)
+    {
+        $this->table = $table;
+        $this->column = $column;
+        $this->user = $user;
+    }
+
+    public function ignore(int $id, string $column = 'id'): static
+    {
+        $this->ignoreId = $id;
+        $this->ignoreColumn = $column;
+        return $this;
+    } 
+    /**
+     * Run the validation rule.
+     *
+     * @param  \Closure(string, ?string=): \Illuminate\Translation\PotentiallyTranslatedString  $fail
+     */
+    public function validate(string $attribute, mixed $value, Closure $fail): void
+    {
+        
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($this->user);
+        
+        $query = DB::table($this->table)
+            ->where($this->column, $value)
+            ->where('school_id', $schoolId);
+
+        if ($this->ignoreId !== null) {
+            $query->where($this->ignoreColumn, '!=', $this->ignoreId);
+        }
+
+        if ($query->exists()) {
+            $fail("The {$attribute} has already been taken for this school.");
+        }
+    }
+}

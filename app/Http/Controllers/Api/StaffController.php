@@ -80,7 +80,16 @@ class StaffController extends Controller
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
-        $settings = Setting::select('key', 'value')->get()->pluck('value', 'key');
+        $settings = Setting::select('key', 'value')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->get()
+            ->pluck('value', 'key');
 
         $staffs->getCollection()->transform(function ($staff) use ($settings) {
 

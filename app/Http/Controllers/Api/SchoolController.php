@@ -10,6 +10,7 @@ use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
+use App\Models\Setting;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -80,6 +81,21 @@ class SchoolController extends Controller
 
         $school = School::create($schoolData);
 
+        $settings = Setting::select('key', 'value')->where('school_id', 1)->get();
+        $newSettings = $settings->map(function ($setting) use ($school) {
+            return [
+                'key' => $setting->key,
+                'value' => $setting->value,
+                'school_id' => $school->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+        })->toArray();
+
+        Setting::insert($newSettings);
+
+
+        $uploadedAttachment = null;
         if ($attachment) {
             $uploadedAttachment = FileUploadHelper::uploadAttachment(
                 $attachment,

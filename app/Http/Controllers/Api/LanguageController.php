@@ -14,7 +14,7 @@ class LanguageController extends Controller
     /**
      * Display a listing of the resource.
      */
-   public function index(Request $request)
+    public function index(Request $request)
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');

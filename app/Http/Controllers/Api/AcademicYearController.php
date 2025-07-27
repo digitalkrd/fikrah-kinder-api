@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\StatusEnum;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
@@ -73,10 +74,10 @@ class AcademicYearController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:academic_years,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('academic_years', 'title', $request->user())],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => 'required|integer|unique:academic_years,sort',
+            'sort' => ['required', 'integer'],
         ]);
 
         if ($validator->fails()) {
@@ -134,10 +135,10 @@ class AcademicYearController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('academic_years', 'title')->ignore($academicYear->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('academic_years', 'title', $request->user())->ignore($academicYear->id)],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
+            'sort' => ['required', 'integer'],
         ]);
 
         if ($validator->fails()) {

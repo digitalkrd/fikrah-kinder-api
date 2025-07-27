@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
+use App\Rules\UniqueRule;
 use App\Models\SchoolClass;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -94,8 +95,8 @@ class SchoolClassController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:school_classes,name',
-            'sort' => 'required|integer|unique:school_classes,sort',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())],
+            'sort' => 'required|integer',
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);
@@ -160,8 +161,8 @@ class SchoolClassController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('school_classes', 'name')->ignore($class->id)],
-            'sort' => ['required', 'integer', Rule::unique('school_classes', 'sort')->ignore($class->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())->ignore($class->id)],
+            'sort' => ['required', 'integer'],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);

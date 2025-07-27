@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Homework;
 use App\Enums\StatusEnum;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -75,7 +76,7 @@ class HomeworkController extends Controller
         $user = $request->user();
 
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:homeworks,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('homeworks', 'title', $request->user())],
             'department_id' => 'required|exists:departments,id',
             'semester_id' => 'required|exists:semesters,id',
             'school_class_id' => 'required|exists:school_classes,id',
@@ -188,7 +189,7 @@ class HomeworkController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('homeworks', 'title')->ignore($homework->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('homeworks', 'title', $request->user())->ignore($homework->id)],
             // 'department_id' => 'required|exists:departments,id',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'school_class_id' => 'required|exists:school_classes,id',

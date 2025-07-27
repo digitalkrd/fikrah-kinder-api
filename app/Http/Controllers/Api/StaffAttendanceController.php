@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -78,7 +79,7 @@ class StaffAttendanceController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:staff_attendances,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('staff_attendances', 'title', $request->user())],
             'date' => 'required|date',
             'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
             'semester_id' => 'required|exists:semesters,id',
@@ -189,7 +190,7 @@ class StaffAttendanceController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('staff_attendances', 'title')->ignore($staffAttendance->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('staff_attendances', 'title', $request->user())->ignore($staffAttendance->id)],
             'date' => 'required|date',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
             // 'semester_id' => 'required|exists:semesters,id',

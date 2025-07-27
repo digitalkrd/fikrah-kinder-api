@@ -1,22 +1,3 @@
-// store academic year 
-   $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', new UniqueRule('academic_years', 'title', $request->user())],
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => 'required|integer|unique:academic_years,sort',
-        ]);
-
-//update academic year
-$validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', (new UniqueRule('academic_years', 'title', $request->user()))->ignore($academicYear->id)],
-            'start_date' => 'required|date',
-            'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => ['required', 'integer', Rule::unique('academic_years', 'sort')->ignore($academicYear->id)],
-        ]);
-
-
-unique role //
-
 <?php
 
 namespace App\Rules;
@@ -48,6 +29,12 @@ class UniqueRule implements ValidationRule
         $this->ignoreColumn = $column;
         return $this;
     } 
+
+    public static function for(string $table, string $column, User $user): static
+    {
+        return new static($table, $column, $user);
+    }
+
     /**
      * Run the validation rule.
      *

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -49,7 +50,7 @@ class ExpectedPaymentPercentageController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'date' => 'required|date|unique:expected_payment_percentages,date',
+            'date' => ['required', 'date', UniqueRule::for('expected_payment_percentages', 'date', $request->user())],
             'percentage' => 'required|numeric|min:0|max:100',
         ]);
 
@@ -110,7 +111,7 @@ class ExpectedPaymentPercentageController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'date' => ['required', 'date', Rule::unique('expected_payment_percentages', 'date')->ignore($expectedPaymentPercentage->id)],
+            'date' => ['required', 'date', UniqueRule::for('expected_payment_percentages', 'date', $request->user())->ignore($expectedPaymentPercentage->id)],
             'percentage' => 'required|numeric|min:0|max:100',
         ]);
 

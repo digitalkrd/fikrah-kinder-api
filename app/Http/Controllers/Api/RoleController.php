@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Role;
 use App\Enums\RoleEnum;
+use App\Rules\UniqueRule;
 use App\Enums\RoleTypeEnum;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -88,7 +89,7 @@ class RoleController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:roles,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('roles', 'name', $request->user())],
             'type' => 'required|string|in:student,staff,teacher',
         ]);
 
@@ -146,7 +147,7 @@ class RoleController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('roles', 'name', $request->user())->ignore($role->id)],
             'type' => 'required|string|in:student,staff,teacher',
         ]);
 

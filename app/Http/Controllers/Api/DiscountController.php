@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Discount;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -96,7 +97,7 @@ class DiscountController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:discounts,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('discounts', 'title', $request->user())],
             'type' => 'required|in:fixed,percentage',
             'amount' => 'required|numeric|min:0',
             'semester_id' => 'required|exists:semesters,id',
@@ -177,7 +178,7 @@ class DiscountController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('discounts', 'title')->ignore($discount->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('discounts', 'title', $request->user())->ignore($discount->id)],
             'type' => 'required|in:fixed,percentage',
             'amount' => 'required|numeric|min:0',
         ]);

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Religion;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -38,7 +39,7 @@ class ReligionController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:religions,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('religions', 'name', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -70,7 +71,7 @@ class ReligionController extends Controller
         $religion = Religion::findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('religions', 'name')->ignore($religion->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('religions', 'name', $request->user())->ignore($religion->id)],
         ]);
 
         if ($validator->fails()) {

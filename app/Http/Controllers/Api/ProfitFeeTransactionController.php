@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -71,7 +72,7 @@ class ProfitFeeTransactionController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:profit_fee_transactions,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('profit_fee_transactions', 'title', $request->user())],
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'fee_type_id' => 'required|exists:fee_types,id',
@@ -158,7 +159,7 @@ class ProfitFeeTransactionController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('profit_fee_transactions', 'title')->ignore($profitFeeTransaction->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('profit_fee_transactions', 'title', $request->user())->ignore($profitFeeTransaction->id)],
             'fee_type_id' => 'required|exists:fee_types,id',
             'discount_id' => 'nullable|exists:discounts,id',
             'date' => 'required|date',

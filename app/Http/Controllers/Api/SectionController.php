@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Section;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -88,8 +89,8 @@ class SectionController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:sections,name',
-            'sort' => 'required|integer|unique:sections,sort',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())],
+            'sort' => 'required|integer',
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
             'department_id' => 'required|exists:departments,id',
@@ -155,8 +156,8 @@ class SectionController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('sections', 'name')->ignore($section->id)],
-            'sort' => ['required', 'integer', Rule::unique('sections', 'sort')->ignore($section->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())->ignore($section->id)],
+            'sort' => ['required', 'integer'],
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
             'department_id' => 'required|exists:departments,id',

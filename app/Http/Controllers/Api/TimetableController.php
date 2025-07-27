@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Timetable;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -77,8 +78,8 @@ class TimetableController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:timetables,title',
-            'sort' => 'nullable|integer|unique:timetables,sort',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('timetables', 'title', $request->user())],
+            'sort' => 'nullable|integer',
             'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
@@ -188,8 +189,8 @@ class TimetableController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('timetables', 'title')->ignore($timetable->id)],
-            'sort' => ['nullable', 'integer', Rule::unique('timetables', 'sort')->ignore($timetable->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('timetables', 'title', $request->user())->ignore($timetable->id)],
+            'sort' => ['nullable', 'integer'],
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',

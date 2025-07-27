@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\User;
 use App\Enums\RoleEnum;
-use App\Helpers\UtilityHelper;
 use App\Models\Activity;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
@@ -77,8 +78,8 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:activities,name',
-            'sort' => 'required|integer|unique:activities,sort',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())],
+            'sort' => ['required', 'integer'],
             'mark' => 'required|numeric',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
@@ -167,8 +168,8 @@ class ActivityController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('activities', 'name')->ignore($activity->id)],
-            'sort' => ['required', 'integer', Rule::unique('activities', 'sort')->ignore($activity->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())->ignore($activity->id)],
+            'sort' => ['required', 'integer'],
             'mark' => 'required|numeric',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',

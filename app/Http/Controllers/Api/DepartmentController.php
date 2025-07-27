@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
 use App\Enums\StatusEnum;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
@@ -79,7 +80,7 @@ class DepartmentController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:departments,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('departments', 'name', $request->user())],
             'school_id' => 'required|exists:schools,id',
         ]);
 
@@ -166,7 +167,7 @@ class DepartmentController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('departments', 'name')->ignore($department->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('departments', 'name', $request->user())->ignore($department->id)],
             // 'school_id' => 'required|exists:schools,id',
             // 'academic_year_id' => 'required|exists:academic_years,id',
         ]);

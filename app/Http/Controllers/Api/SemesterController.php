@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Semester;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -72,10 +73,10 @@ class SemesterController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:semesters,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => 'required|integer|unique:semesters,sort',
+            'sort' => 'required|integer',
         ]);
 
         if ($validator->fails()) {
@@ -137,10 +138,10 @@ class SemesterController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('semesters', 'name')->ignore($semester->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())->ignore($semester->id)],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => ['required', 'integer', Rule::unique('semesters', 'sort')->ignore($semester->id)],
+            'sort' => ['required', 'integer'],
         ]);
 
         if ($validator->fails()) {

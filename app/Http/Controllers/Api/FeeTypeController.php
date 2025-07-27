@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\FeeType;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -62,7 +63,7 @@ class FeeTypeController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:fee_types,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('fee_types', 'name', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -116,7 +117,7 @@ class FeeTypeController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('fee_types', 'name')->ignore($feeType->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('fee_types', 'name', $request->user())->ignore($feeType->id)],
         ]);
 
         if ($validator->fails()) {

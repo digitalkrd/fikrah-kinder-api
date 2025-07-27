@@ -35,9 +35,9 @@ class AuthController extends Controller
         }
 
         $user = User::with('language')
-                    ->where('email', $request->email)
-                    ->orWhere('code', $request->email)
-                    ->first();
+            ->where('email', $request->email)
+            ->orWhere('code', $request->email)
+            ->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return ApiResponseService::error(null, 'Invalid credentials', 401);
@@ -113,7 +113,9 @@ class AuthController extends Controller
 
             $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
 
-            $expectedPercentage = ExpectedPaymentPercentage::where('date', '<=', now()->toDateString())
+            $expectedPercentage = ExpectedPaymentPercentage::query()
+                ->where('school_id', $schoolId)
+                ->where('date', '<=', now()->toDateString())
                 ->orderByDesc('date')
                 ->value('percentage');
 

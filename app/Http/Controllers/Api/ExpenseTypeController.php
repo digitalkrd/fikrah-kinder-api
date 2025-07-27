@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Rules\UniqueRule;
 use App\Models\ExpenseType;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -68,7 +69,7 @@ class ExpenseTypeController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:expense_types,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('expense_types', 'name', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -126,7 +127,7 @@ class ExpenseTypeController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('expense_types', 'name')->ignore($expenseType->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('expense_types', 'name', $request->user())->ignore($expenseType->id)],
         ]);
 
         if ($validator->fails()) {

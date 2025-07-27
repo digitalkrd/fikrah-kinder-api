@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Setting;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,7 @@ class SettingController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'key' => 'required|string|max:255|unique:settings,key',
+            'key' => ['required', 'string', 'max:255', UniqueRule::for('settings', 'key', $request->user())],
             'value' => 'required|string|max:255',
         ]);
 

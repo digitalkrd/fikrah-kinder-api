@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Expense;
+use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -74,7 +75,7 @@ class ExpenseController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'title' => 'required|string|max:255|unique:expenses,title',
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('expenses', 'title', $request->user())],
             'amount' => 'required|numeric|min:0',
             'note' => 'nullable|string',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
@@ -189,7 +190,7 @@ class ExpenseController extends Controller
             })->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', Rule::unique('expenses', 'title')->ignore($expense->id)],
+            'title' => ['required', 'string', 'max:255', UniqueRule::for('expenses', 'title', $request->user())->ignore($expense->id)],
             'amount' => 'required|numeric|min:0',
             'note' => 'nullable|string',
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',

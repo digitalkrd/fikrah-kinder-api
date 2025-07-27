@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
 use App\Models\Subject;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Enums\SubjectTypeEnum;
 use App\Helpers\UtilityHelper;
@@ -133,7 +134,7 @@ class SubjectController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:subjects,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',
@@ -203,7 +204,7 @@ class SubjectController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('subjects', 'name')->ignore($subject->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())->ignore($subject->id)],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',

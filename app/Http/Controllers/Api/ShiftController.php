@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Shift;
+use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
@@ -48,7 +49,7 @@ class ShiftController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255|unique:shifts,name',
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('shifts', 'name', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -104,7 +105,7 @@ class ShiftController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', Rule::unique('shifts', 'name')->ignore($shift->id)],
+            'name' => ['required', 'string', 'max:255', UniqueRule::for('shifts', 'name', $request->user())->ignore($shift->id)],
         ]);
 
         if ($validator->fails()) {

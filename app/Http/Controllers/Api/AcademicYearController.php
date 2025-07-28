@@ -89,6 +89,7 @@ class AcademicYearController extends Controller
 
         $data = $validator->validated();
         $data['school_id'] = $schoolId;
+        $data['status_id'] = StatusEnum::INACTIVE->value;
 
         $academicYear = AcademicYear::create($data);
 

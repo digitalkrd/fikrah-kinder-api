@@ -76,7 +76,7 @@ class UtilityHelper
         return [$selectedDepartmentId, $selectedSchoolId];
     }
 
-    public static function getModelFromTable(string $table): string
+    public static function getModelFromTable(string $table): ?string
     {
         return match ($table) {
             'homeworks' => \App\Models\Homework::class,

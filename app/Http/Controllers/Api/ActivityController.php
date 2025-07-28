@@ -79,7 +79,7 @@ class ActivityController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())],
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())],
             'mark' => 'required|numeric',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
@@ -169,7 +169,7 @@ class ActivityController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())->ignore($activity->id)],
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())->ignore($activity->id)],
             'mark' => 'required|numeric',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',

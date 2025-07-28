@@ -96,7 +96,7 @@ class SchoolClassController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())],
-            'sort' => 'required|integer',
+            'sort' => ['required', 'integer', UniqueRule::for('school_classes', 'sort', $request->user())],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);
@@ -162,7 +162,7 @@ class SchoolClassController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())->ignore($class->id)],
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('school_classes', 'sort', $request->user())->ignore($class->id)],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);

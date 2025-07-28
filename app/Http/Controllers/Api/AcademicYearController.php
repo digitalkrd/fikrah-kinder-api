@@ -77,7 +77,7 @@ class AcademicYearController extends Controller
             'title' => ['required', 'string', 'max:255', UniqueRule::for('academic_years', 'title', $request->user())],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('academic_years', 'sort', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -138,7 +138,7 @@ class AcademicYearController extends Controller
             'title' => ['required', 'string', 'max:255', UniqueRule::for('academic_years', 'title', $request->user())->ignore($academicYear->id)],
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('academic_years', 'sort', $request->user())->ignore($academicYear->id)],
         ]);
 
         if ($validator->fails()) {

@@ -76,7 +76,7 @@ class SemesterController extends Controller
             'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => 'required|integer',
+            'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())],
         ]);
 
         if ($validator->fails()) {
@@ -141,7 +141,7 @@ class SemesterController extends Controller
             'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())->ignore($semester->id)],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())->ignore($semester->id)],
         ]);
 
         if ($validator->fails()) {

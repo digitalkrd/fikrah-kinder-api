@@ -49,7 +49,8 @@ class StudentAssessmentController extends Controller
             ])
             ->when($search, function ($query) use ($search, $locale) {
                 $query->where('id', 'like', "%$search%")
-                    ->orWhereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]));
+                    //->orWhereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]));
+                    ->orWhereHas('student', fn($q) => $q->whereRaw("full_name::text ILIKE ?", ["%$search%"]));
                 //->orWhereHas('assessmentDetails.subject', fn($q3) => $q3->where('name', 'like', "%$search%"));
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {

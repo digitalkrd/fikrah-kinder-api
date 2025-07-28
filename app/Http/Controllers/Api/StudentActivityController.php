@@ -75,6 +75,16 @@ class StudentActivityController extends Controller
             })
             ->when($studentIds, fn($q) => $q->whereIn('student_id', $studentIds))
             ->when($activityIds, fn($q) => $q->whereIn('activity_id', $activityIds))
+            // ->when($subjectIds, function ($query) use ($subjectIds) {
+            //     $query->whereHas('activity.academicContext', function ($q) use ($subjectIds) {
+            //         $q->whereIn('subject_id', $subjectIds);
+            //     });
+            // })
+            //  ->when($schoolClassIds, function ($query) use ($schoolClassIds) {
+            //     $query->whereHas('activity.academicContext', function ($q) use ($schoolClassIds) {
+            //         $q->whereIn('school_class_id', $schoolClassIds);
+            //     });
+            // })
             ->when($subjectIds, fn($q) => $q->whereIn('subject_id', $subjectIds))
             ->when($schoolClassIds, fn($q) => $q->whereIn('school_class_id', $schoolClassIds))
             ->orderByDesc('created_at')

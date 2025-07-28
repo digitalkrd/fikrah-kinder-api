@@ -62,7 +62,14 @@ class RoleController extends Controller
 
         $roles = Role::query()
             ->select('id', 'name', 'type')
-            ->when(isset($filters['type']), fn($q) => $q->where('type', $filters['type']))
+            ->when(isset($filters['type']), function ($query) use ($filters) {
+                if ($filters['type'] === 'staff') {
+                    // Return both staff and teacher roles
+                    $query->whereIn('type', ['staff', 'teacher']);
+                } else {
+                    $query->where('type', $filters['type']);
+                }
+            })
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('school_id', $schoolId);

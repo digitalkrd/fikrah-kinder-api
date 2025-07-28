@@ -180,7 +180,7 @@ class StudentActivityController extends Controller
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
 
-        $activity = StudentActivity::query()
+        $studentActivity = StudentActivity::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
@@ -194,7 +194,7 @@ class StudentActivityController extends Controller
             })
             ->findOrFail($id);
 
-        $oldData = $activity->toArray();
+        $oldData = $studentActivity->toArray();
 
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
@@ -221,18 +221,18 @@ class StudentActivityController extends Controller
             }
         }
 
-        $activity->update($data);
+        $studentActivity->update($data);
 
         $actionLogService->log(
             oldData: $oldData,
-            newData: $activity->fresh()->toArray(),
+            newData: $studentActivity->fresh()->toArray(),
             action: 'update_student_activity',
-            studentId: $activity->student_id,
+            studentId: $studentActivity->student_id,
             userId: $request->user()->id,
             note: 'Student activity updated from update method of student activity controller'
         );
 
-        return ApiResponseService::success($activity, 'Student Activity updated successfully');
+        return ApiResponseService::success($studentActivity, 'Student Activity updated successfully');
     }
 
     /**

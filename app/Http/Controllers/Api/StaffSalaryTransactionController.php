@@ -172,7 +172,7 @@ class StaffSalaryTransactionController extends Controller
 
             $staffList = $staffQuery->get();
 
-            $socialSecurityPercentage = Setting::where('key', 'social_security_percentage')->value('key');
+            $socialSecurityPercentage = Setting::where('key', 'social_security_percentage')->value('value');
 
             // Map staff to mimic salary transaction structure
             $staffTransactions = $staffList->map(function ($staff) use ($socialSecurityPercentage) {

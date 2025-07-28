@@ -28,7 +28,7 @@ class UniqueRule implements ValidationRule
         $this->ignoreId = $id;
         $this->ignoreColumn = $column;
         return $this;
-    } 
+    }
 
     public static function for(string $table, string $column, User $user): static
     {
@@ -42,12 +42,35 @@ class UniqueRule implements ValidationRule
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        
+
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($this->user);
-        
-        $query = DB::table($this->table)
-            ->where($this->column, $value)
-            ->where('school_id', $schoolId);
+
+        $modelClass = UtilityHelper::getModelFromTable($this->table);
+
+        // if (!class_exists($modelClass)) {
+        //     $fail("The {$attribute} cannot be validated due to an invalid model.");
+        //     return;
+        // }
+
+        if ($modelClass) {
+            $query = $modelClass::query()
+                ->where($this->column, $value)
+                ->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('school_id', $schoolId);
+                    }
+                });
+        } else {
+            $query = DB::table($this->table)
+                ->where($this->column, $value);
+            if ($isStudent) {
+                $query->where('school_id', $schoolId);
+            } else {
+                $query->whereIn('school_id', $schoolId);
+            }
+        }
 
         if ($this->ignoreId !== null) {
             $query->where($this->ignoreColumn, '!=', $this->ignoreId);

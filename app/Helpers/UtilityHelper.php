@@ -75,4 +75,19 @@ class UtilityHelper
 
         return [$selectedDepartmentId, $selectedSchoolId];
     }
+
+    public static function getModelFromTable(string $table): string
+    {
+        return match ($table) {
+            'homeworks' => \App\Models\Homework::class,
+            'activities' => \App\Models\Activity::class,
+            'timetables' => \App\Models\Timetable::class,
+            'discounts' => \App\Models\Discount::class,
+            'expenses' => \App\Models\Expense::class,
+            'profit_fee_transactions' => \App\Models\ProfitFeeTransaction::class,
+            'staff_attendances' => \App\Models\StaffAttendance::class,
+            //default => throw new \Exception("Model not defined for table: {$table}"),
+            default => null,
+        };
+    }
 }

@@ -66,7 +66,8 @@ class StudentController extends Controller
             ->when($search, function ($q) use ($search, $locale) {
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('student_code', 'like', "%$search%")
-                    ->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                    //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                    ->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
                 if (!empty($filters['department_id'])) {

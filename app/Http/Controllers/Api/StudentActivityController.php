@@ -52,7 +52,8 @@ class StudentActivityController extends Controller
             ])
             ->when($search, function ($q) use ($search, $locale) {
                 $q->where(function ($query) use ($search, $locale) {
-                    $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
+                   // $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
+                    $query->whereHas('student', fn($q) => $q->whereRaw("full_name::text ILIKE ?", ["%$search%"]))
                         ->orWhereHas('activity', fn($q) => $q->where('name', 'like', "%$search%"))
                         ->orWhere('mark', 'like', "%$search%");
                 });

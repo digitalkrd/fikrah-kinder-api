@@ -38,10 +38,12 @@ class DepartmentController extends Controller
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
-                    $query->where('id', $departmentId)
+                    $query
+                    // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId)
+                    $query
+                    // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -134,10 +136,12 @@ class DepartmentController extends Controller
             ->withCount('departmentSchoolClassPrices')
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
-                    $query->where('id', $departmentId)
+                    $query
+                    // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId)
+                    $query
+                    // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -157,10 +161,12 @@ class DepartmentController extends Controller
         $department = Department::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
-                    $query->where('id', $departmentId)
+                    $query
+                    // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId)
+                    $query
+                    // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -192,10 +198,12 @@ class DepartmentController extends Controller
         $department = Department::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
-                    $query->where('id', $departmentId)
+                    $query
+                    // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId)
+                    $query
+                    // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })

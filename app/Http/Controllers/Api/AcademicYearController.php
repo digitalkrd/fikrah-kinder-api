@@ -62,6 +62,7 @@ class AcademicYearController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('status_id', StatusEnum::ACTIVE->value)
             ->orderBy('sort')
             ->get();
 

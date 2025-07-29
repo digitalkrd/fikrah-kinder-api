@@ -290,12 +290,16 @@ class StudentController extends Controller
                 'department:id,name',
                 'addedBy:id,name',
                 'status:id,name',
+                 'classSubjects.academicContext' => function ($query) use ($schoolId) {
+                    $query->whereIn('school_id', $schoolId);
+                },
                 'classSubjects.academicContext.schoolClass:id,name',
                 'classSubjects.academicContext.section:id,name',
                 'classSubjects.academicContext.subject:id,name',
                 'classSubjects.academicContext.school:id,name',
                 'classSubjects.academicContext.academicYear:id,title',
                 'classSubjects.academicContext.department:id,name',
+                'classSubjects.academicContext.semester:id,name',
                 'attachments',
                 'certificateAttachment',
             ])

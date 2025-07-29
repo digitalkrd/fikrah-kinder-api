@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Staff;
 use App\Enums\RoleEnum;
+use App\Enums\StaffTypeEnum;
 use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
@@ -39,11 +41,11 @@ class DepartmentController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query
-                    // ->where('id', $departmentId)
+                        // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
                     $query
-                    // ->whereIn('id', $departmentId)
+                        // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -57,17 +59,26 @@ class DepartmentController extends Controller
     {
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $departments = Department::query()
             ->select('id', 'name')
             ->withCount('departmentSchoolClassPrices')
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
                 if ($isStudent) {
                     $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query->whereIn('id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStaffAdmin) {
+                        $query->whereIn('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
             ->orderByDesc('created_at')
@@ -137,11 +148,11 @@ class DepartmentController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query
-                    // ->where('id', $departmentId)
+                        // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
                     $query
-                    // ->whereIn('id', $departmentId)
+                        // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -162,11 +173,11 @@ class DepartmentController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query
-                    // ->where('id', $departmentId)
+                        // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
                     $query
-                    // ->whereIn('id', $departmentId)
+                        // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })
@@ -199,11 +210,11 @@ class DepartmentController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query
-                    // ->where('id', $departmentId)
+                        // ->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
                     $query
-                    // ->whereIn('id', $departmentId)
+                        // ->whereIn('id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 }
             })

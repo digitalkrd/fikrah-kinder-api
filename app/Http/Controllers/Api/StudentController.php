@@ -290,8 +290,10 @@ class StudentController extends Controller
                 'department:id,name',
                 'addedBy:id,name',
                 'status:id,name',
-                 'classSubjects.academicContext' => function ($query) use ($schoolId) {
-                    $query->whereIn('school_id', $schoolId);
+                'classSubjects' => function ($query) use ($schoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
                 },
                 'classSubjects.academicContext.schoolClass:id,name',
                 'classSubjects.academicContext.section:id,name',

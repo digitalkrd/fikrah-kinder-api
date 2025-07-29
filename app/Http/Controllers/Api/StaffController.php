@@ -423,8 +423,10 @@ class StaffController extends Controller
                 'departments:id,name',
                 'status:id,name',
                 'addedBy:id,name',
-                'classSubjects.academicContext' => function ($query) use ($schoolId) {
-                    $query->whereIn('school_id', $schoolId);
+                'classSubjects' => function ($query) use ($schoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
                 },
                 'classSubjects.academicContext.schoolClass:id,name',
                 'classSubjects.academicContext.section:id,name',

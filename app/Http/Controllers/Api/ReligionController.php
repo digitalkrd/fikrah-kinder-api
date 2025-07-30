@@ -33,6 +33,16 @@ class ReligionController extends Controller
         return ApiResponseService::success($religions, 'Religions fetched successfully');
     }
 
+    public function getReligionList()
+    {
+        $religions = Religion::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($religions, 'Religion list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

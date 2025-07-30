@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\{
     AcademicYearController,
     ActionLogController,
     ActivityController,
+    AssessmentStatusController,
     AttendanceController,
     AuthController,
     DepartmentController,
@@ -41,6 +42,7 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
     DashboardController,
+    NationalityController,
     QualityAssuranceController,
     StaffSalaryTransactionController,
     StudentResultController,
@@ -117,6 +119,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(LanguageController::class)->prefix('languages')->group(function () {
             Route::get('/', 'index');
+            Route::get('/list', 'getLanguageList');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
             Route::post('{id}', 'update');
@@ -154,6 +157,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(ReligionController::class)->prefix('religions')->group(function () {
             Route::get('/', 'index');
+            Route::get('/list', 'getReligionList');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
             Route::post('{id}', 'update');
@@ -209,6 +213,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(ShiftController::class)->prefix('shifts')->group(function () {
             Route::get('/', 'index');
+            Route::get('/list', 'getShiftList');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
             Route::post('{id}', 'update');
@@ -226,6 +231,7 @@ Route::middleware(['locale'])->group(function () {
             // Route::post('remove-subjects', 'removeSubjects');
             Route::get('/', 'index')->middleware('hasPermission:view staff');
             Route::get('/certificates', 'getCertificates');
+            Route::get('/staff-type-list', 'getStaffTypeList');
             Route::post('/', 'store')->middleware('hasPermission:add staff');
             Route::get('{id}', 'show')->middleware('hasPermission:view staff');
             Route::post('{id}', 'update')->middleware('hasPermission:edit staff');
@@ -403,6 +409,13 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StatusController::class)->prefix('statuses')->group(function () {
             Route::get('/', 'index');
+        });
+        Route::controller(NationalityController::class)->prefix('nationalities')->group(function () {
+            Route::get('/list', 'getNationalityList');
+        });
+
+        Route::controller(AssessmentStatusController::class)->prefix('assessment-statuses')->group(function () {
+            Route::get('/list', 'getAssessmentStatusList');
         });
     });
 });

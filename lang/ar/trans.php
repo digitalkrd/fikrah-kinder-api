@@ -34,4 +34,33 @@ return [
     'invalid_credentials' => 'بيانات الاعتماد غير صالحة',
     'account_inactive' => 'حسابك غير نشط، يرجى مراجعة الادارة',
     'payment_behind_schedule' => 'أنت متأخر عن جدول الدفع المتوقع. يرجى تسوية الرصيد.',
+    'staff_types' => [
+        'teacher' => 'معلم',
+        'accountant' => 'محاسب',
+        'hr' => 'الموارد البشرية',
+        'admin' => 'مسؤول',
+        'support' => 'الدعم',
+        'management' => 'الإدارة',
+    ],
+    'nationalities' => [
+        'iraq' => 'عراقي',
+        'kurd' => 'كردي',
+        'syria' => 'سوري',
+        'english' => 'انكليزي',
+        'iran' => 'إيراني',
+        'turk' => 'تركي',
+    ],
+    'assessment_status' => [
+        'excellent' => 'ممتاز',
+        'very_good' => 'جيد جداً',
+        'good' => 'جيد',
+        'satisfactory' => 'مقبول',
+        'needs_improvement' => 'يحتاج إلى تحسين',
+        'unsatisfactory' => 'غير مرضي',
+        'passed' => 'ناجح',
+        'failed' => 'راسب',
+    ],
+
+
+
 ];

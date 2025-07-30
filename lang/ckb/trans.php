@@ -33,5 +33,34 @@ return [
     ],
     'invalid_credentials' => 'زانیارییەکانی چوونەژوورەوە هەڵەیە',
     'account_inactive' => 'هەژمارت ناچالاکە، تکایە پەیوەندی بە ئیدارەوە بکە',
-    'payment_behind_schedule' => 'تۆ لە پشتەوەی خشتەی پارەدانیت. تکایە قەرزەکانت بدە'
+    'payment_behind_schedule' => 'تۆ لە پشتەوەی خشتەی پارەدانیت. تکایە قەرزەکانت بدە',
+    'staff_types' => [
+        'teacher' => 'مامۆستا',
+        'accountant' => 'ژمێریار',
+        'hr' => 'سەرچاوە مرۆییەکان',
+        'admin' => 'بەڕێوبەر',
+        'support' => 'یارمەتی',
+        'management' => 'بەڕێوەبردن',
+    ],
+    'nationalities' => [
+        'iraq' => 'عه‌راقی',
+        'kurd' => 'کورد',
+        'syria' => 'سوری',
+        'english' => 'ئینگلیزی',
+        'iran' => 'ئێرانی',
+        'turk' => 'تورک',
+    ],
+    'assessment_status' => [
+        'excellent' => 'نایاب',
+        'very_good' => 'زۆر باش',
+        'good' => 'باش',
+        'satisfactory' => 'ناوەند',
+        'needs_improvement' => 'پێویست بە باشترکردنەوەیە',
+        'unsatisfactory' => 'لاواز',
+        'passed' => 'سەرکەوتوو',
+        'failed' => 'کەوتوو',
+    ],
+
+
+
 ];

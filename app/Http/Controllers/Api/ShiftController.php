@@ -43,6 +43,25 @@ class ShiftController extends Controller
         return ApiResponseService::success($shifts, 'Shifts fetched successfully');
     }
 
+    public function getShiftList(Request $request)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $shifts = Shift::query()
+            ->select('id', 'name')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($shifts, 'Shift list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

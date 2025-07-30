@@ -31,7 +31,7 @@ class StaffFactory extends Factory
             'marital_status' => $this->faker->randomElement(['Single', 'Married', 'Divorced']),
             'status_id' => Status::inRandomOrder()->value('id'),
             // 'salary' => $this->faker->randomFloat(2, 100000, 3000000),
-            'type' => $this->faker->randomElement(StaffTypeEnum::values()),
+            'type' => $this->faker->randomElement(StaffTypeEnum::arrayList()),
             'employment_type' => $this->faker->optional()->randomElement(['full-time', 'part-time', 'contract']),
             'certificate' => $this->faker->optional()->word(),
             'specialty' => $this->faker->optional()->word(),

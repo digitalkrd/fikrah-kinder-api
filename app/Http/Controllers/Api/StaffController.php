@@ -285,6 +285,13 @@ class StaffController extends Controller
         return ApiResponseService::success($certificates, 'Certificates fetched successfully');
     }
 
+    public function getStaffTypeList()
+    {
+        $staffTypes = StaffTypeEnum::values();
+
+        return ApiResponseService::success($staffTypes, 'Staff types fetched successfully');
+    }
+
     public function updateHrDetails(Request $request, string $id)
     {
         $validator = Validator::make($request->all(), [

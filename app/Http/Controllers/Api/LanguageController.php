@@ -32,6 +32,17 @@ class LanguageController extends Controller
         return ApiResponseService::success($languages, 'Languages fetched successfully');
     }
 
+    public function getLanguageList()
+    {
+        $languages = Language::query()
+            ->select('id', 'name')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($languages, 'Language list fetched successfully');
+    }
+
+
     /**
      * Store a newly created resource in storage.
      */

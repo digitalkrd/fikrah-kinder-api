@@ -106,7 +106,7 @@ class StudentController extends Controller
         $validator = Validator::make($request->all(), StudentValidator::storeStudentRules());
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -343,7 +343,7 @@ class StudentController extends Controller
         $validator = Validator::make($request->all(), StudentValidator::updateStudentRules($user, $student));
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -437,7 +437,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -464,7 +464,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -493,7 +493,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -521,7 +521,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -545,7 +545,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -569,7 +569,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -592,7 +592,7 @@ class StudentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

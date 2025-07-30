@@ -24,7 +24,7 @@ class ProfitFeeTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $perPage = $request->get('per_page', 10);
@@ -84,7 +84,7 @@ class ProfitFeeTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -169,7 +169,7 @@ class ProfitFeeTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $profitFeeTransaction->update($validator->validated());

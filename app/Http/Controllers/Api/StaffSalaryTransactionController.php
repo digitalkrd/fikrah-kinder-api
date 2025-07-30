@@ -29,7 +29,7 @@ class StaffSalaryTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $filters = $validator->validated();
@@ -89,7 +89,7 @@ class StaffSalaryTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $filters = $validator->validated();
@@ -255,7 +255,7 @@ class StaffSalaryTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $commonData = $validator->validated();
@@ -308,7 +308,7 @@ class StaffSalaryTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $commonData = $validator->validated();
@@ -417,7 +417,7 @@ class StaffSalaryTransactionController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

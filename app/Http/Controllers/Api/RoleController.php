@@ -53,7 +53,7 @@ class RoleController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $filters = $validator->validated();
@@ -101,7 +101,7 @@ class RoleController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $user = $request->user();
@@ -159,7 +159,7 @@ class RoleController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $role->update($validator->validated());
@@ -211,7 +211,7 @@ class RoleController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $role->permissions()->sync($request->permission_ids);

@@ -215,7 +215,7 @@ class NotificationController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -237,7 +237,7 @@ class NotificationController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
@@ -334,7 +334,7 @@ class NotificationController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

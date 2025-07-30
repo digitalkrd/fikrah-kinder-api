@@ -77,7 +77,8 @@ class UniqueRule implements ValidationRule
         }
 
         if ($query->exists()) {
-            $fail("The {$attribute} has already been taken for this school.");
+            $fail(__('validation.custom.school_unique', ['attribute' => __('validation.attributes.' . $attribute)]));
         }
+
     }
 }

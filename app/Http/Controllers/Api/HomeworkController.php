@@ -29,7 +29,7 @@ class HomeworkController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $perPage = $request->get('per_page', 10);
@@ -89,7 +89,7 @@ class HomeworkController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -117,7 +117,7 @@ class HomeworkController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
@@ -202,7 +202,7 @@ class HomeworkController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -236,7 +236,7 @@ class HomeworkController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $homework = Homework::find($request->homework_id);
@@ -244,13 +244,13 @@ class HomeworkController extends Controller
         if (in_array($homework->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
             return ApiResponseService::validation([
                 'status_id' => ['Cannot update status. Homework already approved or rejected.']
-            ], 'Validation failed');
+            ], __('trans.validation_failed'));
         }
 
         if (!in_array($request->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value, StatusEnum::PENDING->value])) {
             return ApiResponseService::validation([
                 'status_id' => ['Invalid status. Only approved, rejected, or pending are allowed.']
-            ], 'Validation failed');
+            ], __('trans.validation_failed'));
         }
 
         $homework->update(['status_id' => $request->status_id]);

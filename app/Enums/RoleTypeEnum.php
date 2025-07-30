@@ -13,7 +13,7 @@ enum RoleTypeEnum: string
      */
     public function label(): string
     {
-        return strtolower($this->name);
+       return __("trans.role_types.{$this->value}");
     }
 
     /**

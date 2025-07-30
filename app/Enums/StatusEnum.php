@@ -21,7 +21,7 @@ enum StatusEnum: int
      */
     public function label(): string
     {
-        return strtolower($this->name);
+        return __("trans.statuses." . strtolower($this->name));
     }
 
     /**

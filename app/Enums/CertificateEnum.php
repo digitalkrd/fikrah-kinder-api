@@ -14,7 +14,7 @@ enum CertificateEnum: string
      */
     public function label(): string
     {
-        return strtolower($this->name);
+        return __("trans.certificates.{$this->value}");
     }
 
     /**

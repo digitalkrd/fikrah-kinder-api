@@ -26,7 +26,7 @@ class StudentAssessmentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $perPage = $request->get('per_page', 10);
@@ -92,7 +92,7 @@ class StudentAssessmentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -122,7 +122,7 @@ class StudentAssessmentController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $userId = $request->user()->id;
@@ -233,7 +233,7 @@ class StudentAssessmentController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

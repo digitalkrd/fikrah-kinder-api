@@ -31,7 +31,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $user = User::with('language')
@@ -40,7 +40,7 @@ class AuthController extends Controller
             ->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
-            return ApiResponseService::error(null, 'Invalid credentials', 401);
+            return ApiResponseService::error(null, __('trans.invalid_credentials'), 401);
         }
 
         $isStudent = UtilityHelper::isStudent($user);
@@ -56,7 +56,7 @@ class AuthController extends Controller
                 ->first();
 
             if (!$userDetail) {
-                return ApiResponseService::error(null, 'Your account is inactive please check with administrator', 401);
+                return ApiResponseService::error(null, __('trans.account_inactive'), 401);
             }
 
             $departmentId = $userDetail->department_id;
@@ -128,7 +128,7 @@ class AuthController extends Controller
                 return ApiResponseService::error([
                     'expected_percentage' => $expectedPercentage,
                     'actual_paid_percentage' => $actualPaidPercentage,
-                ], 'You are behind the expected payment schedule. Please settle your balance.', 401);
+                ], __('trans.payment_behind_schedule'), 401);
             }
         }
 
@@ -267,7 +267,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -291,7 +291,7 @@ class AuthController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

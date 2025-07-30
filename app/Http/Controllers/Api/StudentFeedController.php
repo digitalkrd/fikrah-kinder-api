@@ -28,7 +28,7 @@ class StudentFeedController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();

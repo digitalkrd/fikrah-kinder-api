@@ -12,7 +12,7 @@ enum SubjectTypeEnum: int
      */
     public function label(): string
     {
-        return strtolower($this->name);
+        return __("trans.subject_types." . strtolower($this->name));
     }
 
     /**

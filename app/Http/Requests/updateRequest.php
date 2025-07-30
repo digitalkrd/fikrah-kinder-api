@@ -15,7 +15,7 @@ class updateRequest extends FormRequest
     public function failedValidation(Validator $validator)
     {
         throw new HttpResponseException(
-            ApiResponseService::validation($validator->errors(), 'Validation failed')
+            ApiResponseService::validation($validator->errors(), __('trans.validation_failed'))
         );
     }
     /**

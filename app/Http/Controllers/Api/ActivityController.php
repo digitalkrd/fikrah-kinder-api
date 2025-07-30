@@ -28,7 +28,7 @@ class ActivityController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $perPage = $request->get('per_page', 10);
@@ -86,7 +86,7 @@ class ActivityController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -101,7 +101,7 @@ class ActivityController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $data = Arr::except($data, ['semester_id', 'department_id']);
@@ -176,7 +176,7 @@ class ActivityController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();

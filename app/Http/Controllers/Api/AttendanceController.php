@@ -31,7 +31,7 @@ class AttendanceController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -87,7 +87,7 @@ class AttendanceController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -97,13 +97,13 @@ class AttendanceController extends Controller
         if ($subject && !$subject->theory && $data['subject_type'] === SubjectTypeEnum::THEORY->value) {
             return ApiResponseService::validation([
                 'subject_type' => ['the selected subject doesn`t have thoery']
-            ], 'Validation failed');
+            ], __('trans.validation_failed'));
         }
 
         if ($subject && !$subject->practical && $data['subject_type'] === SubjectTypeEnum::PRACTICAL->value) {
             return ApiResponseService::validation([
                 'subject_type' => ['the selected subject doesn`t have practical']
-            ], 'Validation failed');
+            ], __('trans.validation_failed'));
         }
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
@@ -129,7 +129,7 @@ class AttendanceController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'you haven`t setup the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $records = collect($data['students'])->map(function ($item) use ($data, $request, $academicContext) {
@@ -203,7 +203,7 @@ class AttendanceController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $data = $validator->validated();
@@ -284,7 +284,7 @@ class AttendanceController extends Controller
     //     ]);
 
     //     if ($validator->fails()) {
-    //         return ApiResponseService::validation($validator->errors(), 'Validation failed');
+    //         return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
     //     }
 
     //     $data = $validator->validated();
@@ -320,7 +320,7 @@ class AttendanceController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ApiResponseService::validation($validator->errors(), 'Validation failed');
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
         $validated = $validator->validated();

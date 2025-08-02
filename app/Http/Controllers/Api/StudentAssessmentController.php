@@ -23,6 +23,8 @@ class StudentAssessmentController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
 
         if ($validator->fails()) {
@@ -32,6 +34,8 @@ class StudentAssessmentController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $filters = $validator->validated();
+        $startDate = $filters['start_date'] ?? null;
+        $endDate = $filters['end_date'] ?? null;
         $locale = app()->getLocale();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
@@ -69,10 +73,92 @@ class StudentAssessmentController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
+            ->when($startDate && $endDate, function ($query) use ($startDate, $endDate) {
+                $query->whereBetween('date', [$startDate, $endDate]);
+            })
+            ->when($startDate && !$endDate, function ($query) use ($startDate) {
+                $query->whereDate('date', '>=', $startDate);
+            })
+            ->when(!$startDate && $endDate, function ($query) use ($endDate) {
+                $query->whereDate('date', '<=', $endDate);
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
         return ApiResponseService::success($assessments, 'Student Assessments fetched successfully');
+    }
+
+    public function getPerStudentData(Request $request, string $id)
+    {
+        $validator = Validator::make($request->all(), [
+            'semester_id' => 'nullable|exists:semesters,id',
+            'start_date' => 'nullable|date',
+            'end_date' => 'nullable|date|after_or_equal:start_date',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $filters = $validator->validated();
+        $startDate = $filters['start_date'] ?? null;
+        $endDate = $filters['end_date'] ?? null;
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
+
+        $student = Student::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                }
+            })
+            ->findOrFail($id);
+
+        $assessments = StudentAssessment::query()
+            ->with([
+                'academicContext.school:id,name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'student:id,full_name',
+                'addedBy:id,name',
+                'assessmentDetails.subject:id,name'
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('semester_id', $filters['semester_id']);
+                });
+            })
+            ->when($startDate && $endDate, function ($query) use ($startDate, $endDate) {
+                $query->whereBetween('date', [$startDate, $endDate]);
+            })
+            ->when($startDate && !$endDate, function ($query) use ($startDate) {
+                $query->whereDate('date', '>=', $startDate);
+            })
+            ->when(!$startDate && $endDate, function ($query) use ($endDate) {
+                $query->whereDate('date', '<=', $endDate);
+            })
+            ->where('student_id', $student->id)
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($assessments, 'Student Assessment for student fetched successfully');
     }
 
     /**

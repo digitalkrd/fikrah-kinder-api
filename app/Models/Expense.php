@@ -38,6 +38,11 @@ class Expense extends BaseModel
         return $this->belongsTo(ExpenseType::class);
     }
 
+    public function school()
+    {
+        return $this->belongsTo(School::class);
+    }
+
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by');

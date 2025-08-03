@@ -37,13 +37,15 @@ class ExpenseController extends Controller
         $filters = $validator->validated();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getExpenseFilters($user);
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $expenses = Expense::query()
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.academicYear:id,title',
                 'expenseType:id,name',
-                'addedBy:id,name'
+                'addedBy:id,name',
+                'school:id,name',
             ])
             ->when(
                 $search,
@@ -53,15 +55,20 @@ class ExpenseController extends Controller
             )
             ->when(!empty($filters['expense_type_id']), fn($q) => $q->where('expense_type_id', $filters['expense_type_id']))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
+                $query->whereNull('school_id')
+                    ->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+            })
+            ->when($userSchoolId, function ($query) use ($userSchoolId) {
+                $query->whereNotNull('school_id')
+                    ->where('school_id', $userSchoolId);
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);
@@ -87,9 +94,13 @@ class ExpenseController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
         $data = $validator->validated();
 
         $academicContext = null;
+        $expenseSchoolId = null;
 
         if (!empty($data['department_id'])) {
 
@@ -111,23 +122,28 @@ class ExpenseController extends Controller
             if (!$academicContext) {
                 return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
             }
+        } else {
+            $expenseSchoolId = $schoolId;
         }
 
         $attachment = $data['attachment'] ?? null;
 
-        $data = Arr::except($data, ['semester_id', 'department_id', 'attachment']);
+        $data = Arr::except($data, ['department_id', 'attachment']);
         $data['added_by'] = $request->user()->id;
         $data['academic_context_id'] = $academicContext?->id;
+        $data['school_id'] = $expenseSchoolId;
 
         $expense = Expense::create($data);
 
-        $uploadedAttachment = FileUploadHelper::uploadAttachment(
-            $attachment,
-            'expenses/attachments',
-            $request->user()->id,
-            'App\Models\Expense',
-            $expense->id,
-        );
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'expenses/attachments',
+                $request->user()->id,
+                'App\Models\Expense',
+                $expense->id,
+            );
+        }
 
         return ApiResponseService::success([
             'expense' => $expense,
@@ -142,6 +158,7 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getExpenseFilters($user);
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $expense = Expense::query()
             ->with([
@@ -153,15 +170,20 @@ class ExpenseController extends Controller
                 'attachment'
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
+                $query->whereNull('school_id')
+                    ->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+            })
+            ->when($userSchoolId, function ($query) use ($userSchoolId) {
+                $query->whereNotNull('school_id')
+                    ->where('school_id', $userSchoolId);
             })
             ->findOrFail($id);
 
@@ -175,18 +197,24 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getExpenseFilters($user);
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $expense = Expense::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
+                $query->whereNull('school_id')
+                    ->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+            })
+            ->when($userSchoolId, function ($query) use ($userSchoolId) {
+                $query->whereNotNull('school_id')
+                    ->where('school_id', $userSchoolId);
             })->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
@@ -249,18 +277,24 @@ class ExpenseController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getExpenseFilters($user);
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $expense = Expense::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
+                $query->whereNull('school_id')
+                    ->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+            })
+            ->when($userSchoolId, function ($query) use ($userSchoolId) {
+                $query->whereNotNull('school_id')
+                    ->where('school_id', $userSchoolId);
             })->findOrFail($id);
 
         $expense->delete();

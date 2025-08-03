@@ -12,10 +12,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('student_activities', function (Blueprint $table) {
-            $table->after('activity_id', function($table){
-                $table->unsignedBigInteger('subject_id')->nullable()->index();
-                $table->unsignedBigInteger('school_class_id')->nullable()->index();
-            });
+            if (!Schema::hasColumn('student_activities', 'subject_id') && !Schema::hasColumn('student_activities', 'school_class_id')) {
+                $table->after('activity_id', function ($table) {
+                    $table->unsignedBigInteger('subject_id')->nullable()->index();
+                    $table->unsignedBigInteger('school_class_id')->nullable()->index();
+                });
+            }
         });
     }
 
@@ -25,7 +27,13 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('student_activities', function (Blueprint $table) {
-            $table->dropColumn(['subject_id', 'school_class_id']);
+            if (Schema::hasColumn('student_activities', 'subject_id')) {
+                $table->dropColumn('subject_id');
+            }
+
+            if (Schema::hasColumn('student_activities', 'school_class_id')) {
+                $table->dropColumn('school_class_id');
+            }
         });
     }
 };

@@ -134,6 +134,7 @@ class ExpenseController extends Controller
         $data['school_id'] = $expenseSchoolId;
 
         $expense = Expense::create($data);
+        $uploadedAttachment = null;
 
         if ($attachment) {
             $uploadedAttachment = FileUploadHelper::uploadAttachment(

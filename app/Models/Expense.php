@@ -15,6 +15,7 @@ class Expense extends BaseModel
         'amount',
         'note',
         'academic_context_id',
+        'school_id',
         'expense_type_id',
         'added_by',
     ];

@@ -85,6 +85,7 @@ class NotificationController extends Controller
         $allNotifications = Notification::query()
             ->with(['academicContext', 'addedBy:id,name'])
             ->when($isStudent, fn($q) => $q->where('is_for_staff', 0))
+            ->when(!$isStudent, fn($q) => $q->where('is_for_student', 0))
             ->orderByDesc('created_at')
             ->take(20)
             ->get();
@@ -198,8 +199,8 @@ class NotificationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|array',
-            'title.en' => 'required|string',
-            'title.ar' => 'required|string',
+            'title.en' => 'nullable|string',
+            'title.ar' => 'nullable|string',
             'title.ckb' => 'required|string',
             'body' => 'nullable|array',
             'body.en' => 'nullable|string',
@@ -212,6 +213,7 @@ class NotificationController extends Controller
             'school_class_id' => 'nullable|exists:school_classes,id',
             'student_id' => 'nullable|exists:students,id',
             'is_for_staff' => 'required|boolean',
+            'is_for_student' => 'required|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -244,13 +246,20 @@ class NotificationController extends Controller
         $data['added_by'] = $request->user()->id;
         $data['academic_context_id'] = $academicContext->id;
 
+        if (empty($data['title']['en'])) {
+            $data['title']['en'] = $data['title']['ckb'];
+        }
+        if (empty($data['title']['ar'])) {
+            $data['title']['ar'] = $data['title']['ckb'];
+        }
+
         $notification = Notification::create($data);
 
         $studentUserIds = [];
         $staffUserIds = [];
 
         // 👇 Fetch staff if it's for staff OR general
-        if ($data['is_for_staff'] || !$data['is_for_staff']) {
+        if (($data['is_for_staff'] || !$data['is_for_staff']) && !$data['is_for_student']) {
             $staffQuery = Staff::query()
                 ->with('user')
                 ->when(!empty($data['department_id']), fn($q) => $q->whereHas('departments', fn($q2) => $q2->where('departments.id', $data['department_id'])))
@@ -261,7 +270,7 @@ class NotificationController extends Controller
         }
 
         // 👇 Fetch student(s) only if NOT staff-only
-        if (!$data['is_for_staff']) {
+        if (($data['is_for_student'] || !$data['is_for_student']) && !$data['is_for_staff']) {
             $studentQuery = Student::query()
                 ->with('user')
                 ->when(!empty($data['student_id']), fn($q) => $q->where('id', $data['student_id']))
@@ -317,14 +326,15 @@ class NotificationController extends Controller
 
         $validator = Validator::make($request->all(), [
             'title' => 'required|array',
-            'title.en' => 'required|string',
-            'title.ar' => 'required|string',
+            'title.en' => 'nullable|string',
+            'title.ar' => 'nullable|string',
             'title.ckb' => 'required|string',
             'body' => 'nullable|array',
             'body.en' => 'nullable|string',
             'body.ar' => 'nullable|string',
             'body.ckb' => 'nullable|string',
             'is_for_staff' => 'required|boolean',
+            'is_for_student' => 'required|boolean',
             // 'school_id' => 'nullable|exists:schools,id',
             // 'department_id' => 'nullable|exists:departments,id',
             // 'subject_id' => 'nullable|exists:subjects,id',
@@ -338,6 +348,13 @@ class NotificationController extends Controller
         }
 
         $data = $validator->validated();
+
+        if (empty($data['title']['en'])) {
+            $data['title']['en'] = $data['title']['ckb'];
+        }
+        if (empty($data['title']['ar'])) {
+            $data['title']['ar'] = $data['title']['ckb'];
+        }
 
         //$department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 

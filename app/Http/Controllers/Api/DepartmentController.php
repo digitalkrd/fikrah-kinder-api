@@ -28,6 +28,11 @@ class DepartmentController extends Controller
         $search = $request->get('search');
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $departments = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
@@ -38,15 +43,17 @@ class DepartmentController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('name', 'like', "%$search%")
             )
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                if ($isStudent) {
-                    $query
-                        // ->where('id', $departmentId)
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
+                 if ($isStudent) {
+                    $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query
-                        // ->whereIn('id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStaffAdmin) {
+                        $query->whereIn('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
             ->orderByDesc('created_at')
@@ -142,18 +149,25 @@ class DepartmentController extends Controller
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
         $department = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
             ->withCount('departmentSchoolClassPrices')
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                if ($isStudent) {
-                    $query
-                        // ->where('id', $departmentId)
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
+                 if ($isStudent) {
+                    $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query
-                        // ->whereIn('id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStaffAdmin) {
+                        $query->whereIn('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
             ->findOrFail($id);
@@ -168,17 +182,24 @@ class DepartmentController extends Controller
     {
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $department = Department::query()
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                if ($isStudent) {
-                    $query
-                        // ->where('id', $departmentId)
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
+                 if ($isStudent) {
+                    $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query
-                        // ->whereIn('id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStaffAdmin) {
+                        $query->whereIn('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
             ->findOrFail($id);
@@ -205,17 +226,24 @@ class DepartmentController extends Controller
     {
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $department = Department::query()
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
                 if ($isStudent) {
-                    $query
-                        // ->where('id', $departmentId)
+                    $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
-                    $query
-                        // ->whereIn('id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    if ($isStaffAdmin) {
+                        $query->whereIn('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
                 }
             })
             ->findOrFail($id);

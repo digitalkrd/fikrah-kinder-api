@@ -15,9 +15,15 @@ class PermissionGroupController extends Controller
     public function index(Request $request)
     {
         $search = $request->get('search');
+        $user = $request->user();
+        $roleId = $user->role_id;
 
         $groups = PermissionGroup::query()
-            ->with('permissions')
+            ->with(['permissions' => function ($query) use ($roleId) {
+                $query->whereHas('roles', function ($q) use ($roleId) {
+                    $q->where('role_id', $roleId);
+                });
+            }])
             ->when(
                 $search,
                 fn($q) =>

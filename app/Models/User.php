@@ -29,6 +29,7 @@ class User extends Authenticatable
         'language_id',
         'role_id',
         'code',
+        'plain_password',
     ];
 
     /**
@@ -40,6 +41,7 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'deleted_at',
+        'plain_password',
     ];
 
     /**

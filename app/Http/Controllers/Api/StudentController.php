@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use Throwable;
+use Carbon\Carbon;
 use App\Models\User;
 use App\Models\School;
 use App\Enums\RoleEnum;
@@ -17,6 +18,7 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
+use App\Exports\StudentsExport;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Services\StudentService;
@@ -26,8 +28,10 @@ use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use App\Validators\StudentValidator;
 use Illuminate\Support\Facades\Hash;
+use Maatwebsite\Excel\Facades\Excel;
 use App\Models\StudentFeeTransaction;
 use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class StudentController extends Controller
 {
@@ -131,6 +135,7 @@ class StudentController extends Controller
                 'phone_number' => $data['phone_number'],
                 'role_id' => $data['role_id'],
                 'password' => Hash::make($data['password']),
+                'plain_password' => $data['password'],
                 'code' => $studentCode,
             ]);
 
@@ -142,6 +147,12 @@ class StudentController extends Controller
             $data['added_by'] = $request->user()->id;
 
             $data['student_code'] = $studentCode;
+            if (empty($data['full_name']['en'])) {
+                $data['full_name']['en'] = $data['full_name']['ckb'];
+            }
+            if (empty($data['full_name']['ar'])) {
+                $data['full_name']['ar'] = $data['full_name']['ckb'];
+            }
             // 2. Create student
             $student = Student::create($data);
 
@@ -351,6 +362,7 @@ class StudentController extends Controller
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
+            $userData['plain_password'] = $data['password'];
             $userData['code'] = $data['student_code'];
         }
 
@@ -362,6 +374,12 @@ class StudentController extends Controller
         $existingCertificateFile = $student?->certificateAttachment?->file_path;
 
         $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
+        if (empty($studentData['full_name']['en'])) {
+            $studentData['full_name']['en'] = $studentData['full_name']['ckb'];
+        }
+        if (empty($studentData['full_name']['ar'])) {
+            $studentData['full_name']['ar'] = $studentData['full_name']['ckb'];
+        }
         $student->update($studentData);
 
         $uploadedAttachments = [];
@@ -603,6 +621,30 @@ class StudentController extends Controller
         );
 
         return ApiResponseService::success([], 'Subjects removed from students successfully.');
+    }
+
+    public function exportStudents(Request $request): BinaryFileResponse
+    {
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $validated = $request->validate([
+            'ids' => 'required|array',
+            'ids.*' => 'integer|exists:students,id',
+        ]);
+
+        $students = Student::query()
+            ->select('id', 'user_id', 'full_name', 'student_code')
+            ->with('user:id,email,plain_password')
+            ->whereIn('id', $validated['ids'])
+            ->where('school_id', $schoolId)
+            ->get();
+
+        // Generate readable timestamped filename
+        $timestamp = Carbon::now()->format('Y-m-d_his');
+        $fileName = "students_export_{$timestamp}.xlsx";
+
+        return Excel::download(new StudentsExport($students), $fileName);
     }
 
     private function getStudentFilters(User $user): array

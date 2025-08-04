@@ -23,6 +23,7 @@ class Notification extends BaseModel
         'academic_context_id',
         'added_by',
         'is_for_staff',
+        'is_for_student',
     ];
 
     protected $casts = [

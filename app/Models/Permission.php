@@ -18,4 +18,9 @@ class Permission extends BaseModel
     {
         return $this->belongsTo(PermissionGroup::class);
     }
+
+    public function roles()
+    {
+        return $this->belongsToMany(Role::class, 'role_permission', 'permission_id', 'role_id');
+    }
 }

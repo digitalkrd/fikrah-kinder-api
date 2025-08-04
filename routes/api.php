@@ -245,6 +245,7 @@ Route::middleware(['locale'])->group(function () {
             // Route::post('assign-to-subjects', 'assignToSubjects');
             // Route::post('remove-classes', 'removeClasses');
             // Route::post('remove-subjects', 'removeSubjects');
+            Route::post('/export', 'exportStudents')->middleware('hasPermission:view student');
             Route::get('/', 'index')->middleware('hasPermission:view student');
             Route::post('/', 'store')->middleware('hasPermission:add student');
             Route::get('{id}', 'show')->middleware('hasPermission:view student');

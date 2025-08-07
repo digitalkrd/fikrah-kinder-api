@@ -48,8 +48,18 @@ class SemesterController extends Controller
 
     public function getSemesterList(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $filters = $validator->validated();
+
         $semesters = Semester::query()
             ->select('id', 'name')
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -61,6 +71,7 @@ class SemesterController extends Controller
                         ->whereIn('school_id', $schoolId);
                 }
             })
+            ->when(isset($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->orderBy('sort')
             ->get();
 

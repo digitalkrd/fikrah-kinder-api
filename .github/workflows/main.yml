@@ -18,7 +18,7 @@ jobs:
             cd /home/api-saas/public_html
             git pull origin main
             # composer install
-            composer require maatwebsite/excel
+            # composer require maatwebsite/excel
             php artisan migrate
             # php artisan db:seed --class=LanguageSeeder
             # php artisan db:seed --class=ChangeNotificationKurdishKeySeeder

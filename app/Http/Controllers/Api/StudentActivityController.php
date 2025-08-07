@@ -11,6 +11,7 @@ use App\Helpers\UtilityHelper;
 use App\Models\StudentActivity;
 use Illuminate\Validation\Rule;
 use App\Services\ActionLogService;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -52,7 +53,7 @@ class StudentActivityController extends Controller
             ])
             ->when($search, function ($q) use ($search, $locale) {
                 $q->where(function ($query) use ($search, $locale) {
-                   // $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
+                    // $query->whereHas('student', fn($q) => $q->whereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]))
                     $query->whereHas('student', fn($q) => $q->whereRaw("full_name::text ILIKE ?", ["%$search%"]))
                         ->orWhereHas('activity', fn($q) => $q->where('name', 'like', "%$search%"))
                         ->orWhere('mark', 'like', "%$search%");
@@ -140,6 +141,178 @@ class StudentActivityController extends Controller
 
         return ApiResponseService::success($activity, 'Student Activity created successfully');
     }
+
+    public function getStudentsWithActivities(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'activity_ids' => 'required|array',
+            'activity_ids.*' => 'exists:activities,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+            'section_id' => 'required|exists:sections,id',
+            'department_id' => 'required|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+        $user = $request->user();
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $data = $validator->validated();
+        $students = Student::query()
+            ->with([
+                'schoolClass:id,name',
+                'section:id,name',
+                'department:id,name',
+                'classSubjects' => function ($query) use ($userSchoolId, $data) {
+                    $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        $q->where('school_id', $userSchoolId)
+                            ->where('subject_id', $data['subject_id']);
+                    });
+                },
+            ])
+            ->where('current_school_class_id', $data['school_class_id'])
+            ->where('current_section_id', $data['section_id'])
+            ->where('department_id', $data['department_id'])
+            ->get();
+
+        $activities = Activity::whereIn('id', $data['activity_ids'])->get();
+
+        $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))
+            ->whereIn('activity_id', $activities->pluck('id'))
+            ->get()
+            ->groupBy(fn($sa) => $sa->student_id . '_' . $sa->activity_id);
+
+        $result = $students->map(function ($student) use ($activities, $studentActivities) {
+            $activityData = $activities->map(function ($activity) use ($student, $studentActivities) {
+                $key = $student->id . '_' . $activity->id;
+                $studentActivity = $studentActivities->get($key)?->first();
+
+                return [
+                    'activity_id' => $activity->id,
+                    'activity_name' => $activity->name,
+                    'activity_mark' => $activity->mark,
+                    'student_mark' => $studentActivity?->mark,
+                ];
+            });
+
+            return [
+                'student_id' => $student->id,
+                'full_name' => $student->full_name,
+                'section' => $student->section,
+                'schoolClass' => $student->schoolClass,
+                'department' => $student->department,
+                'activities' => $activityData,
+            ];
+        });
+
+        return ApiResponseService::success($result, 'Student with activities fetched successfully');
+    }
+
+    public function bulkUpsertStudentActivities(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'subject_id' => 'required|exists:subjects,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+            'section_id' => 'required|exists:sections,id',
+            'department_id' => 'required|exists:departments,id',
+            'students' => 'required|array',
+            'students.*.student_id' => 'required|exists:students,id',
+            'students.*.activities.*.activity_id' => 'required|exists:activities,id',
+            'students.*.activities.*.mark' => 'nullable|numeric|min:0',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+        $user = $request->user();
+
+        $data = $validator->validated();
+
+        $user = $request->user();
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $validStudentIds = Student::query()
+            ->with([
+                'classSubjects' => function ($query) use ($userSchoolId, $data) {
+                    $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        $q->where('school_id', $userSchoolId)
+                            ->where('subject_id', $data['subject_id']);
+                    });
+                },
+            ])
+            ->where('current_school_class_id', $data['school_class_id'])
+            ->where('current_section_id', $data['section_id'])
+            ->where('department_id', $data['department_id'])
+            ->pluck('id');
+
+        // Check if any student_id in input is not in the valid list
+        $invalidStudentIds = collect($data['students'])->pluck('student_id')->diff($validStudentIds);
+        if ($invalidStudentIds->isNotEmpty()) {
+            return ApiResponseService::validation([
+                'students' => ['Some student IDs are invalid for the selected class, section, or department.'],
+                'invalid_student_ids' => $invalidStudentIds->values(),
+            ], __('trans.validation_failed'));
+        }
+
+        $activityIds = collect($data['students'])
+            ->flatMap(fn($student) => collect($student['activities'])->pluck('activity_id'))
+            ->unique()
+            ->values();
+
+        $activityMaxMarks = Activity::whereIn('id', $activityIds)
+            ->pluck('mark', 'id'); // [activity_id => mark]
+
+        // Check if any submitted mark exceeds the activity's mark
+        $markErrors = [];
+        foreach ($data['students'] as $student) {
+            foreach ($student['activities'] as $activity) {
+                $submittedMark = $activity['mark'];
+                $activityId = $activity['activity_id'];
+                $maxAllowedMark = $activityMaxMarks[$activityId] ?? null;
+
+                if ($submittedMark !== null && $maxAllowedMark !== null && $submittedMark > $maxAllowedMark) {
+                    $markErrors[] = [
+                        'student_id' => $student['student_id'],
+                        'activity_id' => $activityId,
+                        'submitted_mark' => $submittedMark,
+                        'max_allowed' => $maxAllowedMark,
+                        'message' => "Submitted mark ($submittedMark) exceeds maximum allowed ($maxAllowedMark) for activity ID $activityId."
+                    ];
+                }
+            }
+        }
+
+        if (!empty($markErrors)) {
+            return ApiResponseService::validation([
+                'mark_errors' => $markErrors
+            ], __('trans.validation_failed'));
+        }
+
+        $upsertData = [];
+        foreach ($data['students'] as $student) {
+            foreach ($student['activities'] as $activity) {
+                $upsertData[] = [
+                    'student_id' => $student['student_id'],
+                    'activity_id' => $activity['activity_id'],
+                    'school_class_id' => $data['school_class_id'],
+                    'subject_id' => $data['subject_id'],
+                    'mark' => $activity['mark'],
+                    'added_by' => $user->id,
+                ];
+            }
+        }
+
+        StudentActivity::upsert(
+            $upsertData,
+            ['student_id', 'activity_id', 'school_class_id', 'subject_id'], // unique constraint keys
+            ['mark', 'added_by', 'updated_at'] // columns to update on conflict
+        );
+
+        return ApiResponseService::success([], 'Student activities mark updated successfully');
+    }
+
 
     /**
      * Display the specified resource.

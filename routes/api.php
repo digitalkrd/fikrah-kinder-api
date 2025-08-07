@@ -73,6 +73,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(ActivityController::class)->prefix('activities')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view activity');
+            Route::get('/list', 'getActivityList');
             Route::post('/', 'store')->middleware('hasPermission:add activity');
             Route::get('{id}', 'show')->middleware('hasPermission:view activity');
             Route::post('{id}', 'update')->middleware('hasPermission:edit activity');
@@ -312,6 +313,8 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentActivityController::class)->prefix('student-activities')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student activity');
+            Route::get('/get-bulk-data', 'getStudentsWithActivities')->middleware('hasPermission:add student activity');
+            Route::post('/upsert-bulk-data', 'bulkUpsertStudentActivities')->middleware('hasPermission:add student activity');
             Route::post('/', 'store')->middleware('hasPermission:add student activity');
             Route::get('{id}', 'show')->middleware('hasPermission:view student activity');
             Route::post('{id}', 'update')->middleware('hasPermission:edit student activity');

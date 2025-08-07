@@ -2,13 +2,11 @@
 
 ---
 
-make login according to student code and email (done)
-
-make school crud edit and create has one single attachment (done)
-
-add button for doing transactions in staff salary transaction only for the basic salary for all staffs (done)
-
-in create staff transactions in HR send data in the banners now its static (done)
-
-when employement type chnages for staff you have to empty previus salary data for example if its permanenet change to obseerver empty the basic salary and extra salary (done)
+run this query for student activity to remove duplicate before pushing 
+DELETE FROM student_activities
+WHERE id NOT IN (
+    SELECT MIN(id)
+    FROM student_activities
+    GROUP BY student_id, activity_id, school_class_id, subject_id
+);
 ---

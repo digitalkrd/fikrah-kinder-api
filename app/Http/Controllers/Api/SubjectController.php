@@ -83,6 +83,7 @@ class SubjectController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'department_id' => 'nullable|exists:departments,id',
+            'semester_id' => 'nullable|exists:semesters,id',
         ]);
 
         if ($validator->fails()) {
@@ -96,8 +97,23 @@ class SubjectController extends Controller
         $filters = $validator->validated();
 
         if ($isTeacher) {
+
+            $semesterId = $filters['semester_id'] ?? null;
+
             $classSubjects = $user->staff?->classSubjects;
-            $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
+
+            if ($semesterId) {
+                // Filter only classSubjects whose academicContext has the matching semester_id
+                $classSubjects = $classSubjects->filter(function ($cs) use ($semesterId) {
+                    return $cs->academicContext?->semester_id == $semesterId;
+                });
+            }
+
+            $subjectIds = $classSubjects
+                ?->pluck('academicContext.subject_id')
+                ->filter()
+                ->unique()
+                ->toArray() ?? [];
         }
 
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);

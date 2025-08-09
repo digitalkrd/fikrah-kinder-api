@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Enums\RoleEnum;
 use App\Models\Subject;
 use App\Rules\UniqueRule;
+use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use App\Enums\SubjectTypeEnum;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -38,7 +40,7 @@ class SubjectController extends Controller
 
 
         $subjects = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name'])
+            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name', 'moduleDescriptorAttachment'])
             ->when(
                 $search,
                 fn($q) =>
@@ -158,6 +160,7 @@ class SubjectController extends Controller
             'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
+            'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -168,13 +171,32 @@ class SubjectController extends Controller
         [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $data = $validator->validated();
+
+        $attachment = $data['module_descriptor_attachment'] ?? null;
+        $data = Arr::except($data, ['module_descriptor_attachment']);
+
         $data['added_by'] = $user->id;
         // $data['department_id'] = $departmentId;
         $data['school_id'] = $schoolId;
 
         $subject = Subject::create($data);
 
-        return ApiResponseService::success($subject, 'Subject created successfully');
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'subjects/attachments',
+                $request->user()->id,
+                'App\Models\Subject',
+                $subject->id,
+            );
+        }
+
+        return ApiResponseService::success([
+            'subject' => $subject,
+            'attachment' => $uploadedAttachment,
+        ], 'Subject created successfully');
     }
 
     /**
@@ -185,7 +207,7 @@ class SubjectController extends Controller
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $subject = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name'])
+            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name', 'moduleDescriptorAttachment'])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -228,15 +250,38 @@ class SubjectController extends Controller
             'practical' => 'nullable|integer',
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
+            'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $subject->update($validator->validated());
+        $data = $validator->validated();
+        $attachment = $data['module_descriptor_attachment'] ?? null;
+        $existingFile = $subject?->moduleDescriptorAttachment->file_path;
 
-        return ApiResponseService::success($subject, 'Subject updated successfully');
+        $data = Arr::except($data, ['module_descriptor_attachment']);
+
+        $subject->update($data);
+
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'subjects/attachments',
+                $request->user()->id,
+                'App\Models\Subject',
+                $subject->id,
+                $existingFile
+            );
+        }
+
+        return ApiResponseService::success([
+            'subject' => $subject->fresh(),
+            'attachment' => $uploadedAttachment,
+        ], 'Subject updated successfully');
     }
 
     /**

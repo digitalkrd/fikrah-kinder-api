@@ -4,15 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Staff;
 use App\Enums\RoleEnum;
-use App\Enums\StaffTypeEnum;
 use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
+use Illuminate\Support\Arr;
+use App\Enums\StaffTypeEnum;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -35,7 +37,7 @@ class DepartmentController extends Controller
         }
 
         $departments = Department::query()
-            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
+            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name', 'moduleAttachment'])
             ->withCount('departmentSchoolClassPrices')
             ->when(
                 $search,
@@ -44,7 +46,7 @@ class DepartmentController extends Controller
                     ->orWhere('name', 'like', "%$search%")
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
-                 if ($isStudent) {
+                if ($isStudent) {
                     $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
@@ -102,6 +104,7 @@ class DepartmentController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', UniqueRule::for('departments', 'name', $request->user())],
             'school_id' => 'required|exists:schools,id',
+            'module_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -127,6 +130,9 @@ class DepartmentController extends Controller
         }
 
         $data = $validator->validated();
+        $attachment = $data['module_attachment'] ?? null;
+        $data = Arr::except($data, ['module_attachment']);
+
         $data['added_by'] = $request->user()->id;
         $data['academic_year_id'] = $academicYear->id;
 
@@ -138,7 +144,22 @@ class DepartmentController extends Controller
             'department_id' => $department->id,
         ]);
 
-        return ApiResponseService::success($department, 'Department created successfully');
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'departments/attachments',
+                $request->user()->id,
+                'App\Models\Department',
+                $department->id,
+            );
+        }
+
+        return ApiResponseService::success([
+            'department' => $department,
+            'attachment' => $uploadedAttachment,
+        ], 'Department created successfully');
     }
 
     /**
@@ -155,10 +176,10 @@ class DepartmentController extends Controller
             $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
         }
         $department = Department::query()
-            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name'])
+            ->with(['school:id,name', 'academicYear:id,title', 'addedBy:id,name', 'moduleAttachment'])
             ->withCount('departmentSchoolClassPrices')
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
-                 if ($isStudent) {
+                if ($isStudent) {
                     $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
@@ -190,7 +211,7 @@ class DepartmentController extends Controller
 
         $department = Department::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $isStaffAdmin) {
-                 if ($isStudent) {
+                if ($isStudent) {
                     $query->where('id', $departmentId)
                         ->where('school_id', $schoolId);
                 } else {
@@ -208,15 +229,38 @@ class DepartmentController extends Controller
             'name' => ['required', 'string', 'max:255', UniqueRule::for('departments', 'name', $request->user())->ignore($department->id)],
             // 'school_id' => 'required|exists:schools,id',
             // 'academic_year_id' => 'required|exists:academic_years,id',
+            'module_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $department->update($validator->validated());
+        $data = $validator->validated();
+        $attachment = $data['module_attachment'] ?? null;
+        $existingFile = $department?->moduleAttachment->file_path;
 
-        return ApiResponseService::success($department, 'Department updated successfully');
+        $data = Arr::except($data, ['module_attachment']);
+
+        $department->update($data);
+
+        $uploadedAttachment = null;
+
+        if ($attachment) {
+            $uploadedAttachment = FileUploadHelper::uploadAttachment(
+                $attachment,
+                'departments/attachments',
+                $request->user()->id,
+                'App\Models\Department',
+                $department->id,
+                $existingFile
+            );
+        }
+
+        return ApiResponseService::success([
+            'department' => $department->fresh(),
+            'attachment' => $uploadedAttachment,
+        ], 'Department updated successfully');
     }
 
     /**

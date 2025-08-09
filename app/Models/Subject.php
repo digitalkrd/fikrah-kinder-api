@@ -47,4 +47,9 @@ class Subject extends BaseModel
     {
         return $this->belongsTo(Department::class);
     }
+
+    public function moduleDescriptorAttachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable');
+    }
 }

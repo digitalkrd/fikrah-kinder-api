@@ -46,4 +46,9 @@ class Department extends BaseModel
     {
         return $this->hasMany(DepartmentSchoolClassPrice::class);
     }
+
+    public function moduleAttachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable');
+    }
 }

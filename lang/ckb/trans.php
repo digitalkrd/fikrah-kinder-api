@@ -60,7 +60,13 @@ return [
         'passed' => 'سەرکەوتوو',
         'failed' => 'کەوتوو',
     ],
-
+    'feedback_answer' => [
+        'alot' => 'زۆر',
+        'disagree' => 'ڕازی نیم',
+        'satisfactory' => 'مامناوەند',
+        'agree' => 'ڕازیم',
+        'verysatisfied' => 'زۆر ڕازیم',
+    ],
 
 
 ];

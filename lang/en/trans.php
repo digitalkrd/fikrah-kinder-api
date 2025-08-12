@@ -60,5 +60,12 @@ return [
         'passed' => 'Passed',
         'failed' => 'Failed',
     ],
+    'feedback_answer' => [
+        'alot' => 'Alot',
+        'disagree' => 'Disagree',
+        'satisfactory' => 'Satisfactory',
+        'agree' => 'Agree',
+        'verysatisfied' => 'Very Satisfied',
+    ],
 
 ];

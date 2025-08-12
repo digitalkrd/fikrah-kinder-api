@@ -42,9 +42,11 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionController,
     StudentFeeTransactionReportController,
     DashboardController,
+    FeedbackQuestionController,
     NationalityController,
     QualityAssuranceController,
     StaffSalaryTransactionController,
+    StudentFeedbackController,
     StudentResultController,
 };
 
@@ -226,6 +228,7 @@ Route::middleware(['locale'])->group(function () {
             Route::post('assign-subjects', 'assignSubjects')->middleware('hasPermission:assign staff subject');
             Route::post('update-hr-details/{id}', 'updateHrDetails')->middleware('hasPermission:edit salary details');
             Route::get('get-hr-details-staff-list', 'getHrDetailsStaffList')->middleware('hasPermission:edit salary details');
+            Route::get('feedback-staff-list', 'getStaffFeedbackList');
             // Route::post('assign-to-classes', 'assignToClasses');
             // Route::post('assign-to-subjects', 'assignToSubjects');
             // Route::post('remove-classes', 'removeClasses');
@@ -395,6 +398,15 @@ Route::middleware(['locale'])->group(function () {
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete staff attendance');
         });
 
+        Route::controller(StudentFeedbackController::class)->prefix('student-feedbacks')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view student feedback');
+            Route::get('/student/{studentId}', 'getPerStudentData')->middleware('hasPermission:view student feedback');
+            Route::post('/', 'store')->middleware('hasPermission:add student feedback');
+            Route::get('{id}', 'show')->middleware('hasPermission:view student feedback');
+            // Route::post('{id}', 'update')->middleware('hasPermission:edit student feedbacks');
+            Route::delete('{studentId}', 'destroy')->middleware('hasPermission:delete student feedback');
+        });
+
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');
         });
@@ -415,8 +427,14 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StatusController::class)->prefix('statuses')->group(function () {
             Route::get('/', 'index');
         });
+
         Route::controller(NationalityController::class)->prefix('nationalities')->group(function () {
             Route::get('/list', 'getNationalityList');
+        });
+
+        Route::controller(FeedbackQuestionController::class)->prefix('feedback-questions')->group(function () {
+            Route::get('/student', 'getStudentFeedbackQuestions');
+            Route::get('/answers-list', 'getFeedBackAnswersList');
         });
 
         Route::controller(AssessmentStatusController::class)->prefix('assessment-statuses')->group(function () {

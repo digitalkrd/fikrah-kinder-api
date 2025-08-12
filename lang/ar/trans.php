@@ -60,6 +60,13 @@ return [
         'passed' => 'ناجح',
         'failed' => 'راسب',
     ],
+    'feedback_answer' => [
+        'alot' => 'كثير',
+        'disagree' => 'مو راضي',
+        'satisfactory' => 'وسط',
+        'agree' => 'راضي',
+        'verysatisfied' => 'كثير راضي',
+    ],
 
 
 

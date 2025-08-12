@@ -119,5 +119,7 @@ class DatabaseSeeder extends Seeder
         $this->call(AcademicYearSortSeeder::class);
         $this->call(AssignTheoryToSubjectsSeeder::class);
         $this->call(FillSchoolAndDepartmentIdSeeder::class);
+        $this->call(FeedbackQuestionSeeder::class);
+        $this->call(AddStudentFeedbackPermissionSeeder::class);
     }
 }

@@ -120,7 +120,7 @@ class DiscountController extends Controller
             ->first();
 
         if (!$academicContext) {
-            return ApiResponseService::error([], 'You haven`t set up the academic structure yet.', 400);
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
         $data['academic_context_id'] = $academicContext->id;

@@ -1,0 +1,341 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Models\Student;
+use App\Models\Department;
+use Illuminate\Support\Arr;
+use Illuminate\Http\Request;
+use App\Helpers\UtilityHelper;
+use App\Models\AcademicContext;
+use App\Models\StudentFeedback;
+use App\Enums\FeedbackAnswerEnum;
+use App\Http\Controllers\Controller;
+use App\Services\ApiResponseService;
+use Illuminate\Validation\Rules\Enum;
+use Illuminate\Support\Facades\Validator;
+
+class StudentFeedbackController extends Controller
+{
+    public function index(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+            'staff_id' => 'nullable|exists:staffs,id',
+            'subject_id' => 'nullable|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $perPage = $request->get('per_page', 10);
+        $search  = $request->get('search');
+        $filters = $validator->validated();
+        $user    = $request->user();
+
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $query = StudentFeedback::query()
+            ->selectRaw('MIN(id) as id, student_id, academic_context_id, staff_id')
+            //->selectRaw('MIN(id) as id, student_id, MIN(academic_context_id) as academic_context_id, MIN(staff_id) as staff_id')
+            ->with(['student:id,full_name,student_code', 'academicContext', 'staff:id,full_name,type'])
+            ->when($search, function ($q) use ($search) {
+                $q->whereHas('student', function ($q2) use ($search) {
+                    $q2->where('id', 'like', "%$search%")
+                        ->orWhere('student_code', 'like', "%$search%")
+                        //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                        ->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
+                });
+            })
+            ->when($filters['staff_id'] ?? null, function ($q, $staffId) {
+                $q->where('staff_id', $staffId);
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when($filters['department_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('department_id', $val));
+            })
+            ->when($filters['school_class_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('school_class_id', $val));
+            })
+            ->when($filters['section_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('section_id', $val));
+            })
+            ->when($filters['academic_year_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('academic_year_id', $val));
+            })
+            ->when($filters['subject_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
+            })
+            ->groupBy('student_id', 'academic_context_id', 'staff_id');
+        //->groupBy('student_id');
+
+        $studentFeedbacks = $query->paginate($perPage);
+
+        return ApiResponseService::success($studentFeedbacks, 'Student feedbacks fetched successfully');
+    }
+
+
+    public function store(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'student_id' => 'required|exists:students,id',
+            'staff_id' => 'required|exists:staffs,id',
+            'semester_id' => 'required|exists:semesters,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'feedback' => 'required|array|min:1', // multiple feedback entries
+            'feedback.*.feedback_question_id' => 'required|exists:feedback_questions,id',
+            'feedback.*.feedback_answer' => ['required', new Enum(FeedbackAnswerEnum::class)],
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $data = $validator->validated();
+
+        $student = Student::where('id', $data['student_id'])->first();
+
+        $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $student->department_id)
+            ->where('semester_id', $data['semester_id'])
+            ->where('subject_id', $data['subject_id'])
+            ->where('school_class_id', $student->current_school_class_id)
+            ->where('section_id', $student->current_section_id)
+            ->first();
+
+        if (!$academicContext) {
+            return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
+        }
+
+        //$data = Arr::except($data, ['semester_id', 'subject_id']);
+        //$data['academic_context_id'] = $academicContext->id;
+        $feedbackData = [];
+        foreach ($data['feedback'] as $item) {
+            $feedbackData[] = [
+                'student_id' => $data['student_id'],
+                'staff_id' => $data['staff_id'],
+                'academic_context_id' => $academicContext->id,
+                'feedback_question_id' => $item['feedback_question_id'],
+                'feedback_answer' => $item['feedback_answer'],
+            ];
+        }
+
+        StudentFeedback::insert($feedbackData);
+
+        return ApiResponseService::success([], 'Student feedback created successfully');
+    }
+
+    public function show(Request $request, string $id)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $studentFeedback = StudentFeedback::query()
+            ->with([
+                'student:id,full_name,student_code',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.school:id,name',
+                'academicContext.subject:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.academicYear:id,title',
+                'staff:id,full_name,type',
+                'feedbackQuestion:id,question,type',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
+        return ApiResponseService::success($studentFeedback, 'Student feedback retrieved successfully');
+    }
+
+    public function getPerStudentData(Request $request, string $studentId)
+    {
+        $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+            'staff_id' => 'nullable|exists:staffs,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'subject_id' => 'nullable|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $filters = $validator->validated();
+
+        $studentFeedbacks = StudentFeedback::query()
+            ->with([
+                'student:id,full_name,student_code',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.school:id,name',
+                'academicContext.subject:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.academicYear:id,title',
+                'staff:id,full_name,type',
+                'feedbackQuestion:id,question,type',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when($filters['school_class_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('school_class_id', $val));
+            })
+            ->when($filters['section_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('section_id', $val));
+            })
+            ->when($filters['academic_year_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('academic_year_id', $val));
+            })
+            ->when($filters['subject_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
+            })
+            ->when($filters['staff_id'] ?? null, function ($query) use ($filters) {
+                $query->where('staff_id', $filters['staff_id']);
+            })
+            ->where('student_id', $studentId)
+            ->get();
+
+        if ($studentFeedbacks->isEmpty()) {
+            return ApiResponseService::error([], 'No feedback found for this student.', 404);
+        }
+
+        // Group answers under a single student object
+        $result = [
+            'student' => $studentFeedbacks->first()->student,
+            'feedback' => $studentFeedbacks->map(function ($feedback) {
+                return [
+                    'question_id' => $feedback->feedbackQuestion->id,
+                    'question'    => $feedback->feedbackQuestion->question,
+                    'type'        => $feedback->feedbackQuestion->type,
+                    'answer'      => $feedback->feedback_answer->getFormattedValue(),
+                    'staff'       => $feedback->staff,
+                    'academicContext'       => $feedback->academicContext,
+                ];
+            })->values(),
+        ];
+
+        return ApiResponseService::success($result, 'Student feedback retrieved successfully');
+    }
+
+
+    public function update(Request $request, string $id)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $studentFeeback = StudentFeedback::query()
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($id);
+
+        $validator = Validator::make($request->all(), [
+            'feedback_question_id' => 'required|exists:feedback_questions,id',
+            'feeback_answer' => ['required', new Enum(FeedbackAnswerEnum::class)],
+            'staff_id' => 'required|exists:staffs,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $studentFeeback->update($validator->validated());
+
+        return ApiResponseService::success($studentFeeback, 'Student feedback updated successfully');
+    }
+
+
+    public function destroy(Request $request, string $studentId)
+    {
+        $validator = Validator::make($request->all(), [
+            'staff_id' => 'required|exists:staffs,id',
+            'academic_context_id' => 'required|exists:academic_contexts,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $filters = $validator->validated();
+
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        // Build query for feedbacks with studentId + filters + permission filter
+        $query = StudentFeedback::query()
+            ->where('student_id', $studentId)
+            ->where('staff_id', $filters['staff_id'])
+            ->where('academic_context_id', $filters['academic_context_id'])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            });
+
+        // Check if any feedback exists before deleting
+        if (!$query->exists()) {
+            return ApiResponseService::error([], 'No feedback found to delete', 404);
+        }
+
+        // Delete the feedbacks
+        $deletedCount = $query->delete();
+
+        return ApiResponseService::success(null, 'Student feedback deleted successfully');
+    }
+}

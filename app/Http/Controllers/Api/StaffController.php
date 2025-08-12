@@ -484,6 +484,61 @@ class StaffController extends Controller
         return ApiResponseService::success($staff, 'Staff retrieved successfully');
     }
 
+    public function getStaffFeedbackList(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'subject_id' => 'required|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $filters = $validator->validated();
+
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $staff = Staff::query()
+            ->select('id', 'full_name')
+            ->with([
+                'classSubjects' => function ($query) use ($userSchoolId, $filters) {
+                    $query->whereHas('academicContext', function ($q) use ($userSchoolId, $filters) {
+                        $q->where('school_id', $userSchoolId)
+                            ->where('subject_id', $filters['subject_id']);
+                    });
+                },
+                'classSubjects.academicContext',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->whereHas('classSubjects', function ($query) use ($userSchoolId, $filters) {
+                $query->whereHas('academicContext', function ($q) use ($userSchoolId, $filters) {
+                    $q->where('school_id', $userSchoolId)
+                        ->where('subject_id', $filters['subject_id']);
+                });
+            })
+            ->get();
+
+        return ApiResponseService::success($staff, 'Staff retrieved successfully');
+    }
+
     /**
      * Update the specified resource in storage.
      */

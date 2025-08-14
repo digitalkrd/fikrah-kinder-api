@@ -18,12 +18,13 @@ use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
 use App\Models\ExpectedPaymentPercentage;
+use App\Services\StudentService;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
 {
 
-    public function login(Request $request)
+    public function login(Request $request, StudentService $studentService)
     {
         $validator = Validator::make($request->all(), [
             'email' => 'required|string',
@@ -59,59 +60,11 @@ class AuthController extends Controller
                 return ApiResponseService::error(null, __('trans.account_inactive'), 401);
             }
 
-            $departmentId = $userDetail->department_id;
             $schoolId = $userDetail->school_id;
 
-            $transactions = StudentFeeTransaction::with([
-                'student:id,full_name,current_school_class_id,current_section_id',
-                'student.schoolClass:id,name',
-                'student.section:id,name',
-                'discount:id,amount,type',
-                'academicContext:id,department_id,semester_id',
-            ])
-                ->where('student_id', $userDetail->id)
-                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
-                    $query->whereHas('academicContext', function ($q) use ($departmentId, $schoolId) {
-                        $q->where('department_id', $departmentId)->where('school_id', $schoolId);
-                    });
-                })
-                ->get();
-
-            $totalDebt = $transactions->sum('debt_amount');
-            $totalCredit = $transactions->sum('credit_amount');
-
-            $totalGovDiscount = 0;
-            $totalRegularDiscount = 0;
-            $totalPersonalAmountDiscount = 0;
-
-            foreach ($transactions as $item) {
-                $debt = $item->debt_amount;
-
-                if (!empty($item->zindany_syase_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);
-                    continue;
-                }
-
-                if (!empty($item->shahidana_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->shahidana_discount_percentage / 100);
-                    continue;
-                }
-
-                if (!empty($item->government_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->government_discount_percentage / 100);
-                }
-
-                if ($item->discount) {
-                    $discount = $item->discount;
-                    $totalRegularDiscount += $discount->type === 'fixed'
-                        ? $discount->amount
-                        : ($debt * ($discount->amount / 100));
-                }
-
-                $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
-            }
-
-            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+            $balanceData = $studentService->getDebtAndCreditBalance($userDetail);
+            $totalCredit = $balanceData['total_credit'];
+            $debtAfterAllDiscounts = $balanceData['debt_after_all_discounts'];
 
             $expectedPercentage = ExpectedPaymentPercentage::query()
                 ->where('school_id', $schoolId)
@@ -124,7 +77,7 @@ class AuthController extends Controller
                 : 100;
             //dd($actualPaidPercentage, $debtAfterAllDiscounts);
 
-            if ($expectedPercentage && $actualPaidPercentage < $expectedPercentage) {
+            if ($userDetail->has_expected_payment_percentage && $expectedPercentage && $actualPaidPercentage < $expectedPercentage) {
                 return ApiResponseService::error([
                     'expected_percentage' => $expectedPercentage,
                     'actual_paid_percentage' => $actualPaidPercentage,

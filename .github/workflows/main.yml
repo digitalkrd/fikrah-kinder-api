@@ -31,7 +31,7 @@ jobs:
             # php artisan db:seed --class=AcademicYearSortSeeder
             # php artisan db:seed --class=AssignTheoryToSubjectsSeeder
             # php artisan db:seed --class=FillSchoolAndDepartmentIdSeeder
-              php artisan db:seed --class=FeedbackQuestionSeeder
-              php artisan db:seed --class=AddStudentFeedbackPermissionSeeder
+            # php artisan db:seed --class=FeedbackQuestionSeeder
+            # php artisan db:seed --class=AddStudentFeedbackPermissionSeeder
             php artisan optimize:clear
 

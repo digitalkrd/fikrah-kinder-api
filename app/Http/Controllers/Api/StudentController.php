@@ -452,6 +452,7 @@ class StudentController extends Controller
             'students' => 'required|array',
             'students.*.student_id' => 'required|exists:students,id',
             'students.*.status_id' => 'required|exists:statuses,id',
+            'students.*.has_expected_payment_percentage' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -465,6 +466,7 @@ class StudentController extends Controller
                 ->where('id', $data['student_id'])
                 ->update([
                     'status_id' => $data['status_id'],
+                    'has_expected_payment_percentage' => $data['has_expected_payment_percentage'] ?? 1,
                 ]);
         }
 

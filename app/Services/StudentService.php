@@ -2,12 +2,13 @@
 
 namespace App\Services;
 
-use App\Enums\SchoolTypeEnum;
-use App\Models\Student;
-use App\Models\AcademicContext;
 use App\Models\School;
+use App\Models\Student;
+use App\Enums\SchoolTypeEnum;
+use App\Models\AcademicContext;
 use App\Models\StudentActivity;
 use App\Models\StudentClassSubject;
+use App\Models\StudentFeeTransaction;
 use Illuminate\Validation\ValidationException;
 
 class StudentService
@@ -287,6 +288,72 @@ class StudentService
         } else {
             return 'Excellent';
         }
+    }
+
+
+    public function getDebtAndCreditBalance(Student $student)
+    {
+        $departmentId = $student->department_id;
+        $schoolId = $student->school_id;
+        $academicYearId = $student?->department?->academic_year_id;
+
+        $transactions = StudentFeeTransaction::with([
+            'student:id,full_name,current_school_class_id,current_section_id',
+            'student.schoolClass:id,name',
+            'student.section:id,name',
+            'discount:id,amount,type',
+            'academicContext:id,department_id,semester_id',
+        ])
+            ->where('student_id', $student->id)
+            ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId, $academicYearId) {
+                $query->whereHas('academicContext', function ($q) use ($departmentId, $schoolId, $academicYearId) {
+                    $q->where('department_id', $departmentId)
+                        ->where('school_id', $schoolId)
+                        ->where('academic_year_id', $academicYearId);
+                });
+            })
+            ->get();
+
+        $totalDebt = $transactions->sum('debt_amount');
+        $totalCredit = $transactions->sum('credit_amount');
+
+        $totalGovDiscount = 0;
+        $totalRegularDiscount = 0;
+        $totalPersonalAmountDiscount = 0;
+
+        foreach ($transactions as $item) {
+            $debt = $item->debt_amount;
+
+            if (!empty($item->zindany_syase_discount_percentage)) {
+                $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);
+                continue;
+            }
+
+            if (!empty($item->shahidana_discount_percentage)) {
+                $totalGovDiscount += $debt * ($item->shahidana_discount_percentage / 100);
+                continue;
+            }
+
+            if (!empty($item->government_discount_percentage)) {
+                $totalGovDiscount += $debt * ($item->government_discount_percentage / 100);
+            }
+
+            if ($item->discount) {
+                $discount = $item->discount;
+                $totalRegularDiscount += $discount->type === 'fixed'
+                    ? $discount->amount
+                    : ($debt * ($discount->amount / 100));
+            }
+
+            $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
+        }
+
+        $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+
+        return [
+            'debt_after_all_discounts' => $debtAfterAllDiscounts,
+            'total_credit' => $totalCredit,
+        ];
     }
 
 

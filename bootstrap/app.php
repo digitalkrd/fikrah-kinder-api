@@ -1,10 +1,11 @@
 <?php
 
-use App\Http\Middleware\CheckPermissionMiddleware;
-use App\Http\Middleware\SetLocaleMiddleware;
 use App\Services\ApiResponseService;
 use Illuminate\Foundation\Application;
+use App\Http\Middleware\StudentMiddleware;
+use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Auth\AuthenticationException;
+use App\Http\Middleware\CheckPermissionMiddleware;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'locale' => SetLocaleMiddleware::class,
             'hasPermission' => CheckPermissionMiddleware::class,
+            'student' => StudentMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

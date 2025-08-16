@@ -407,8 +407,128 @@ class StudentController extends Controller
             );
         }
 
+        $previousDepartment = Department::select('school_id', 'academic_year_id')
+            ->find($student->department_id);
+
+        $previousAcademicContext = AcademicContext::query()
+            ->where('school_id', $previousDepartment->school_id)
+            ->where('academic_year_id', $previousDepartment->academic_year_id)
+            ->where('department_id', $student->department_id)
+            ->first();
+
+        $updatedStudent = $student->fresh();
+
+        $newDepartment = Department::select('school_id', 'academic_year_id')
+            ->find($updatedStudent->department_id);
+
+        $newAcademicContext = AcademicContext::query()
+            ->where('school_id', $newDepartment->school_id)
+            ->where('academic_year_id', $newDepartment->academic_year_id)
+            ->where('department_id', $updatedStudent->department_id)
+            ->first();
+
+        if ($previousAcademicContext) {
+            $userId = $request->user()->id;
+            $now = now()->toDateTimeString();
+
+            $feeTypes = [
+                FeeTypeEnum::STUDYFEE->value => $this->getTuitionFee($updatedStudent),
+                FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
+                FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
+                FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
+                FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
+            ];
+
+            foreach ($feeTypes as $id => $amount) {
+
+                $existingTransaction = StudentFeeTransaction::where([
+                    'student_id' => $student->id,
+                    'academic_context_id' => $previousAcademicContext->id,
+                    'fee_type_id' => $id,
+                ])->first();
+
+                $academicContext = $previousAcademicContext->id === $newAcademicContext->id ? $previousAcademicContext : $newAcademicContext;
+
+                if ($id === FeeTypeEnum::STUDYFEE->value) {
+
+                    if ($student->is_zindany_syase == 1) {
+                        $discountId = null;
+                        $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
+                        $shahidanaDiscountPercentage = null;
+                        $governmentDiscountPercentage = null;
+                    } else if ($student->is_shahidana == 1) {
+                        $discountId = null;
+                        $zindanySyaseDiscountPercentage = null;
+                        $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
+                        $governmentDiscountPercentage = null;
+                    } else {
+                        $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
+                        $zindanySyaseDiscountPercentage = null;
+                        $shahidanaDiscountPercentage = null;
+                        $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
+                    }
+                    if ($existingTransaction) {
+                        // update existing transaction (old one)
+                        $existingTransaction->update([
+                            'academic_context_id' => $academicContext->id, // migrate if changed
+                            'discount_id' => $discountId,
+                            'government_discount_percentage' => $governmentDiscountPercentage,
+                            'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                            'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                            'debt_amount' => $amount,
+                        ]);
+                    } else {
+                        // create new if not found
+                        StudentFeeTransaction::create([
+                            'student_id' => $student->id,
+                            'academic_context_id' => $academicContext->id,
+                            'fee_type_id' => $id,
+                            'discount_id' => $discountId,
+                            'government_discount_percentage' => $governmentDiscountPercentage,
+                            'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                            'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                            'date' => $now,
+                            'note' => FeeTypeEnum::labelByValue($id),
+                            'debt_amount' => $amount,
+                            'credit_amount' => 0,
+                            'added_by' => $userId,
+                        ]);
+                    }
+                } else {
+                    $governmentDiscountPercentage = null;
+                    $discountId = null;
+                    $zindanySyaseDiscountPercentage = null;
+                    $shahidanaDiscountPercentage = null;
+                    // Other fees → respect toggles
+                    if ($amount && $amount > 0) {
+                        if (!$existingTransaction) {
+                            StudentFeeTransaction::create([
+                                'student_id' => $student->id,
+                                'academic_context_id' => $academicContext->id,
+                                'fee_type_id' => $id,
+                                'discount_id' => $discountId,
+                                'government_discount_percentage' => $governmentDiscountPercentage,
+                                'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                                'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                                'date' => $now,
+                                'note' => FeeTypeEnum::labelByValue($id),
+                                'debt_amount' => $amount,
+                                'credit_amount' => 0,
+                                'added_by' => $userId,
+                            ]);
+                        }
+                    } else {
+                        // If fee not selected anymore → delete it
+                        if ($existingTransaction) {
+                            $existingTransaction->delete();
+                        }
+                    }
+                }
+            }
+        }
+
         return ApiResponseService::success([
-            'student' => $student->fresh(),
+            'student' => $updatedStudent,
             'attachments' => $uploadedAttachments,
             'certificate_attachment' => $uploadedCertificateAttachment,
         ], 'Student updated successfully');

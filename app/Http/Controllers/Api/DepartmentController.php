@@ -66,9 +66,19 @@ class DepartmentController extends Controller
 
     public function getDepartmentList(Request $request)
     {
+        $validator = Validator::make($request->all(), [
+            'school_id' => 'nullable|exists:schools,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $filters = $validator->validated();
         $isStaffAdmin = false;
+
         if (!$isStudent) {
             $staff = Staff::where('user_id', $user->id)->first();
             $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
@@ -90,6 +100,7 @@ class DepartmentController extends Controller
                     }
                 }
             })
+            ->when(isset($filters['school_id']), fn($q) => $q->where('school_id', $filters['school_id']))
             ->orderByDesc('created_at')
             ->get();
 

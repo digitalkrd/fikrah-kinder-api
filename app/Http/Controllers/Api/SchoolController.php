@@ -2,16 +2,22 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Staff;
 use App\Models\School;
 use App\Enums\RoleEnum;
+use App\Models\Setting;
+use App\Enums\StatusEnum;
+use App\Models\Department;
 use Illuminate\Support\Arr;
+use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
+use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
-use App\Models\Setting;
 use App\Services\ApiResponseService;
+use App\Services\SchoolService;
 use Illuminate\Support\Facades\Validator;
 
 class SchoolController extends Controller
@@ -62,7 +68,7 @@ class SchoolController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(Request $request)
+    public function store(Request $request, SchoolService $schoolService)
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:schools,name',
@@ -81,19 +87,7 @@ class SchoolController extends Controller
 
         $school = School::create($schoolData);
 
-        $settings = Setting::select('key', 'value')->where('school_id', 1)->get();
-        $newSettings = $settings->map(function ($setting) use ($school) {
-            return [
-                'key' => $setting->key,
-                'value' => $setting->value,
-                'school_id' => $school->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        })->toArray();
-
-        Setting::insert($newSettings);
-
+        $schoolService->handleNewSchoolSetup($school, $request->user());
 
         $uploadedAttachment = null;
         if ($attachment) {

@@ -69,7 +69,8 @@ class DepartmentController extends Controller
     public function getDepartmentList(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'school_id' => 'nullable|exists:schools,id',
+            'school_ids' => 'nullable|array',
+            'school_ids.*' => 'integer|exists:schools,id',
         ]);
 
         if ($validator->fails()) {
@@ -102,7 +103,7 @@ class DepartmentController extends Controller
                     }
                 }
             })
-            ->when(isset($filters['school_id']), fn($q) => $q->where('school_id', $filters['school_id']))
+            ->when(isset($filters['school_ids']), fn($q) => $q->whereIn('school_id', $filters['school_ids']))
             ->orderByDesc('created_at')
             ->get();
 

@@ -64,6 +64,7 @@ class UniqueRule implements ValidationRule
                 });
         } else {
             $query = DB::table($this->table)
+                ->whereNull('deleted_at')
                 ->where($this->column, $value);
             if ($isStudent) {
                 $query->where('school_id', $schoolId);

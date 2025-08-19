@@ -259,7 +259,7 @@ class SubjectController extends Controller
 
         $data = $validator->validated();
         $attachment = $data['module_descriptor_attachment'] ?? null;
-        $existingFile = $subject?->moduleDescriptorAttachment->file_path;
+        $existingFile = $subject?->moduleDescriptorAttachment?->file_path;
 
         $data = Arr::except($data, ['module_descriptor_attachment']);
 

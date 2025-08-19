@@ -67,6 +67,7 @@ return [
         'agree' => 'ڕازیم',
         'verysatisfied' => 'زۆر ڕازیم',
     ],
+    'departmnet_school_class_price_not_available' => 'نرخی ئەم پۆلەیە بۆ ئەو بەشەیە داخڵ نەکراوە',
 
 
 ];

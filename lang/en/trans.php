@@ -67,5 +67,6 @@ return [
         'agree' => 'Agree',
         'verysatisfied' => 'Very Satisfied',
     ],
+    'departmnet_school_class_price_not_available' => 'This class price is not available for this department',
 
 ];

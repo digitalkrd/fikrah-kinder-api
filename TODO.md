@@ -16,7 +16,7 @@ make excepetec payment percnetage and student active as middleware  (done)
 
 test e assign student after chnagig class for the same year or section 
 
-add student traction logic the one from store to update all the cases
+add student traction logic the one from store to update all the cases (done)
 
 in student feed acccept subject id and staff id and for the questions make it table for the razem and those status create enum class and for the result store it in a table quesiton_id their status_value id and store 
 deparmtne and school id (done) 

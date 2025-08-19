@@ -75,7 +75,7 @@ class StudentFeeTransactionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
-            'semester_id' => 'required|exists:semesters,id',
+            //'semester_id' => 'required|exists:semesters,id',
             //'department_id' => 'required|exists:departments,id',
             'fee_type_id' => 'required|exists:fee_types,id',
             'discount_id' => 'nullable|exists:discounts,id',
@@ -92,15 +92,17 @@ class StudentFeeTransactionController extends Controller
 
         $data = $validator->validated();
 
-        $studentDepartment = Student::where('id', $data['student_id'])->value('department_id');
+        $student = Student::where('id', $data['student_id'])->first();
 
-        $department = Department::select('school_id', 'academic_year_id')->find($studentDepartment);
+        $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
 
         $academicContext = AcademicContext::query()
             ->where('school_id', $department->school_id)
             ->where('academic_year_id', $department->academic_year_id)
-            ->where('department_id', $studentDepartment)
-            ->where('semester_id', $data['semester_id'])
+            ->where('department_id', $student->department_id)
+            ->where('school_class_id', $student->current_school_class_id)
+            ->where('section_id', $student->current_section_id)
+            //->where('semester_id', $data['semester_id'])
             ->first();
 
         if (!$academicContext) {

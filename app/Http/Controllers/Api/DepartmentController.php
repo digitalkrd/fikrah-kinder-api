@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Models\Staff;
 use App\Enums\RoleEnum;
+use App\Models\Student;
 use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
@@ -15,6 +16,7 @@ use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -302,6 +304,20 @@ class DepartmentController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        // Check if any student is assigned to this department
+        $studentsCount = Student::where('department_id', $department->id)->count();
+
+        // Check if any staff is assigned via pivot table
+        $staffCount = DB::table('department_staff')->where('department_id', $department->id)->count();
+
+        if ($studentsCount > 0 || $staffCount > 0) {
+            return ApiResponseService::error(
+                [],
+                'Cannot delete department: it is assigned to students or staff.',
+                400
+            );
+        }
         $department->delete();
 
         return ApiResponseService::success(null, 'Department deleted successfully');

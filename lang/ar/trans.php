@@ -67,6 +67,7 @@ return [
         'agree' => 'راضي',
         'verysatisfied' => 'كثير راضي',
     ],
+    'departmnet_school_class_price_not_available' => 'سعر هذا الصف غير موجود في هذا القسم',
 
 
 

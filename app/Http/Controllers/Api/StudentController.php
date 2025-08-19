@@ -202,14 +202,20 @@ class StudentController extends Controller
                 ->where('school_id', $department->school_id)
                 ->where('academic_year_id', $department->academic_year_id)
                 ->where('department_id', $student->department_id)
+                ->where('school_class_id', $student->current_school_class_id)
+                ->where('section_id', $student->current_section_id)
                 ->first();
 
             if ($academicContext) {
                 $userId = $request->user()->id;
                 $now = now()->toDateTimeString();
+                $tuitionFee = $this->getTuitionFee($student);
 
+                if (is_null($tuitionFee)) {
+                    return ApiResponseService::error([], __('trans.departmnet_school_class_price_not_available'), 400);
+                }
                 $feeTypes = [
-                    FeeTypeEnum::STUDYFEE->value => $this->getTuitionFee($student),
+                    FeeTypeEnum::STUDYFEE->value => $tuitionFee,
                     FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
                     FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
                     FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
@@ -260,6 +266,8 @@ class StudentController extends Controller
                         ]);
                     }
                 }
+            } else {
+                return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
             }
 
             DB::commit();
@@ -359,151 +367,144 @@ class StudentController extends Controller
 
         $data = $validator->validated();
 
-        $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
-        if (!empty($data['password'])) {
-            $userData['password'] = Hash::make($data['password']);
-            $userData['plain_password'] = $data['password'];
-            $userData['code'] = $data['student_code'];
-        }
+        DB::beginTransaction();
 
-        $user->update($userData);
+        try {
 
-        $attachments = $data['attachments'] ?? [];
-        $existingFiles = $student?->attachments->pluck('file_path')->toArray();
-        $certificateAttachment = $data['certificate_attachment'] ?? null;
-        $existingCertificateFile = $student?->certificateAttachment?->file_path;
+            $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
+            if (!empty($data['password'])) {
+                $userData['password'] = Hash::make($data['password']);
+                $userData['plain_password'] = $data['password'];
+                $userData['code'] = $data['student_code'];
+            }
 
-        $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
-        if (empty($studentData['full_name']['en'])) {
-            $studentData['full_name']['en'] = $studentData['full_name']['ckb'];
-        }
-        if (empty($studentData['full_name']['ar'])) {
-            $studentData['full_name']['ar'] = $studentData['full_name']['ckb'];
-        }
-        $student->update($studentData);
+            $user->update($userData);
 
-        $uploadedAttachments = [];
-        $uploadedCertificateAttachment = null;
+            $attachments = $data['attachments'] ?? [];
+            $existingFiles = $student?->attachments->pluck('file_path')->toArray();
+            $certificateAttachment = $data['certificate_attachment'] ?? null;
+            $existingCertificateFile = $student?->certificateAttachment?->file_path;
 
-        if (!empty($attachments)) {
-            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
-                $attachments,
-                'students/attachments',
-                $request->user()->id,
-                'App\Models\Student',
-                $student->id,
-                $existingFiles
-            );
-        }
+            $studentData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'attachments', 'certificate_attachment']);
+            if (empty($studentData['full_name']['en'])) {
+                $studentData['full_name']['en'] = $studentData['full_name']['ckb'];
+            }
+            if (empty($studentData['full_name']['ar'])) {
+                $studentData['full_name']['ar'] = $studentData['full_name']['ckb'];
+            }
 
-        if ($certificateAttachment) {
-            $uploadedCertificateAttachment = FileUploadHelper::uploadAttachment(
-                $certificateAttachment,
-                'students/certificates',
-                $request->user()->id,
-                'App\Models\Student',
-                $student->id,
-                $existingCertificateFile
-            );
-        }
 
-        $previousDepartment = Department::select('school_id', 'academic_year_id')
-            ->find($student->department_id);
+            $previousStudent = clone $student;; // makes a copy of current attributes
 
-        $previousAcademicContext = AcademicContext::query()
-            ->where('school_id', $previousDepartment->school_id)
-            ->where('academic_year_id', $previousDepartment->academic_year_id)
-            ->where('department_id', $student->department_id)
-            ->first();
+            $student->update($studentData);
 
-        $updatedStudent = $student->fresh();
+            $uploadedAttachments = [];
+            $uploadedCertificateAttachment = null;
 
-        $newDepartment = Department::select('school_id', 'academic_year_id')
-            ->find($updatedStudent->department_id);
+            if (!empty($attachments)) {
+                $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                    $attachments,
+                    'students/attachments',
+                    $request->user()->id,
+                    'App\Models\Student',
+                    $student->id,
+                    $existingFiles
+                );
+            }
 
-        $newAcademicContext = AcademicContext::query()
-            ->where('school_id', $newDepartment->school_id)
-            ->where('academic_year_id', $newDepartment->academic_year_id)
-            ->where('department_id', $updatedStudent->department_id)
-            ->first();
+            if ($certificateAttachment) {
+                $uploadedCertificateAttachment = FileUploadHelper::uploadAttachment(
+                    $certificateAttachment,
+                    'students/certificates',
+                    $request->user()->id,
+                    'App\Models\Student',
+                    $student->id,
+                    $existingCertificateFile
+                );
+            }
 
-        if ($previousAcademicContext) {
-            $userId = $request->user()->id;
-            $now = now()->toDateTimeString();
+            $previousDepartment = Department::select('school_id', 'academic_year_id')
+                ->find($previousStudent->department_id);
 
-            $feeTypes = [
-                FeeTypeEnum::STUDYFEE->value => $this->getTuitionFee($updatedStudent),
-                FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
-                FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
-                FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
-                FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
-            ];
+            $previousAcademicContext = AcademicContext::query()
+                ->where('school_id', $previousDepartment->school_id)
+                ->where('academic_year_id', $previousDepartment->academic_year_id)
+                ->where('department_id', $previousStudent->department_id)
+                ->where('school_class_id', $previousStudent->current_school_class_id)
+                ->where('section_id', $previousStudent->current_section_id)
+                ->first();
 
-            foreach ($feeTypes as $id => $amount) {
+            $updatedStudent = $student->fresh();
 
-                $existingTransaction = StudentFeeTransaction::where([
-                    'student_id' => $student->id,
-                    'academic_context_id' => $previousAcademicContext->id,
-                    'fee_type_id' => $id,
-                ])->first();
+            $newDepartment = Department::select('school_id', 'academic_year_id')
+                ->find($updatedStudent->department_id);
 
-                $academicContext = $previousAcademicContext->id === $newAcademicContext->id ? $previousAcademicContext : $newAcademicContext;
+            $newAcademicContext = AcademicContext::query()
+                ->where('school_id', $newDepartment->school_id)
+                ->where('academic_year_id', $newDepartment->academic_year_id)
+                ->where('department_id', $updatedStudent->department_id)
+                ->where('school_class_id', $updatedStudent->current_school_class_id)
+                ->where('section_id', $updatedStudent->current_section_id)
+                ->first();
 
-                if ($id === FeeTypeEnum::STUDYFEE->value) {
+            if ($previousAcademicContext && $newAcademicContext) {
+                $userId = $request->user()->id;
+                $now = now()->toDateTimeString();
+                $tuitionFee = $this->getTuitionFee($updatedStudent);
 
-                    if ($student->is_zindany_syase == 1) {
-                        $discountId = null;
-                        $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
-                        $shahidanaDiscountPercentage = null;
-                        $governmentDiscountPercentage = null;
-                    } else if ($student->is_shahidana == 1) {
-                        $discountId = null;
-                        $zindanySyaseDiscountPercentage = null;
-                        $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
-                        $governmentDiscountPercentage = null;
-                    } else {
-                        $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
-                        $zindanySyaseDiscountPercentage = null;
-                        $shahidanaDiscountPercentage = null;
-                        $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
-                    }
-                    if ($existingTransaction) {
-                        // update existing transaction (old one)
-                        $existingTransaction->update([
-                            'academic_context_id' => $academicContext->id, // migrate if changed
-                            'discount_id' => $discountId,
-                            'government_discount_percentage' => $governmentDiscountPercentage,
-                            'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
-                            'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
-                            'debt_amount' => $amount,
-                        ]);
-                    } else {
-                        // create new if not found
-                        StudentFeeTransaction::create([
-                            'student_id' => $student->id,
-                            'academic_context_id' => $academicContext->id,
-                            'fee_type_id' => $id,
-                            'discount_id' => $discountId,
-                            'government_discount_percentage' => $governmentDiscountPercentage,
-                            'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
-                            'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
-                            'date' => $now,
-                            'note' => FeeTypeEnum::labelByValue($id),
-                            'debt_amount' => $amount,
-                            'credit_amount' => 0,
-                            'added_by' => $userId,
-                        ]);
-                    }
-                } else {
-                    $governmentDiscountPercentage = null;
-                    $discountId = null;
-                    $zindanySyaseDiscountPercentage = null;
-                    $shahidanaDiscountPercentage = null;
-                    // Other fees → respect toggles
-                    if ($amount && $amount > 0) {
-                        if (!$existingTransaction) {
+                if (is_null($tuitionFee)) {
+                    return ApiResponseService::error([], __('trans.departmnet_school_class_price_not_available'), 400);
+                }
+                $feeTypes = [
+                    FeeTypeEnum::STUDYFEE->value => $tuitionFee,
+                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
+                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
+                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
+                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
+                ];
+
+                foreach ($feeTypes as $id => $amount) {
+
+                    $existingTransaction = StudentFeeTransaction::where([
+                        'student_id' => $previousStudent->id,
+                        'academic_context_id' => $previousAcademicContext->id,
+                        'fee_type_id' => $id,
+                    ])->first();
+
+                    $academicContext = $previousAcademicContext->id === $newAcademicContext->id ? $previousAcademicContext : $newAcademicContext;
+
+                    if ($id === FeeTypeEnum::STUDYFEE->value) {
+
+                        if ($updatedStudent->is_zindany_syase == 1) {
+                            $discountId = null;
+                            $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
+                            $shahidanaDiscountPercentage = null;
+                            $governmentDiscountPercentage = null;
+                        } else if ($updatedStudent->is_shahidana == 1) {
+                            $discountId = null;
+                            $zindanySyaseDiscountPercentage = null;
+                            $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
+                            $governmentDiscountPercentage = null;
+                        } else {
+                            $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
+                            $zindanySyaseDiscountPercentage = null;
+                            $shahidanaDiscountPercentage = null;
+                            $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
+                        }
+                        if ($existingTransaction) {
+                            // update existing transaction (old one)
+                            $existingTransaction->update([
+                                'academic_context_id' => $academicContext->id, // migrate if changed
+                                'discount_id' => $discountId,
+                                'government_discount_percentage' => $governmentDiscountPercentage,
+                                'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                                'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                                'debt_amount' => $amount,
+                            ]);
+                        } else {
+                            // create new if not found
                             StudentFeeTransaction::create([
-                                'student_id' => $student->id,
+                                'student_id' => $previousStudent->id,
                                 'academic_context_id' => $academicContext->id,
                                 'fee_type_id' => $id,
                                 'discount_id' => $discountId,
@@ -518,20 +519,64 @@ class StudentController extends Controller
                             ]);
                         }
                     } else {
-                        // If fee not selected anymore → delete it
-                        if ($existingTransaction) {
-                            $existingTransaction->delete();
+                        $governmentDiscountPercentage = null;
+                        $discountId = null;
+                        $zindanySyaseDiscountPercentage = null;
+                        $shahidanaDiscountPercentage = null;
+                        // Other fees → respect toggles
+                        
+                        if ($amount && $amount > 0) {
+                            if ($existingTransaction) {
+                                // 🔥 migrate to new academic context if changed
+                                $existingTransaction->update([
+                                    'academic_context_id' => $academicContext->id,
+                                    'discount_id' => $discountId,
+                                    'government_discount_percentage' => $governmentDiscountPercentage,
+                                    'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                                    'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                                    'debt_amount' => $amount,
+                                ]);
+                            } else {
+                                // create new
+                                StudentFeeTransaction::create([
+                                    'student_id' => $previousStudent->id,
+                                    'academic_context_id' => $academicContext->id,
+                                    'fee_type_id' => $id,
+                                    'discount_id' => $discountId,
+                                    'government_discount_percentage' => $governmentDiscountPercentage,
+                                    'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                                    'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                                    'date' => $now,
+                                    'note' => FeeTypeEnum::labelByValue($id),
+                                    'debt_amount' => $amount,
+                                    'credit_amount' => 0,
+                                    'added_by' => $userId,
+                                ]);
+                            }
+                        } else {
+                            // If fee not selected anymore → delete it
+                            if ($existingTransaction) {
+                                $existingTransaction->delete();
+                            }
                         }
                     }
+                    // $existingTransaction = null;
                 }
+            } else {
+                return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
             }
-        }
 
-        return ApiResponseService::success([
-            'student' => $updatedStudent,
-            'attachments' => $uploadedAttachments,
-            'certificate_attachment' => $uploadedCertificateAttachment,
-        ], 'Student updated successfully');
+            DB::commit();
+
+            return ApiResponseService::success([
+                'student' => $updatedStudent,
+                'attachments' => $uploadedAttachments,
+                'certificate_attachment' => $uploadedCertificateAttachment,
+            ], 'Student updated successfully');
+        } catch (Throwable $e) {
+            DB::rollBack();
+            return ApiResponseService::error([], 'Something went wrong: ' . $e->getMessage(), 400);
+        }
     }
 
     /**

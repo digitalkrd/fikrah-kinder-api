@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Setting;
 use App\Models\Student;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -103,6 +104,13 @@ class StudentFeedbackController extends Controller
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+        $isStudentFeedbackEnabled = (int) Setting::where('key', 'is_student_feedback_enabled')->where('school_id', $schoolId)->value('value');
+
+        if(!$isStudentFeedbackEnabled) {   
+            return ApiResponseService::error([], 'Student Feedback is not activated.', 400);
         }
 
         $data = $validator->validated();

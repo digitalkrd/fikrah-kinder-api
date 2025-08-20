@@ -68,6 +68,7 @@ return [
         'verysatisfied' => 'كثير راضي',
     ],
     'departmnet_school_class_price_not_available' => 'سعر هذا الصف غير موجود في هذا القسم',
+    'debt_and_credit_are_passed_together' => 'تم تمرير الدين والرصيد معًا، يجب تمرير واحد فقط',
 
 
 

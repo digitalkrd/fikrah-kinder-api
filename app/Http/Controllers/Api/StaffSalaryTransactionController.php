@@ -95,6 +95,7 @@ class StaffSalaryTransactionController extends Controller
         $filters = $validator->validated();
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = $this->getStaffSalaryTransactionFilters($user);
+        [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         // Determine target month/year for previous salary data
         $targetMonth = $filters['month'] ?? now()->month;
@@ -172,7 +173,7 @@ class StaffSalaryTransactionController extends Controller
 
             $staffList = $staffQuery->get();
 
-            $socialSecurityPercentage = Setting::where('key', 'social_security_percentage')->value('value');
+            $socialSecurityPercentage = (float) Setting::where('key', 'social_security_percentage')->where('school_id', $currentSchoolId)->value('value');
 
             // Map staff to mimic salary transaction structure
             $staffTransactions = $staffList->map(function ($staff) use ($socialSecurityPercentage) {

@@ -114,6 +114,8 @@ class StudentController extends Controller
         }
 
         $data = $validator->validated();
+        $authUser = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($authUser);
 
         DB::beginTransaction();
 
@@ -216,10 +218,10 @@ class StudentController extends Controller
                 }
                 $feeTypes = [
                     FeeTypeEnum::STUDYFEE->value => $tuitionFee,
-                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
-                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
-                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
-                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
+                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->where('school_id', $schoolId)->value('value') : null,
+                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->where('school_id', $schoolId)->value('value') : null,
+                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->where('school_id', $schoolId)->value('value') : null,
+                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->where('school_id', $schoolId)->value('value') : null,
                 ];
 
                 foreach ($feeTypes as $id => $amount) {
@@ -229,19 +231,19 @@ class StudentController extends Controller
 
                             if ($student->is_zindany_syase == 1) {
                                 $discountId = null;
-                                $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
+                                $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->where('school_id', $schoolId)->value('value');
                                 $shahidanaDiscountPercentage = null;
                                 $governmentDiscountPercentage = null;
                             } else if ($student->is_shahidana == 1) {
                                 $discountId = null;
                                 $zindanySyaseDiscountPercentage = null;
-                                $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
+                                $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->where('school_id', $schoolId)->value('value');
                                 $governmentDiscountPercentage = null;
                             } else {
                                 $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
                                 $zindanySyaseDiscountPercentage = null;
                                 $shahidanaDiscountPercentage = null;
-                                $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
+                                $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->where('school_id', $schoolId)->value('value');
                             }
                         } else {
                             $governmentDiscountPercentage = null;
@@ -344,6 +346,7 @@ class StudentController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $student = Student::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -457,10 +460,10 @@ class StudentController extends Controller
                 }
                 $feeTypes = [
                     FeeTypeEnum::STUDYFEE->value => $tuitionFee,
-                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->value('value') : null,
-                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->value('value') : null,
-                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->value('value') : null,
-                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->value('value') : null,
+                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->where('school_id', $currentSchoolId)->value('value') : null,
+                    FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->where('school_id', $currentSchoolId)->value('value') : null,
+                    FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->where('school_id', $currentSchoolId)->value('value') : null,
+                    FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->where('school_id', $currentSchoolId)->value('value') : null,
                 ];
 
                 foreach ($feeTypes as $id => $amount) {
@@ -477,19 +480,19 @@ class StudentController extends Controller
 
                         if ($updatedStudent->is_zindany_syase == 1) {
                             $discountId = null;
-                            $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->value('value');
+                            $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->where('school_id', $currentSchoolId)->value('value');
                             $shahidanaDiscountPercentage = null;
                             $governmentDiscountPercentage = null;
                         } else if ($updatedStudent->is_shahidana == 1) {
                             $discountId = null;
                             $zindanySyaseDiscountPercentage = null;
-                            $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->value('value');
+                            $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->where('school_id', $currentSchoolId)->value('value');
                             $governmentDiscountPercentage = null;
                         } else {
                             $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
                             $zindanySyaseDiscountPercentage = null;
                             $shahidanaDiscountPercentage = null;
-                            $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->value('value');
+                            $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->where('school_id', $currentSchoolId)->value('value');
                         }
                         if ($existingTransaction) {
                             // update existing transaction (old one)

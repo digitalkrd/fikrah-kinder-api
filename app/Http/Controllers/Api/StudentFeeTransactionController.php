@@ -92,6 +92,12 @@ class StudentFeeTransactionController extends Controller
 
         $data = $validator->validated();
 
+        if ($data['debt_amount'] > 0 && $data['credit_amount'] > 0) {
+            return ApiResponseService::validation([
+                'debt_amount' => [__('trans.debt_and_credit_are_passed_together')]
+            ], __('trans.validation_failed'));
+        }
+
         $student = Student::where('id', $data['student_id'])->first();
 
         $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
@@ -180,7 +186,15 @@ class StudentFeeTransactionController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $transaction->update($validator->validated());
+        $data = $validator->validated();
+
+        if ($data['debt_amount'] > 0 && $data['credit_amount'] > 0) {
+            return ApiResponseService::validation([
+                'debt_amount' => [__('trans.debt_and_credit_are_passed_together')]
+            ], __('trans.validation_failed'));
+        }
+
+        $transaction->update($data);
 
         return ApiResponseService::success($transaction, 'Student fee transaction updated successfully');
     }

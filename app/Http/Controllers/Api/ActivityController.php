@@ -125,9 +125,11 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())],
+            'name' => ['required', 'string', 'max:255'],
             'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())],
             'mark' => 'required|numeric',
+            'is_hidden' => 'nullable|boolean',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
         ]);
@@ -215,9 +217,11 @@ class ActivityController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())->ignore($activity->id)],
+            // 'name' => ['required', 'string', 'max:255', UniqueRule::for('activities', 'name', $request->user())->ignore($activity->id)],
+            'name' => ['required', 'string', 'max:255'],
             'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())->ignore($activity->id)],
             'mark' => 'required|numeric',
+            'is_hidden' => 'nullable|boolean',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',
         ]);

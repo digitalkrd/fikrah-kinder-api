@@ -190,6 +190,9 @@ class StudentService
             ->where('student_id', $student->id)
             ->where('school_class_id', $currentSchoolClassId)
             ->whereIn('subject_id', $subjectIds)
+            ->whereHas('activity', function ($q) {
+                $q->where('is_hidden', 0);
+            })
             ->when($departmentId, fn($q) => $q->whereHas(
                 'activity.academicContext',
                 fn($q) =>

@@ -68,6 +68,6 @@ return [
         'verysatisfied' => 'زۆر ڕازیم',
     ],
     'departmnet_school_class_price_not_available' => 'نرخی ئەم پۆلەیە بۆ ئەو بەشەیە داخڵ نەکراوە',
-
+    'debt_and_credit_are_passed_together' => 'هەردووك قەرز و قەرزدراو نێردران، دەبێت تەنها یەكی بنێریت',
 
 ];

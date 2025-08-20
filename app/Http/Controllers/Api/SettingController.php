@@ -114,7 +114,13 @@ class SettingController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $setting->update($validator->validated());
+        $data = $validator->validated();
+
+        if($setting->key == 'is_student_feedback_enabled' && !in_array((int) $data['value'], [0, 1])) {   
+            return ApiResponseService::error([], 'Student Feedback enabled should be equal to 0 or 1.', 400);
+        }
+
+        $setting->update($data);
 
         return ApiResponseService::success($setting, 'Setting updated successfully');
     }

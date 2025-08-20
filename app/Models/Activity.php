@@ -17,6 +17,7 @@ class Activity extends BaseModel
         'sort',
         //'semester_id',
         'academic_context_id',
+        'is_hidden',
         'added_by',
     ];
 

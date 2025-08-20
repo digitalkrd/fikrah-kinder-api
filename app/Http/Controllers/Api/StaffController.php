@@ -165,7 +165,16 @@ class StaffController extends Controller
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
-        $settings = Setting::select('key', 'value')->get()->pluck('value', 'key');
+        $settings = Setting::select('key', 'value')
+        ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+        ->get()
+        ->pluck('value', 'key');
 
         $staffs->getCollection()->transform(function ($staff) use ($settings) {
 
@@ -315,6 +324,8 @@ class StaffController extends Controller
         }
 
         $data = $validator->validated();
+        $user = $request->user();
+        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $employmentType = $data['employment_type'] ?? null;
         $basic = $data['basic_salary'] ?? 0;
@@ -329,7 +340,7 @@ class StaffController extends Controller
             $totalSalary = $basic + $extra;
 
             if ($hasSocial) {
-                $socialPercentage = (float) Setting::where('key', 'social_security_percentage')->value('value');
+                $socialPercentage = (float) Setting::where('key', 'social_security_percentage')->where('school_d', $schoolId)->value('value');
                 $socialDeduction = ($socialPercentage > 0) ? ($basic * ($socialPercentage / 100)) : 0;
                 $totalSalary -= $socialDeduction;
             }
@@ -422,6 +433,7 @@ class StaffController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $staff = Staff::query()
             ->with([
@@ -475,7 +487,7 @@ class StaffController extends Controller
         };
 
         $settingValue = $settingKey
-            ? Setting::where('key', $settingKey)->value('value')
+            ? Setting::where('key', $settingKey)->where('school_id', $currentSchoolId)->value('value')
             : 0;
 
         $staff->per_hour_price = $settingValue ? (float) ($settingValue) : 0;

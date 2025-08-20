@@ -10,13 +10,16 @@ WHERE id NOT IN (
     GROUP BY student_id, activity_id, school_class_id, subject_id
 );
 ---
-in expecte dpayment percentage by pass coniditon for certain students according to status or something  (done) 
 
-make excepetec payment percnetage and student active as middleware  (done) 
+in student fee transaction if credtt and debt both were more than 0 return validation message in store and update case (done)
+
+for activity add is_hidden for exmaple at first they are all hidden from studetn so that the students dont see result when it became is hidden false then show it (done)
+
+for create and edit activity remove uniqness on name of activity (done)
+
+add another key in setting for student fedabck if it was true then show the form of feedback of student otherwise hide it also do that condition on backend and front end side
+
 
 test e assign student after chnagig class for the same year or section 
 
-add student traction logic the one from store to update all the cases (done)
 
-in student feed acccept subject id and staff id and for the questions make it table for the razem and those status create enum class and for the result store it in a table quesiton_id their status_value id and store 
-deparmtne and school id (done) 

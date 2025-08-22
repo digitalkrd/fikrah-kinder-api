@@ -27,11 +27,14 @@ class UpdateAcademicYearJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public function handle(User $user, StudentService $studentService): void
+    public function __construct(public User $user)
     {
-        DB::transaction(function () use ($user, $studentService) {
+    }
+    public function handle(StudentService $studentService): void
+    {
+        DB::transaction(function () use ($studentService) {
 
-            [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+            [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($this->user);
             $newYear = AcademicYear::query()
                 ->where('status_id', StatusEnum::ACTIVE->value)
                 ->where('school_id', $userSchoolId)

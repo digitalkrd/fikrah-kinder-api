@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\User;
 use App\Models\Staff;
 use App\Models\Student;
 use App\Models\Activity;
@@ -10,6 +11,7 @@ use App\Models\Department;
 use App\Models\SchoolClass;
 use App\Models\AcademicYear;
 use Illuminate\Bus\Queueable;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use App\Services\StudentService;
 use App\Models\StaffClassSubject;
@@ -25,17 +27,28 @@ class UpdateAcademicYearJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public function handle(StudentService $studentService): void
+    public function handle(User $user, StudentService $studentService): void
     {
-        DB::transaction(function () use ($studentService) {
-            $newYear = AcademicYear::where('status_id', StatusEnum::ACTIVE->value)->firstOrFail();
+        DB::transaction(function () use ($user, $studentService) {
+
+            [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+            $newYear = AcademicYear::query()
+                ->where('status_id', StatusEnum::ACTIVE->value)
+                ->where('school_id', $userSchoolId)
+                ->firstOrFail();
             $previousSort = $newYear->sort - 1;
-            $previousYear = AcademicYear::where('sort', $previousSort)->first();
+            $previousYear = AcademicYear::query()
+                ->where('sort', $previousSort)
+                ->where('school_id', $userSchoolId)
+                ->first();
 
             if (!$previousYear) return;
 
             // Step 1: Clone Academic Contexts to new year
-            $oldContexts = AcademicContext::where('academic_year_id', $previousYear->id)->get();
+            $oldContexts = AcademicContext::query()
+                ->where('academic_year_id', $previousYear->id)
+                ->where('school_id', $userSchoolId)
+                ->get();
 
             $contextMap = [];
             $newContextMap = [];
@@ -57,7 +70,12 @@ class UpdateAcademicYearJob implements ShouldQueue
 
             // Step 2: Copy Activities to new year with new academic_context_id
             $activities = Activity::with('academicContext')
-                ->whereHas('academicContext', fn($q) => $q->where('academic_year_id', $previousYear->id))
+                ->whereHas(
+                    'academicContext',
+                    fn($q) =>
+                    $q->where('academic_year_id', $previousYear->id)
+                        ->where('school_id', $userSchoolId)
+                )
                 ->get();
 
             foreach ($activities as $activity) {
@@ -73,19 +91,23 @@ class UpdateAcademicYearJob implements ShouldQueue
             }
 
             // Step 3: Update students and insert new StudentClassSubjects
-            $students = Student::with(['department', 'schoolClass'])->get();
+            $students = Student::query()
+                ->with(['department', 'schoolClass'])
+                ->where('school_id', $userSchoolId)
+                ->get();
 
             $studentNextClassMap = [];
 
-            $studentNextClassMap = [];
-
-            $groupedByClass = $students->groupBy(function ($student) use ($studentService, &$studentNextClassMap) {
+            $groupedByClass = $students->groupBy(function ($student) use ($userSchoolId, $studentService, &$studentNextClassMap) {
                 $results = $studentService->calculateStudentSubjectsMark($student->id, ['semester_id' => null]);
                 $passed = collect($results['subjects'] ?? [])->every(fn($s) => $s['status'] === 'Passed');
 
                 $nextClassId = $student->current_school_class_id;
                 if ($passed && $student->schoolClass) {
-                    $nextClassId = SchoolClass::where('sort', $student->schoolClass->sort + 1)->value('id') ?? $student->current_school_class_id;
+                    $nextClassId = SchoolClass::query()
+                        ->where('school_id', $userSchoolId)
+                        ->where('sort', $student->schoolClass->sort + 1)
+                        ->value('id') ?? $student->current_school_class_id;
                     $student->update(['current_school_class_id' => $nextClassId]);
                 }
 
@@ -168,7 +190,12 @@ class UpdateAcademicYearJob implements ShouldQueue
             }
 
             // Step 4: Insert staff class subjects
-            $staff = Staff::with(['departments', 'schools'])->get();
+            $staff = Staff::query()
+                ->with(['departments', 'schools'])
+                ->whereHas('schools', function ($q) use ($userSchoolId) {
+                    $q->where('school_id', $userSchoolId);
+                })
+                ->get();
 
             foreach ($staff as $s) {
                 $departmentIds = $s->departments->pluck('department_id')->toArray();

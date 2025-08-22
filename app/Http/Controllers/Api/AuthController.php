@@ -198,7 +198,7 @@ class AuthController extends Controller
             $userDetail->remaining_balance = round($remainingBalance, 2);
             $userDetail->paid_percentage = $actualPaidPercentage;
         } else {
-            $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->first();
+            $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->firstOrFail();
             $isBologna = UtilityHelper::isBolognaStaff($userDetail);
         }
 

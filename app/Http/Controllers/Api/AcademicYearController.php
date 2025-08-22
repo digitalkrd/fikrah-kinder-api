@@ -190,7 +190,7 @@ class AcademicYearController extends Controller
                 })
                 ->update(['academic_year_id' => $academicYearId]);
 
-            //updateAcademicYearJob::dispatch();
+            updateAcademicYearJob::dispatch($user);
         }
 
         $academicYear = AcademicYear::query()

@@ -17,7 +17,7 @@ for activity add is_hidden for exmaple at first they are all hidden from studetn
 
 for create and edit activity remove uniqness on name of activity (done)
 
-add another key in setting for student fedabck if it was true then show the form of feedback of student otherwise hide it also do that condition on backend and front end side
+add another key in setting for student fedabck if it was true then show the form of feedback of student otherwise hide it also do that condition on backend and front end side (done)
 
 
 test e assign student after chnagig class for the same year or section 

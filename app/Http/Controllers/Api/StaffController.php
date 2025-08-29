@@ -11,6 +11,7 @@ use App\Enums\RoleTypeEnum;
 use App\Rules\RoleTypeRule;
 use Illuminate\Support\Arr;
 use App\Enums\StaffTypeEnum;
+use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Services\StaffService;
@@ -162,6 +163,7 @@ class StaffController extends Controller
                     $q->where('role_id', $filters['role_id']);
                 });
             })
+            ->where('status_id', StatusEnum::ACTIVE->value)
             ->orderByDesc('created_at')
             ->paginate($perPage);
 

@@ -51,7 +51,8 @@ class StudentValidator
             'is_shahidana' => 'nullable|boolean',
             'has_clothing' => 'nullable|boolean',
             'has_student_identity' => 'nullable|boolean',
-            'has_food' => 'nullable|boolean',
+            'has_first_semester_food' => 'nullable|boolean',
+            'has_second_semester_food' => 'nullable|boolean',
             'has_book' => 'nullable|boolean',
         ];
     }
@@ -101,7 +102,8 @@ class StudentValidator
             'is_shahidana' => 'nullable|boolean',
             'has_clothing' => 'nullable|boolean',
             'has_student_identity' => 'nullable|boolean',
-            'has_food' => 'nullable|boolean',
+            'has_first_semester_food' => 'nullable|boolean',
+            'has_second_semester_food' => 'nullable|boolean',
             'has_book' => 'nullable|boolean',
         ];
     }

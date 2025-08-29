@@ -20,6 +20,7 @@ class FeeTypeSeeder extends Seeder
         foreach (FeeTypeEnum::cases() as $enum) {
             FeeType::create([
                 'name' => FeeTypeEnum::labelByValue($enum->value),
+                'school_id' => 1,
                 'added_by' => 1
             ]);
         }

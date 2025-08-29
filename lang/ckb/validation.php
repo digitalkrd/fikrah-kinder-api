@@ -241,7 +241,8 @@ return [
         'is_shahidana' => 'شەهیدانە',
         'has_clothing' => 'جل و بەرگ هەیە',
         'has_book' => 'کتێب هەیە',
-        'has_food' => 'خواردن هەیە',
+        'has_frist_semester_food' => 'خواردنی کۆرسی یەکەمی هەیە',
+        'has_second_semester_food' => 'خواردنی کۆرسی دووەمی هەیە',
         'has_student_identity' => 'ناسنامەی قوتابی هەیە',
     ],
 

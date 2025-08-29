@@ -86,6 +86,7 @@ class StaffSalaryTransactionController extends Controller
             'school_id' => 'nullable|exists:schools,id',
             'employment_type' => 'nullable|string|max:100|in:permanent,contract,lecturer,special_contract,observer',
             'contract_salary_type' => 'nullable|string|in:subject,hour,section',
+            'salary_status' => 'nullable|string|in:paid,notpaid'
         ]);
 
         if ($validator->fails()) {
@@ -107,6 +108,44 @@ class StaffSalaryTransactionController extends Controller
         } else {
             $prevMonth = $targetMonth - 1;
             $prevYear = $targetYear;
+        }
+
+        $fromStaffTransaction = true;
+        $staffWithTransactions = [];
+
+        if (($filters['salary_status'] ?? null) === 'paid') {
+            $fromStaffTransaction = true;
+        }
+       
+        else if(($filters['salary_status'] ?? null) === 'notpaid') {
+            $fromStaffTransaction = false;
+
+            // Collect staff_ids that already have salary transactions for month/year
+            $staffWithTransactions = StaffSalaryTransaction::query()
+                ->where('month', $targetMonth)
+                ->where('year', $targetYear)
+                ->when($filters['staff_id'] ?? null, fn($q) => $q->where('staff_id', $filters['staff_id']))
+                ->when($filters['employment_type'] ?? null, fn($q) => $q->whereHas('staff', fn($s) => $s->where('employment_type', $filters['employment_type'])))
+                ->when($filters['contract_salary_type'] ?? null, fn($q) => $q->whereHas('staff', fn($s) => $s->where('contract_salary_type', $filters['contract_salary_type'])))
+                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
+                    $query->whereHas('staff', function ($subquery) use ($departmentId, $schoolId) {
+                        $subquery->whereHas('departments', fn($q) => $q->whereIn('department_id', $departmentId));
+                        $subquery->whereHas('schools', fn($q) => $q->whereIn('school_id', $schoolId));
+                    });
+                })
+                ->when(
+                    $filters['department_id'] ?? null,
+                    fn($q) =>
+                    $q->whereHas('staff.departments', fn($q) => $q->where('department_id', $filters['department_id']))
+                )
+                ->when(
+                    $filters['school_id'] ?? null,
+                    fn($q) =>
+                    $q->whereHas('staff.schools', fn($q) => $q->where('school_id', $filters['school_id']))
+                )
+                ->pluck('staff_id')
+                ->toArray();
+                
         }
 
         $query = StaffSalaryTransaction::query()
@@ -135,12 +174,12 @@ class StaffSalaryTransactionController extends Controller
                 $filters['school_id'] ?? null,
                 fn($q) =>
                 $q->whereHas('staff.schools', fn($q) => $q->where('school_id', $filters['school_id']))
-            );
+            )
+            ->when(!empty($staffWithTransactions), fn($q) => $q->whereNotIn('staff_id', $staffWithTransactions));
 
         $staffTransactions = $query->get();
 
         if ($staffTransactions->isEmpty()) {
-
             $staffQuery = Staff::query()
                 ->with([
                     'departments:id,name',
@@ -169,7 +208,8 @@ class StaffSalaryTransactionController extends Controller
                         ->whereHas('schools', fn($q) => $q->whereIn('school_id', $schoolId));
                 })
                 ->when($filters['department_id'] ?? null, fn($q) => $q->whereHas('departments', fn($q) => $q->where('department_id', $filters['department_id'])))
-                ->when($filters['school_id'] ?? null, fn($q) => $q->whereHas('schools', fn($q) => $q->where('school_id', $filters['school_id'])));
+                ->when($filters['school_id'] ?? null, fn($q) => $q->whereHas('schools', fn($q) => $q->where('school_id', $filters['school_id'])))
+                ->when(!empty($staffWithTransactions), fn($q) => $q->whereNotIn('id', $staffWithTransactions));
 
             $staffList = $staffQuery->get();
 

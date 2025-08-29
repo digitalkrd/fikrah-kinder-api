@@ -218,10 +218,11 @@ class StudentController extends Controller
                 }
                 $feeTypes = [
                     FeeTypeEnum::STUDYFEE->value => $tuitionFee,
-                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->where('school_id', $schoolId)->value('value') : null,
+                    FeeTypeEnum::FIRSTSEMESTERFOOD->value => $data['has_first_semester_food'] ? Setting::where('key', 'first_semester_food_fee')->where('school_id', $schoolId)->value('value') : null,
                     FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->where('school_id', $schoolId)->value('value') : null,
                     FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->where('school_id', $schoolId)->value('value') : null,
                     FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->where('school_id', $schoolId)->value('value') : null,
+                    FeeTypeEnum::SECONDSEMESTERFOOD->value => $data['has_second_semester_food'] ? Setting::where('key', 'second_semester_food_fee')->where('school_id', $schoolId)->value('value') : null,
                 ];
 
                 foreach ($feeTypes as $id => $amount) {
@@ -346,7 +347,7 @@ class StudentController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
-         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+        [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $student = Student::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -460,10 +461,11 @@ class StudentController extends Controller
                 }
                 $feeTypes = [
                     FeeTypeEnum::STUDYFEE->value => $tuitionFee,
-                    FeeTypeEnum::FOOD->value => $data['has_food'] ? Setting::where('key', 'food_fee')->where('school_id', $currentSchoolId)->value('value') : null,
+                    FeeTypeEnum::FIRSTSEMESTERFOOD->value => $data['has_first_semester_food'] ? Setting::where('key', 'first_semester_food_fee')->where('school_id', $currentSchoolId)->value('value') : null,
                     FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->where('school_id', $currentSchoolId)->value('value') : null,
                     FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->where('school_id', $currentSchoolId)->value('value') : null,
                     FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->where('school_id', $currentSchoolId)->value('value') : null,
+                    FeeTypeEnum::SECONDSEMESTERFOOD->value => $data['has_second_semester_food'] ? Setting::where('key', 'second_semester_food_fee')->where('school_id', $currentSchoolId)->value('value') : null,
                 ];
 
                 foreach ($feeTypes as $id => $amount) {

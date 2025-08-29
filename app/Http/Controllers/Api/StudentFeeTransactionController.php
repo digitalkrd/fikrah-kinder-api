@@ -130,7 +130,7 @@ class StudentFeeTransactionController extends Controller
 
         $transaction = StudentFeeTransaction::query()
             ->with([
-                'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity,has_food,has_book',
+                'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity, has_food,has_first_semester_food,has_second_semester_food,has_book',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',

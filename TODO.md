@@ -11,13 +11,11 @@ WHERE id NOT IN (
 );
 ---
 
-in student fee transaction if credtt and debt both were more than 0 return validation message in store and update case (done)
+add food fee first semester and sewcond semester and add it in settings also make it 2 separate fee (done)
 
-for activity add is_hidden for exmaple at first they are all hidden from studetn so that the students dont see result when it became is hidden false then show it (done)
+in get staff hr only get the ones that is active (done)
 
-for create and edit activity remove uniqness on name of activity (done)
-
-add another key in setting for student fedabck if it was true then show the form of feedback of student otherwise hide it also do that condition on backend and front end side (done)
+in staff-salary-transactions/staff-list add paid not paid dopdown filter there to get the staff has transaction in staff salary trasanction or not in the filtered year and month (done)
 
 
 test e assign student after chnagig class for the same year or section 

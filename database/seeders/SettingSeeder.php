@@ -18,7 +18,8 @@ class SettingSeeder extends Seeder
 
         Setting::insert([
             ['key' => 'clothing_fee', 'value' => 200000],
-            ['key' => 'food_fee', 'value' => 150000],
+            ['key' => 'first_semester_food_fee', 'value' => 150000],
+            ['key' => 'second_semester_food_fee', 'value' => 120000],
             ['key' => 'book_fee', 'value' => 100000],
             ['key' => 'student_identity_fee', 'value' => 10000],
             ['key' => 'government_discount_percentage', 'value' => 15],

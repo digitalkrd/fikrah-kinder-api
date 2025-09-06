@@ -43,6 +43,26 @@ class SettingController extends Controller
         return ApiResponseService::success($settings, 'Settings fetched successfully');
     }
 
+    public function getSettingList(Request $request)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $settings = Setting::query()
+            ->select('id', 'key', 'value')
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                if ($isStudent) {
+                    $query->where('school_id', $schoolId);
+                } else {
+                    $query->whereIn('school_id', $schoolId);
+                }
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($settings, 'Settings list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */

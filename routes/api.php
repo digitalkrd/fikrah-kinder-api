@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\{
     StudentFeeTransactionReportController,
     DashboardController,
     FeedbackQuestionController,
+    LeaveRequestController,
     NationalityController,
     QualityAssuranceController,
     StaffSalaryTransactionController,
@@ -207,6 +208,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(SettingController::class)->prefix('settings')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view setting');
+            Route::get('/list', 'getSettingList');
             Route::post('/', 'store')->middleware('hasPermission:edit setting');
             Route::get('{id}', 'show')->middleware('hasPermission:view setting');
             Route::post('{id}', 'update')->middleware('hasPermission:edit setting');
@@ -406,6 +408,15 @@ Route::middleware(['locale'])->group(function () {
             // Route::post('{id}', 'update')->middleware('hasPermission:edit student feedbacks');
             Route::delete('{studentId}', 'destroy')->middleware('hasPermission:delete student feedback');
         });
+
+        // Route::controller(LeaveRequestController::class)->prefix('leave-requests')->group(function () {
+        //     Route::get('/', 'index')->middleware('hasPermission:view leave request');
+        //     Route::get('/categories', 'getCategories');
+        //     Route::post('/', 'store')->middleware('hasPermission:add leave request');
+        //     Route::get('{id}', 'show')->middleware('hasPermission:view leave request');
+        //     Route::post('{id}', 'update')->middleware('hasPermission:edit leave request');
+        //     Route::delete('{id}', 'destroy')->middleware('hasPermission:delete leave request');
+        // });
 
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');

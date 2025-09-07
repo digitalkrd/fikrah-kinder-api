@@ -244,6 +244,15 @@ return [
         'has_frist_semester_food' => 'خواردنی کۆرسی یەکەمی هەیە',
         'has_second_semester_food' => 'خواردنی کۆرسی دووەمی هەیە',
         'has_student_identity' => 'ناسنامەی قوتابی هەیە',
+        'total_hour' => 'کۆی کاتژمێر',
+        'category' => 'پۆلێن',
+    ],
+
+     'values' => [
+        'type' => [
+            'hour' => 'کاتژمێر',
+            'day'  => 'ڕۆژ',
+        ],
     ],
 
 ];

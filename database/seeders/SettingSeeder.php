@@ -25,6 +25,12 @@ class SettingSeeder extends Seeder
             ['key' => 'government_discount_percentage', 'value' => 15],
             ['key' => 'zindany_syase_discount_percentage', 'value' => 25],
             ['key' => 'shahidana_discount_percentage', 'value' => 20],
+            ['key' => 'social_security_percentage', 'value' => 5],
+            ['key' => 'diploma_per_hour_price', 'value' => 50000],
+            ['key' => 'bachelor_per_hour_price', 'value' => 70000],
+            ['key' => 'master_per_hour_price', 'value' => 100000],
+            ['key' => 'phd_per_hour_price', 'value' => 150000],
+            ['key' => 'leave_request_balance', 'value' => 7],
         ]);
     }
 }

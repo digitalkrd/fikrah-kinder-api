@@ -47,6 +47,7 @@ class PermissionSeeder extends Seeder
             'dashboard' => ['view dashboard'],
             'staff salary transaction' => ['view staff salary transaction', 'add staff salary transaction', 'edit staff salary transaction', 'delete staff salary transaction'],
             'quality assurance' => ['view quality assurance', 'add quality assurance', 'edit quality assurance', 'delete quality assurance'],
+            'leave request' => ['view leave request', 'add leave request', 'edit leave request','update leave request status', 'delete leave request'],
         ];
 
         $allPermissionIds = [];
@@ -70,6 +71,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['homework'] ?? [],
                 $allPermissionIds['attendance'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['leave request'] ?? [],
             ),
             'student' => [],
             'management' => array_merge(
@@ -81,6 +83,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['student activity'] ?? [],
                 $allPermissionIds['student assessment'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['leave request'] ?? [],
             ),
             'accountant' => array_merge(
                 $allPermissionIds['expense'] ?? [],
@@ -92,12 +95,14 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['student fee transaction'] ?? [],
                 $allPermissionIds['profit fee transaction'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['leave request'] ?? [],
             ),
             'hr' => array_merge(
                 $allPermissionIds['attendance'] ?? [],
                 $allPermissionIds['staff attendance'] ?? [],
                 $allPermissionIds['timetable'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['leave request'] ?? [],
             ),
         ];
 

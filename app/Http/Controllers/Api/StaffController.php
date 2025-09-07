@@ -168,15 +168,15 @@ class StaffController extends Controller
             ->paginate($perPage);
 
         $settings = Setting::select('key', 'value')
-        ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('school_id', $schoolId);
                 } else {
                     $query->whereIn('school_id', $schoolId);
                 }
             })
-        ->get()
-        ->pluck('value', 'key');
+            ->get()
+            ->pluck('value', 'key');
 
         $staffs->getCollection()->transform(function ($staff) use ($settings) {
 
@@ -319,6 +319,7 @@ class StaffController extends Controller
             'total_subjects' => 'nullable|integer',
             'total_sections' => 'nullable|integer',
             'total_working_days' => 'nullable|integer',
+            'leave_request_balance' => 'nullable|integer',
         ]);
 
         if ($validator->fails()) {
@@ -422,7 +423,14 @@ class StaffController extends Controller
         }
 
         $staff = Staff::findOrFail($id);
+        $newBalance = $data['leave_request_balance'] ?? 0;
+        // fetch old balances from the database (before update)
+        $oldBalance = $staff->leave_request_balance;
+        $oldRemaining = $staff->remaining_leave_request_balance;
+        $diff = $newBalance - $oldBalance;
+        $newRemaining = $oldRemaining + $diff;
         $data['total_salary'] = $totalSalary;
+        $data['remaining_leave_request_balance'] = $newRemaining;
         $staff->update($data);
 
         return ApiResponseService::success($staff->fresh(), 'Staff HR details updated successfully');

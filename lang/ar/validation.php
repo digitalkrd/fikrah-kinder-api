@@ -296,6 +296,15 @@ return [
         'has_first_semester_food' => 'يملك طعام اول فصل دراسي',
         'has_second_semester_food' => 'يملك طعام ثاني فصل الدراسي',
         'has_student_identity' => 'يمتلك بطاقة طالب',
+        'total_hour' => 'عدد الساعات',
+        'category' => 'فئة'
+    ],
+
+     'values' => [
+        'type' => [
+            'hour' => 'ساعة',
+            'day'  => 'يوم',
+        ],
     ],
 
 

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Models\Staff;
+use App\Models\Setting;
 use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
@@ -9,6 +11,7 @@ use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
 use App\Jobs\updateAcademicYearJob;
 use App\Http\Controllers\Controller;
 use App\Jobs\updateAcademicYearData;
@@ -164,6 +167,7 @@ class AcademicYearController extends Controller
         }
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $statusId = $request->status_id;
         $academicYearId = $request->academic_year_id;
@@ -189,6 +193,23 @@ class AcademicYearController extends Controller
                     }
                 })
                 ->update(['academic_year_id' => $academicYearId]);
+
+            $leaveBalance = Setting::where('key', 'leave_request_balance')
+                ->where('school_id', $currentSchoolId)
+                ->value('value') ?? 0;
+
+            Staff::query()
+                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
+                    if ($isStudent) {
+                        $query->whereHas('schools', fn($q) => $q->where('schools.id', $schoolId));
+                    } else {
+                        $query->whereHas('schools', fn($q) => $q->whereIn('schools.id', $schoolId));
+                    }
+                })
+                ->update([
+                    'leave_request_balance' => $leaveBalance,
+                    'remaining_leave_request_balance' => DB::raw("remaining_leave_request_balance + {$leaveBalance}"),
+                ]);
 
             //updateAcademicYearJob::dispatch($user);
         }

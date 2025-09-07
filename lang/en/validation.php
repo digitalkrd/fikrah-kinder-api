@@ -303,6 +303,15 @@ return [
         'has_frist_semester_food' => 'Has First Semester food',
         'has_second_semester_food' => 'Has Second Semester food',
         'has_student_identity' => 'Has student ID',
+        'total_hour' => 'Total Hour',
+        'category' => 'Category',
+    ],
+
+    'values' => [
+        'type' => [
+            'hour' => 'Hour',
+            'day'  => 'Day',
+        ],
     ],
 
 ];

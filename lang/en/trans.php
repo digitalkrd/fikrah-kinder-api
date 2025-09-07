@@ -69,5 +69,14 @@ return [
     ],
     'departmnet_school_class_price_not_available' => 'This class price is not available for this department',
     'debt_and_credit_are_passed_together' => 'Both debt and credit are passed, you must pass only one.',
+    'leave_request_category' => [
+        'annual'   => 'Annual Leave',
+        'sick'     => 'Sick Leave',
+        'exam'     => 'Exam Leave',
+        'personal' => 'Personal Leave',
+        'emergency' => 'Emergency Leave',
+        'other' => 'Other',
+    ],
+
 
 ];

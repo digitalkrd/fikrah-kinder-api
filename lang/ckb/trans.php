@@ -69,5 +69,14 @@ return [
     ],
     'departmnet_school_class_price_not_available' => 'نرخی ئەم پۆلەیە بۆ ئەو بەشەیە داخڵ نەکراوە',
     'debt_and_credit_are_passed_together' => 'هەردووك قەرز و قەرزدراو نێردران، دەبێت تەنها یەكی بنێریت',
+    'leave_request_category' => [
+        'annual'   => 'ئیجازەی ساڵانە',
+        'sick'     => 'ئیجازەی نەخۆشی',
+        'exam'     => 'ئیجازەی تاقیکردنەوە',
+        'personal' => 'ئیجازەی کەسی',
+        'emergency' => 'ئیجازەی زەروور',
+        'other' => 'هی تر',
+    ],
+
 
 ];

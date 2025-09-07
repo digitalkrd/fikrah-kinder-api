@@ -43,6 +43,9 @@ class Staff extends BaseModel
         'total_salary',
         'contract_salary',
         'total_working_days',
+        'leave_request_balance',
+        'remaining_leave_request_balance',
+        'remaining_leave_request_hours',
         'added_by',
     ];
 

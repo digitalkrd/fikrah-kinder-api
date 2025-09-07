@@ -409,14 +409,15 @@ Route::middleware(['locale'])->group(function () {
             Route::delete('{studentId}', 'destroy')->middleware('hasPermission:delete student feedback');
         });
 
-        // Route::controller(LeaveRequestController::class)->prefix('leave-requests')->group(function () {
-        //     Route::get('/', 'index')->middleware('hasPermission:view leave request');
-        //     Route::get('/categories', 'getCategories');
-        //     Route::post('/', 'store')->middleware('hasPermission:add leave request');
-        //     Route::get('{id}', 'show')->middleware('hasPermission:view leave request');
-        //     Route::post('{id}', 'update')->middleware('hasPermission:edit leave request');
-        //     Route::delete('{id}', 'destroy')->middleware('hasPermission:delete leave request');
-        // });
+        Route::controller(LeaveRequestController::class)->prefix('leave-requests')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view leave request');
+            Route::get('/categories', 'getCategories');
+            Route::post('/update-status', 'updateStatus')->middleware('hasPermission:update leave request status');
+            Route::post('/', 'store')->middleware('hasPermission:add leave request');
+            Route::get('{id}', 'show')->middleware('hasPermission:view leave request');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit leave request');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete leave request');
+        });
 
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');

@@ -23,7 +23,7 @@ jobs:
             # php artisan db:seed --class=LanguageSeeder
             # php artisan db:seed --class=ChangeNotificationKurdishKeySeeder
             # php artisan db:seed --class=PermissionSeeder
-            php artisan db:seed --class=FeeTypeSeeder
+            # php artisan db:seed --class=FeeTypeSeeder
             # php artisan db:seed --class=SettingSeeder
             # php artisan db:seed --class=StatusSeeder
             # php artisan db:seed --class=AssignStaffToAdminSeeder
@@ -33,6 +33,6 @@ jobs:
             # php artisan db:seed --class=FillSchoolAndDepartmentIdSeeder
             # php artisan db:seed --class=FeedbackQuestionSeeder
             # php artisan db:seed --class=AddStudentFeedbackPermissionSeeder
-            php artisan db:seed --class=UpdateFoodFeeInSettingSeeder
+            # php artisan db:seed --class=UpdateFoodFeeInSettingSeeder
             php artisan optimize:clear
 

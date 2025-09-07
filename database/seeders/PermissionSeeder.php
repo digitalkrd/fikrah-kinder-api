@@ -47,6 +47,7 @@ class PermissionSeeder extends Seeder
             'dashboard' => ['view dashboard'],
             'staff salary transaction' => ['view staff salary transaction', 'add staff salary transaction', 'edit staff salary transaction', 'delete staff salary transaction'],
             'quality assurance' => ['view quality assurance', 'add quality assurance', 'edit quality assurance', 'delete quality assurance'],
+            'student feedback' => ['view student feedback', 'add student feedback', 'delete student feedback'],
             'leave request' => ['view leave request', 'add leave request', 'edit leave request','update leave request status', 'delete leave request'],
         ];
 

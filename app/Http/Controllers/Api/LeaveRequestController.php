@@ -11,6 +11,7 @@ use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
+use App\Enums\StaffTypeEnum;
 use App\Models\LeaveRequest;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -44,6 +45,11 @@ class LeaveRequestController extends Controller
         $filters = $validator->validated();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $leaveRequests = LeaveRequest::query()
             ->with([
@@ -60,6 +66,7 @@ class LeaveRequestController extends Controller
                 $q->where('id', 'like', "%$search%")
                     ->orWhere('title', 'like', "%$search%")
             )
+            ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
@@ -150,7 +157,11 @@ class LeaveRequestController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);;
-
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
         $leaveRequest = LeaveRequest::query()
             ->with([
                 'academicContext.semester:id,name',
@@ -160,6 +171,7 @@ class LeaveRequestController extends Controller
                 'staff:id,full_name',
                 'addedBy:id,name'
             ])
+            ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
@@ -183,8 +195,13 @@ class LeaveRequestController extends Controller
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);;
-
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
         $leaveRequest = LeaveRequest::query()
+            ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
@@ -221,6 +238,14 @@ class LeaveRequestController extends Controller
 
     public function updateStatus(Request $request)
     {
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);;
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
+
         $validator = Validator::make($request->all(), [
             'leave_request_id' => 'required|exists:leave_requests,id',
             'status_id' => 'required|exists:statuses,id',
@@ -230,7 +255,20 @@ class LeaveRequestController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $leaveRequest = LeaveRequest::find($request->leave_request_id);
+        $leaveRequest = LeaveRequest::query()
+            ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->findOrFail($request->leave_request_i);
 
         if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
             return ApiResponseService::validation([
@@ -292,7 +330,14 @@ class LeaveRequestController extends Controller
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
+
         $leaveRequest = LeaveRequest::query()
+            ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {

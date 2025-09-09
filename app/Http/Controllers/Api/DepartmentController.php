@@ -152,6 +152,11 @@ class DepartmentController extends Controller
 
         $department = Department::create($data);
 
+        $staff = Staff::where('user_id', $user->id)->first();
+        if ($staff) {
+            $staff->departments()->syncWithoutDetaching($department->id);
+        }
+
         $academicContext = AcademicContext::create([
             'school_id' => $department->school_id,
             'academic_year_id' => $department->academic_year_id,

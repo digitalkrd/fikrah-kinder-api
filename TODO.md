@@ -11,11 +11,8 @@ WHERE id NOT IN (
 );
 ---
 
-add food fee first semester and sewcond semester and add it in settings also make it 2 separate fee (done)
-
-in get staff hr only get the ones that is active (done)
-
-in staff-salary-transactions/staff-list add paid not paid dopdown filter there to get the staff has transaction in staff salary trasanction or not in the filtered year and month (done)
+when create new department assign it to that staff that creates it
+ 
 
 
 test e assign student after chnagig class for the same year or section 

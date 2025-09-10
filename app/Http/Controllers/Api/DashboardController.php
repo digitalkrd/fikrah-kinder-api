@@ -90,6 +90,7 @@ class DashboardController extends Controller
 
         // Total staff
         $staffCount = Staff::query()
+            ->excludeSuperAdmin()
             ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
                 $query->whereHas('departments', function ($q) use ($departmentId) {
                     $q->whereIn('department_id', $departmentId);

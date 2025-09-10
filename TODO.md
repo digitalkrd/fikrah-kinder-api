@@ -11,8 +11,23 @@ WHERE id NOT IN (
 );
 ---
 
-when create new department assign it to that staff that creates it
- 
+when create new department assign it to that staff that creates it (done)
+
+when create school create one shift named morning (done)
+
+for shift_id when its null get the first one according to the user school_id by default (done)
+in all get staff exclude super admin (done)
+
+make record page number nullable in database (done)
+make relegion id nullable in database (done)
+make blood group nullable in database (done)
+make birth place nullable in database (done)
+make naitonality nullable in database (done)
+
+martial status in staff make nullable in database (done)
+blood group in staff make nullable in database (done)
+
+in student feed add assesstment (done) there is dedicated api
 
 
 test e assign student after chnagig class for the same year or section 

@@ -93,4 +93,11 @@ class Staff extends BaseModel
     {
         return $this->hasMany(StaffSalaryTransaction::class);
     }
+
+    public function scopeExcludeSuperAdmin($query)
+    {
+        return $query->whereHas('user.role', function ($q) {
+            $q->where('name', '!=', 'super_admin');
+        });
+    }
 }

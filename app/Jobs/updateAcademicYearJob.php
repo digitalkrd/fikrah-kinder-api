@@ -194,6 +194,7 @@ class UpdateAcademicYearJob implements ShouldQueue
 
             // Step 4: Insert staff class subjects
             $staff = Staff::query()
+                ->excludeSuperAdmin()
                 ->with(['departments', 'schools'])
                 ->whereHas('schools', function ($q) use ($userSchoolId) {
                     $q->where('school_id', $userSchoolId);

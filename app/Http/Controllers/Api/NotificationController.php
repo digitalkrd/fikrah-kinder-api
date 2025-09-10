@@ -261,6 +261,7 @@ class NotificationController extends Controller
         // 👇 Fetch staff if it's for staff OR general
         if (($data['is_for_staff'] || !$data['is_for_staff']) && !$data['is_for_student']) {
             $staffQuery = Staff::query()
+                ->excludeSuperAdmin()
                 ->with('user')
                 ->when(!empty($data['department_id']), fn($q) => $q->whereHas('departments', fn($q2) => $q2->where('departments.id', $data['department_id'])))
                 ->when(!empty($data['school_id']), fn($q) => $q->whereHas('schools', fn($q2) => $q2->where('schools.id', $data['school_id'])));

@@ -42,6 +42,7 @@ class StaffController extends Controller
         $filters = $validator->validated();
 
         $staffs = Staff::query()
+            ->excludeSuperAdmin()
             ->with([
                 'user:id,name,phone_number,email,role_id',
                 'schools:id,name',
@@ -127,6 +128,7 @@ class StaffController extends Controller
         $filters = $validator->validated();
 
         $staffs = Staff::query()
+            ->excludeSuperAdmin()
             ->with([
                 'user:id,name,phone_number,email,role_id',
                 'schools:id,name',
@@ -446,6 +448,7 @@ class StaffController extends Controller
         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $staff = Staff::query()
+            ->excludeSuperAdmin()
             ->with([
                 'user:id,name,phone_number,email,role_id',
                 'schools:id,name',
@@ -523,6 +526,7 @@ class StaffController extends Controller
         [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $staff = Staff::query()
+            ->excludeSuperAdmin()
             ->select('id', 'full_name')
             ->with([
                 'classSubjects' => function ($query) use ($userSchoolId, $filters) {
@@ -571,6 +575,7 @@ class StaffController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
 
         $staff = Staff::query()
+            ->excludeSuperAdmin()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {
@@ -673,6 +678,7 @@ class StaffController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
 
         $staff = Staff::query()
+            ->excludeSuperAdmin()
             ->with('user')
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {

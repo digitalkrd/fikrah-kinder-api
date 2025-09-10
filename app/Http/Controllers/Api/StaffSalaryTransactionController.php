@@ -181,6 +181,7 @@ class StaffSalaryTransactionController extends Controller
 
         if ($staffTransactions->isEmpty()) {
             $staffQuery = Staff::query()
+                ->excludeSuperAdmin()
                 ->with([
                     'departments:id,name',
                     'schools:id,name',

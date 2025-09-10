@@ -262,7 +262,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentAssessmentController::class)->prefix('student-assesments')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student assessment');
-            Route::get('/student/{studentId}', 'getPerStudentData')->middleware('hasPermission:view student assessment');
+            Route::get('/student/{studentId}', 'getPerStudentData');
             Route::post('/', 'store')->middleware('hasPermission:add student assessment');
             Route::get('{id}', 'show')->middleware('hasPermission:view student assessment');
             Route::post('{id}', 'update')->middleware('hasPermission:edit student assessment');

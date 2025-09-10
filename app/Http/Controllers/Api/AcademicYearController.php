@@ -199,6 +199,7 @@ class AcademicYearController extends Controller
                 ->value('value') ?? 0;
 
             Staff::query()
+                ->excludeSuperAdmin()
                 ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                     if ($isStudent) {
                         $query->whereHas('schools', fn($q) => $q->where('schools.id', $schoolId));

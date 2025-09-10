@@ -29,6 +29,7 @@ class QualityAssuranceController extends Controller
         $filters = $validator->validated();
 
         $staffs = Staff::query()
+            ->excludeSuperAdmin()
             ->with([
                 'user:id,name,phone_number,email,role_id',
                 'schools:id,name',

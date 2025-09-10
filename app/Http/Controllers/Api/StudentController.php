@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use Throwable;
 use Carbon\Carbon;
 use App\Models\User;
+use App\Models\Shift;
 use App\Models\School;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
@@ -154,6 +155,10 @@ class StudentController extends Controller
             }
             if (empty($data['full_name']['ar'])) {
                 $data['full_name']['ar'] = $data['full_name']['ckb'];
+            }
+
+            if (empty($data['shift_id'])) {
+                $data['shift_id'] = Shift::where('school_id', $data['school_id'])->value('id');
             }
             // 2. Create student
             $student = Student::create($data);

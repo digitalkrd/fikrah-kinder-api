@@ -8,12 +8,14 @@ use App\Models\Department;
 use App\Models\AcademicContext;
 use App\Models\Staff;
 use App\Enums\StatusEnum;
+use App\Models\Shift;
 
 class SchoolService
 {
     public function handleNewSchoolSetup($school, $user)
     {
         $this->copyDefaultSettings($school);
+        $this->createDefaultShift($school);
         $academicYear = $this->createAcademicYearForSchool($school);
         $department   = $this->createDepartmentForSchool($school, $academicYear, $user->id);
         $this->createAcademicContext($school, $academicYear, $department);
@@ -34,6 +36,14 @@ class SchoolService
         })->toArray();
 
         Setting::insert($newSettings);
+    }
+
+    protected function createDefaultShift($school)
+    {
+        Shift::create([
+            'name' => 'morning',
+            'school_id' => $school->id
+        ]);
     }
 
     protected function createAcademicYearForSchool($school)

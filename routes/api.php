@@ -262,7 +262,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentAssessmentController::class)->prefix('student-assesments')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student assessment');
-            Route::get('/student/{studentId}', 'getPerStudentData');
+            Route::get('/student/{studentId}', 'getPerStudentData')->middleware('hasPermission:view each student assessment|view assessment');
             Route::post('/', 'store')->middleware('hasPermission:add student assessment');
             Route::get('{id}', 'show')->middleware('hasPermission:view student assessment');
             Route::post('{id}', 'update')->middleware('hasPermission:edit student assessment');
@@ -424,8 +424,8 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StudentResultController::class)->prefix('student-results')->group(function () {
-            Route::get('/', 'index');
-            Route::get('{id}', 'show');
+            Route::get('/', 'index')->middleware('hasPermission:view student result');
+            Route::get('{id}', 'show')->middleware('hasPermission:view each student result|view mark result');
         });
 
         Route::controller(DashboardController::class)->prefix('dashboards')->group(function () {

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Enums\RoleTypeEnum;
 use App\Models\Role;
 use App\Models\Permission;
 use App\Models\PermissionGroup;
@@ -34,7 +35,7 @@ class PermissionSeeder extends Seeder
             'notification' => ['view notification', 'add notification', 'edit notification', 'delete notification'],
             'semester' => ['view semester', 'add semester', 'edit semester', 'delete semester'],
             'student activity' => ['view student activity', 'add student activity', 'edit student activity', 'delete student activity'],
-            'student assessment' => ['view student assessment', 'add student assessment', 'edit student assessment', 'delete student assessment'],
+            'student assessment' => ['view student assessment', 'view each student assessment', 'add student assessment', 'edit student assessment', 'delete student assessment'],
             'role' => ['view role', 'add role', 'edit role', 'delete role', 'assign permission'],
             'timetable' => ['view timetable', 'add timetable', 'edit timetable', 'delete timetable'],
             'expense' => ['view expense', 'add expense', 'edit expense', 'delete expense'],
@@ -48,7 +49,9 @@ class PermissionSeeder extends Seeder
             'staff salary transaction' => ['view staff salary transaction', 'add staff salary transaction', 'edit staff salary transaction', 'delete staff salary transaction'],
             'quality assurance' => ['view quality assurance', 'add quality assurance', 'edit quality assurance', 'delete quality assurance'],
             'student feedback' => ['view student feedback', 'add student feedback', 'delete student feedback'],
-            'leave request' => ['view leave request', 'add leave request', 'edit leave request','update leave request status', 'delete leave request'],
+            'leave request' => ['view leave request', 'add leave request', 'edit leave request', 'update leave request status', 'delete leave request'],
+            'student result' => ['view student result', 'view each student result'],
+            'student portal' => ['view student homework', 'view student timetable', 'view student attendance', 'view mark result', 'view assessment'],
         ];
 
         $allPermissionIds = [];
@@ -72,9 +75,12 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['homework'] ?? [],
                 $allPermissionIds['attendance'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['student result'] ?? [],
                 $allPermissionIds['leave request'] ?? [],
             ),
-            'student' => [],
+            'student' => array_merge(
+                $allPermissionIds['student portal'] ?? [],
+            ),
             'management' => array_merge(
                 $allPermissionIds['student'] ?? [],
                 $allPermissionIds['activity'] ?? [],
@@ -84,6 +90,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['student activity'] ?? [],
                 $allPermissionIds['student assessment'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['student result'] ?? [],
                 $allPermissionIds['leave request'] ?? [],
             ),
             'accountant' => array_merge(
@@ -96,6 +103,7 @@ class PermissionSeeder extends Seeder
                 $allPermissionIds['student fee transaction'] ?? [],
                 $allPermissionIds['profit fee transaction'] ?? [],
                 $allPermissionIds['dashboard'] ?? [],
+                $allPermissionIds['student result'] ?? [],
                 $allPermissionIds['leave request'] ?? [],
             ),
             'hr' => array_merge(
@@ -108,7 +116,16 @@ class PermissionSeeder extends Seeder
         ];
 
         foreach ($roles as $roleName => $permissionIds) {
-            $role = Role::firstOrCreate(['name' => $roleName]);
+            $roleData = [
+                'name' => $roleName
+            ];
+            $roleData['type'] = match ($roleName) {
+                'student' => RoleTypeEnum::STUDENT->value,
+                'teacher' => RoleTypeEnum::TEACHER->value,
+                default   => RoleTypeEnum::STAFF->value,
+            };
+
+            $role = Role::firstOrCreate($roleData);
             $role->permissions()->sync($permissionIds);
         }
     }

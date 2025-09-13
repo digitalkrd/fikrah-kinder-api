@@ -77,7 +77,12 @@ return [
         'emergency' => 'إجازة طارئة',
         'other' => 'اخرى',
     ],
-
+    'academic_kinds' => [
+        'kindergarten' => 'روضة',
+        'school' => 'مدرسة',
+        'institute' => 'معهد',
+        'college' => 'كلية',
+    ],
 
 
 

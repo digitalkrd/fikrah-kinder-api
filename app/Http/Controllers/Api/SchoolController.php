@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AcademicKindEnum;
 use App\Models\Staff;
 use App\Models\School;
 use App\Enums\RoleEnum;
@@ -13,11 +14,12 @@ use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
+use App\Services\SchoolService;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
-use App\Services\SchoolService;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Validator;
 
 class SchoolController extends Controller
@@ -39,7 +41,11 @@ class SchoolController extends Controller
                     ->orWhere('name', 'like', "%$search%")
             )
             ->orderByDesc('created_at')
-            ->paginate($perPage);
+            ->paginate($perPage)
+            ->through(function ($school) {
+                $school->academic_kind = $school->academic_kind ? AcademicKindEnum::fromValue($school->academic_kind) : null;
+                return $school;
+            });
 
         return ApiResponseService::success($schools, 'Schools fetched successfully');
     }
@@ -51,7 +57,7 @@ class SchoolController extends Controller
 
         $schools = School::query()
             ->with('attachment')
-            ->select('id', 'name')
+            ->select('id', 'name', 'academic_kind')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('id', $schoolId);
@@ -60,9 +66,20 @@ class SchoolController extends Controller
                 }
             })
             ->orderByDesc('created_at')
-            ->get();
+            ->get()
+            ->map(function ($school) {
+                $school->academic_kind = $school->academic_kind ? AcademicKindEnum::fromValue($school->academic_kind) : null;
+                return $school;
+            });
 
         return ApiResponseService::success($schools, 'Schools list fetched successfully');
+    }
+
+    public function getAcademicKinds()
+    {
+        $academicKinds = AcademicKindEnum::values();
+
+        return ApiResponseService::success($academicKinds, 'Acadmeic kinds fetched successfully');
     }
 
     /**
@@ -73,6 +90,7 @@ class SchoolController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255|unique:schools,name',
             'school_type_id' => 'required|exists:school_types,id',
+            'academic_kind' => ['nullable', new Enum(AcademicKindEnum::class)],
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png|max:5120',
         ]);
 
@@ -113,6 +131,8 @@ class SchoolController extends Controller
     {
         $school = School::with(['schoolType:id,name', 'attachment'])->findOrFail($id);
 
+        $school->academic_kind = $school->academic_kind ? AcademicKindEnum::fromValue($school->academic_kind) : null;
+
         return ApiResponseService::success($school, 'School retrieved successfully');
     }
 
@@ -126,6 +146,7 @@ class SchoolController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => ['required', 'string', 'max:255', Rule::unique('schools', 'name')->ignore($school->id)],
             'school_type_id' => 'required|exists:school_types,id',
+            'academic_kind' => ['nullable', new Enum(AcademicKindEnum::class)],
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png|max:5120',
         ]);
 

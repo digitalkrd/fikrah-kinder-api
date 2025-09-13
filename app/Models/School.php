@@ -14,6 +14,7 @@ class School extends BaseModel
     protected $fillable = [
         'name',
         'school_type_id',
+        'academic_kind',
     ];
 
     protected $hidden = [

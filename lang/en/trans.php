@@ -77,6 +77,12 @@ return [
         'emergency' => 'Emergency Leave',
         'other' => 'Other',
     ],
+    'academic_kinds' => [
+        'kindergarten' => 'Kindergarten',
+        'school' => 'School',
+        'institute' => 'Institute',
+        'college' => 'College',
+    ],
 
 
 ];

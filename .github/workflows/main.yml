@@ -34,6 +34,6 @@ jobs:
             # php artisan db:seed --class=FeedbackQuestionSeeder
             # php artisan db:seed --class=AddStudentFeedbackPermissionSeeder
             # php artisan db:seed --class=UpdateFoodFeeInSettingSeeder
-            php artisan db:seed --class=StudentPortalAndResultPermissionSeeder
+            # php artisan db:seed --class=StudentPortalAndResultPermissionSeeder
             php artisan optimize:clear
 

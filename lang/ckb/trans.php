@@ -77,6 +77,12 @@ return [
         'emergency' => 'ئیجازەی زەروور',
         'other' => 'هی تر',
     ],
+    'academic_kinds' => [
+        'kindergarten' => 'باخچەی ساوایان',
+        'school' => 'قوتابخانە',
+        'institute' => 'پەیمانگا',
+        'college' => 'کۆلێژ',
+    ],
 
 
 ];

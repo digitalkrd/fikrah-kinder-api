@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
+use App\Models\Student;
 use App\Rules\UniqueRule;
 use App\Models\SchoolClass;
 use Illuminate\Http\Request;
@@ -194,6 +195,17 @@ class SchoolClassController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        // Check if any student is assigned to this section
+        $studentsCount = Student::where('current_school_class_id', $class->id)->count();
+
+        if ($studentsCount > 0) {
+            return ApiResponseService::error(
+                [],
+                'Cannot delete class: it is assigned to students.',
+                400
+            );
+        }
         $class->delete();
 
         return ApiResponseService::success(null, 'School class deleted successfully');

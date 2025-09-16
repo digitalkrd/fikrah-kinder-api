@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\Section;
+use App\Models\Student;
 use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -190,6 +191,17 @@ class SectionController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        // Check if any student is assigned to this section
+        $studentsCount = Student::where('current_section_id', $section->id)->count();
+
+        if ($studentsCount > 0) {
+            return ApiResponseService::error(
+                [],
+                'Cannot delete section: it is assigned to students.',
+                400
+            );
+        }
         $section->delete();
 
         return ApiResponseService::success(null, 'Section deleted successfully');

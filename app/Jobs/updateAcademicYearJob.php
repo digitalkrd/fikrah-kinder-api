@@ -199,6 +199,11 @@ class UpdateAcademicYearJob implements ShouldQueue
                 ->whereHas('schools', function ($q) use ($userSchoolId) {
                     $q->where('school_id', $userSchoolId);
                 })
+                ->whereHas('classSubjects', function ($query) use ($userSchoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($userSchoolId) {
+                        $q->where('school_id', $userSchoolId);
+                    });
+                })
                 ->get();
 
             foreach ($staff as $s) {

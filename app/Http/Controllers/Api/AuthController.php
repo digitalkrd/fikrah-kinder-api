@@ -38,6 +38,7 @@ class AuthController extends Controller
         $user = User::with('language')
             ->where('email', $request->email)
             ->orWhere('code', $request->email)
+            ->orWhere('phone_number', $request->email)
             ->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {

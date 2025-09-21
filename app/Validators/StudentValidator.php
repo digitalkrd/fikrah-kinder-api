@@ -13,7 +13,7 @@ class StudentValidator
     {
         return [
             'name' => 'required|string|max:255',
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STUDENT->value])],
             'password' => 'nullable|string|min:6',
@@ -62,7 +62,7 @@ class StudentValidator
         return [
             // User
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => 'nullable|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STUDENT->value])],
             'password' => 'required|string|min:6',

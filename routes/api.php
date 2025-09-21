@@ -48,6 +48,7 @@ use App\Http\Controllers\Api\{
     QualityAssuranceController,
     StaffSalaryTransactionController,
     StudentFeedbackController,
+    StudentImportController,
     StudentResultController,
 };
 
@@ -453,5 +454,11 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(AssessmentStatusController::class)->prefix('assessment-statuses')->group(function () {
             Route::get('/list', 'getAssessmentStatusList');
         });
+
+         Route::controller(StudentImportController::class)->prefix('student-imports')->group(function () {
+            Route::post('', 'store');
+        });
+
+        
     });
 });

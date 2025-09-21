@@ -11,23 +11,11 @@ WHERE id NOT IN (
 );
 ---
 
-when create new department assign it to that staff that creates it (done)
+in excel make email nullable and add naother phone number parent if phone number in excel was null use it if parent was alos null set it to 0  (done)
 
-when create school create one shift named morning (done)
+in excel password random 8 character and admisison date current date  (done)
 
-for shift_id when its null get the first one according to the user school_id by default (done)
-in all get staff exclude super admin (done)
-
-make record page number nullable in database (done)
-make relegion id nullable in database (done)
-make blood group nullable in database (done)
-make birth place nullable in database (done)
-make naitonality nullable in database (done)
-
-martial status in staff make nullable in database (done)
-blood group in staff make nullable in database (done)
-
-in student feed add assesstment (done) there is dedicated api
+for discount instead of getting it front end in stduent fee transaction get it from acadmeic context department school a nd acadmeic year id and fr each discount create transaciton just first one isnert from payload the rest debt and credit must be 0 and in discount tbale add student id and class id nullable if there has data in it then do a where condition on it for getting the discounts adn for applyting discount check if for that class id and student id get it according to them when creating transaction in stuent fee transaction 
 
 
 test e assign student after chnagig class for the same year or section 

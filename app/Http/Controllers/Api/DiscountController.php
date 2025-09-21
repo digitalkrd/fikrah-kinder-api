@@ -102,6 +102,8 @@ class DiscountController extends Controller
             'amount' => 'required|numeric|min:0',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'student_id' => 'nullable|exists:students,id',
         ]);
 
         if ($validator->fails()) {
@@ -181,6 +183,8 @@ class DiscountController extends Controller
             'title' => ['required', 'string', 'max:255', UniqueRule::for('discounts', 'title', $request->user())->ignore($discount->id)],
             'type' => 'required|in:fixed,percentage',
             'amount' => 'required|numeric|min:0',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'student_id' => 'nullable|exists:students,id',
         ]);
 
         if ($validator->fails()) {

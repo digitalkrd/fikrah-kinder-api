@@ -9,16 +9,17 @@ use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Models\Language;
 use App\Enums\StatusEnum;
+use App\Enums\FeeTypeEnum;
 use Illuminate\Http\Request;
 use App\Enums\SchoolTypeEnum;
 use App\Helpers\UtilityHelper;
+use App\Services\StudentService;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
 use App\Models\ExpectedPaymentPercentage;
-use App\Services\StudentService;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
@@ -155,9 +156,11 @@ class AuthController extends Controller
             $totalGovDiscount = 0;
             $totalRegularDiscount = 0;
             $totalPersonalAmountDiscount = 0;
+            $studyFeeDebt = optional($transactions->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
 
             foreach ($transactions as $item) {
-                $debt = $item->debt_amount;
+                //$debt = $item->debt_amount;
+                $debt = $studyFeeDebt;
 
                 // Zindany Syase discount takes full priority
                 if (!empty($item->zindany_syase_discount_percentage)) {

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\School;
 use App\Models\Student;
+use App\Enums\FeeTypeEnum;
 use App\Enums\SchoolTypeEnum;
 use App\Models\AcademicContext;
 use App\Models\StudentActivity;
@@ -323,9 +324,11 @@ class StudentService
         $totalGovDiscount = 0;
         $totalRegularDiscount = 0;
         $totalPersonalAmountDiscount = 0;
+        $studyFeeDebt = optional($transactions->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
 
         foreach ($transactions as $item) {
-            $debt = $item->debt_amount;
+            //$debt = $item->debt_amount;
+            $debt = $studyFeeDebt;
 
             if (!empty($item->zindany_syase_discount_percentage)) {
                 $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
+use App\Models\Discount;
+use App\Enums\FeeTypeEnum;
 use App\Models\Department;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
@@ -78,7 +80,7 @@ class StudentFeeTransactionController extends Controller
             //'semester_id' => 'required|exists:semesters,id',
             //'department_id' => 'required|exists:departments,id',
             'fee_type_id' => 'required|exists:fee_types,id',
-            'discount_id' => 'nullable|exists:discounts,id',
+            // 'discount_id' => 'nullable|exists:discounts,id',
             'personal_discount_amount' => 'nullable|numeric|min:0',
             'date' => 'required|date',
             'note' => 'nullable|string',
@@ -118,9 +120,74 @@ class StudentFeeTransactionController extends Controller
         $data['academic_context_id'] = $academicContext->id;
         $data['added_by'] = $request->user()->id;
 
-        $transaction = StudentFeeTransaction::create($data);
+        //fetch all discounts for this school + academic year + department + (student/class specific)
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
-        return ApiResponseService::success($transaction, 'Student fee transaction created successfully');
+        $discounts = collect();
+
+        if ($data['fee_type_id'] == FeeTypeEnum::STUDYFEE->value) {
+            $discounts = Discount::query()
+                ->with([
+                    'academicContext',
+                ])
+                ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                        if ($isStudent) {
+                            $q->where('department_id', $departmentId)
+                                ->where('school_id', $schoolId);
+                        } else {
+                            $q->whereIn('department_id', $departmentId)
+                                ->whereIn('school_id', $schoolId);
+                        }
+                    });
+                })
+                ->where(function ($q) use ($student) {
+                    $q->whereNull('student_id')
+                        ->orWhere('student_id', $student->id);
+                })
+                ->where(function ($q) use ($student) {
+                    $q->whereNull('school_class_id')
+                        ->orWhere('school_class_id', $student->current_school_class_id);
+                })
+                ->where('is_hidden', 0)
+                ->get();
+        }
+
+        $transactions = [];
+        $applied = false;
+        foreach ($discounts as $discount) {
+            // Skip if already applied for this student + context + discount
+            $exists = StudentFeeTransaction::where('student_id', $student->id)
+                ->where('academic_context_id', $academicContext->id)
+                ->where('discount_id', $discount->id)
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $transactionData = $data;
+            $transactionData['discount_id'] = $discount->id;
+
+            if (!$applied) {
+                // first discount gets actual amounts
+                $applied = true;
+            } else {
+                //all others zeroed out
+                $transactionData['debt_amount'] = 0;
+                $transactionData['credit_amount'] = 0;
+                $transactionData['personal_discount_amount'] = 0;
+            }
+
+            $transactions[] = StudentFeeTransaction::create($transactionData);
+        }
+
+        if (empty($transactions)) {
+            $transactions[] = StudentFeeTransaction::create($data);
+        }
+
+        return ApiResponseService::success($transactions, 'Student fee transaction created successfully');
     }
 
     public function show(Request $request, string $id)
@@ -174,7 +241,7 @@ class StudentFeeTransactionController extends Controller
 
         $validator = Validator::make($request->all(), [
             'fee_type_id' => 'required|exists:fee_types,id',
-            'discount_id' => 'nullable|exists:discounts,id',
+            // 'discount_id' => 'nullable|exists:discounts,id',
             'personal_discount_amount' => 'nullable|numeric|min:0',
             'date' => 'required|date',
             'note' => 'nullable|string',

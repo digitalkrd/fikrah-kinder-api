@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\FeeTypeEnum;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
@@ -113,9 +114,11 @@ class StudentFeeTransactionReportController extends Controller
             $totalGovDiscount = 0;
             $totalRegularDiscount = 0;
             $totalPersonalAmountDiscount = 0;
+            $studyFeeDebt = optional($items->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
 
             foreach ($items as $item) {
-                $debt = $item->debt_amount;
+                //$debt = $item->debt_amount;
+                $debt = $studyFeeDebt;
 
                 // Zindany Syase discount takes full priority
                 if (!empty($item->zindany_syase_discount_percentage)) {
@@ -245,9 +248,12 @@ class StudentFeeTransactionReportController extends Controller
         $totalGovDiscount = 0;
         $totalRegularDiscount = 0;
         $totalPersonalAmountDiscount = 0;
+        $studyFeeDebt = optional($transactions->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
+
 
         foreach ($transactions as $item) {
-            $debt = $item->debt_amount;
+            //$debt = $item->debt_amount;
+            $debt = $studyFeeDebt;
 
             // Zindany Syase discount takes full priority
             if (!empty($item->zindany_syase_discount_percentage)) {

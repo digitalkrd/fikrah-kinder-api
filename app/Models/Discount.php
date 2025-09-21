@@ -16,6 +16,8 @@ class Discount extends BaseModel
         'amount',
         'type',
         'is_hidden',
+        'school_class_id',
+        'student_id',
         'added_by',
     ];
 

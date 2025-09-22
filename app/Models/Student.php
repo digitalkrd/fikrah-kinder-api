@@ -40,7 +40,7 @@ class Student extends BaseModel
         'is_shahidana',
         'has_clothing',
         'has_student_identity',
-        'has_frist_semester_food',
+        'has_first_semester_food',
         'has_second_semester_food',
         'has_book',
         'has_expected_payment_percentage',

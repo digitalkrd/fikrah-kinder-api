@@ -13,10 +13,10 @@ return new class extends Migration
     {
         Schema::table('students', function (Blueprint $table) {
             $table->after('has_clothing', function($table){
-                $table->boolean('has_frist_semester_food')->default(0);
+                $table->boolean('has_first_semester_food')->default(0);
                 $table->boolean('has_second_semester_food')->default(0);
             });
-           
+
         });
     }
 
@@ -26,7 +26,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('students', function (Blueprint $table) {
-            $table->dropColumn(['has_frist_semester_food', 'has_second_semester_food']);
+            $table->dropColumn(['has_first_semester_food', 'has_second_semester_food']);
         });
     }
 };

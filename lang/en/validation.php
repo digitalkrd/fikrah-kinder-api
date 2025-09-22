@@ -300,7 +300,7 @@ return [
         'is_shahidana' => 'Is shahidana',
         'has_clothing' => 'Has clothing',
         'has_book' => 'Has book',
-        'has_frist_semester_food' => 'Has First Semester food',
+        'has_first_semester_food' => 'Has First Semester food',
         'has_second_semester_food' => 'Has Second Semester food',
         'has_student_identity' => 'Has student ID',
         'total_hour' => 'Total Hour',

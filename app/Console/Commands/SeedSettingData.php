@@ -30,6 +30,6 @@ class SeedSettingData extends Command
         $schoolId = (int) $this->argument('school_id');
         $school = School::findOrFail($schoolId);
 
-        $schoolService->copyDefaultSettings($schoolId);
+        $schoolService->copyDefaultSettings($school);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Models\School;
 use App\Services\SchoolService;
 use Illuminate\Console\Command;
 
@@ -27,6 +28,7 @@ class SeedSettingData extends Command
     public function handle(SchoolService $schoolService)
     {
         $schoolId = (int) $this->argument('school_id');
+        $school = School::findOrFail($schoolId);
 
         $schoolService->copyDefaultSettings($schoolId);
     }

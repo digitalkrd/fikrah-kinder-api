@@ -57,7 +57,8 @@ class AcademicYearController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $academicYears = AcademicYear::query()
-            ->select('id', 'title')
+            //->with(['status:id,name'])
+            ->select('id', 'title', 'start_date', 'end_date')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('school_id', $schoolId);
@@ -65,9 +66,13 @@ class AcademicYearController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
-            ->where('status_id', StatusEnum::ACTIVE->value)
+            //->where('status_id', StatusEnum::ACTIVE->value)
             ->orderBy('sort')
-            ->get();
+            ->get()
+            ->map(function ($academicYear) {
+                $academicYear->is_active = $academicYear->status_id == StatusEnum::ACTIVE->value;
+                return $academicYear;
+            });
 
         return ApiResponseService::success($academicYears, 'Academic year list fetched successfully');
     }

@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\FeeTypeEnum;
+use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
+use App\Enums\FeeTypeEnum;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use Illuminate\Support\Facades\DB;
@@ -64,7 +65,10 @@ class StudentFeeTransactionReportController extends Controller
                     }
                 });
             })
-            ->whereBetween('date', [$filters['start_date'], $filters['end_date']])
+            ->whereBetween('date', [
+                Carbon::parse($filters['start_date'])->startOfDay(),
+                Carbon::parse($filters['end_date'])->endOfDay(),
+            ])
             ->when(!empty($filters['student_ids']), function ($query) use ($filters) {
                 $query->whereIn('student_id', $filters['student_ids']);
             })
@@ -221,7 +225,10 @@ class StudentFeeTransactionReportController extends Controller
             });
 
         if (!empty($filters['start_date']) && !empty($filters['end_date'])) {
-            $query->whereBetween('date', [$filters['start_date'], $filters['end_date']]);
+            $query->whereBetween('date', [
+                Carbon::parse($filters['start_date'])->startOfDay(),
+                Carbon::parse($filters['end_date'])->endOfDay(),
+            ]);
         }
 
         $transactions = $query->orderByDesc('date')->get();

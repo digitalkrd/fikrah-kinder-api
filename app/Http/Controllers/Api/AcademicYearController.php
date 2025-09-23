@@ -58,7 +58,7 @@ class AcademicYearController extends Controller
 
         $academicYears = AcademicYear::query()
             //->with(['status:id,name'])
-            ->select('id', 'title', 'start_date', 'end_date')
+            ->select('id', 'title', 'start_date', 'end_date', 'status_id')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('school_id', $schoolId);

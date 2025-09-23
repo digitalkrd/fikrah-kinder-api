@@ -31,5 +31,7 @@ class SeedSettingData extends Command
         $school = School::findOrFail($schoolId);
 
         $schoolService->copyDefaultSettings($school);
+
+        $this->info("setting inserted successfully for school # $school->id");
     }
 }

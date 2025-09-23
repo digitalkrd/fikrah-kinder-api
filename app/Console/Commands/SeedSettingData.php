@@ -26,7 +26,7 @@ class SeedSettingData extends Command
      */
     public function handle(SchoolService $schoolService)
     {
-        $schoolId = $this->argument('school_id');
+        $schoolId = (int) $this->argument('school_id');
 
         $schoolService->copyDefaultSettings($schoolId);
     }

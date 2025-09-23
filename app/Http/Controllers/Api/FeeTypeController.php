@@ -35,6 +35,7 @@ class FeeTypeController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->whereNotNull('school_id')
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -48,11 +49,15 @@ class FeeTypeController extends Controller
         $feeTypes = FeeType::query()
             ->select('id', 'name')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
-                if ($isStudent) {
-                    $query->where('school_id', $schoolId);
-                } else {
-                    $query->whereIn('school_id', $schoolId);
-                }
+                $query->where(function ($q) use ($isStudent, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('school_id', $schoolId)
+                            ->orWhereNull('school_id');
+                    } else {
+                        $q->whereIn('school_id', $schoolId)
+                            ->orWhereNull('school_id');
+                    }
+                });
             })
             ->orderByDesc('created_at')
             ->get();
@@ -96,6 +101,7 @@ class FeeTypeController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->whereNotNull('school_id')
             ->findOrFail($id);
 
         return ApiResponseService::success($feeType, 'Fee type retrieved successfully');
@@ -114,6 +120,7 @@ class FeeTypeController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->whereNotNull('school_id')
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
@@ -142,6 +149,7 @@ class FeeTypeController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->whereNotNull('school_id')
             ->findOrFail($id);
 
         $feeType->delete();

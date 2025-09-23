@@ -2,13 +2,15 @@
 
 namespace App\Services;
 
-use App\Models\Setting;
-use App\Models\AcademicYear;
-use App\Models\Department;
-use App\Models\AcademicContext;
-use App\Models\Staff;
-use App\Enums\StatusEnum;
 use App\Models\Shift;
+use App\Models\Staff;
+use App\Models\FeeType;
+use App\Models\Setting;
+use App\Enums\StatusEnum;
+use App\Enums\FeeTypeEnum;
+use App\Models\Department;
+use App\Models\AcademicYear;
+use App\Models\AcademicContext;
 
 class SchoolService
 {
@@ -22,20 +24,39 @@ class SchoolService
         $this->attachDepartmentAndSchoolToStaff($department, $school, $user->id);
     }
 
-    protected function copyDefaultSettings($school)
+    public function copyDefaultSettings($school)
     {
-        $settings = Setting::select('key', 'value')->where('school_id', 1)->get();
-        $newSettings = $settings->map(function ($setting) use ($school) {
-            return [
-                'key'        => $setting->key,
-                'value'      => $setting->value,
-                'school_id'  => $school->id,
-                'created_at' => now(),
-                'updated_at' => now(),
-            ];
-        })->toArray();
+        // $settings = Setting::select('key', 'value')->where('school_id', 1)->get();
+        // $newSettings = $settings->map(function ($setting) use ($school) {
+        //     return [
+        //         'key'        => $setting->key,
+        //         'value'      => $setting->value,
+        //         'school_id'  => $school->id,
+        //         'created_at' => now(),
+        //         'updated_at' => now(),
+        //     ];
+        // })->toArray();
+        // Setting::insert($newSettings);
+        $schoolId = $school->id;
 
-        Setting::insert($newSettings);
+        Setting::where('school_id', $schoolId)->delete();
+
+        Setting::insert([
+            ['key' => 'clothing_fee', 'value' => 200000, 'school_id' => $schoolId],
+            ['key' => 'first_semester_food_fee', 'value' => 150000, 'school_id' => $schoolId],
+            ['key' => 'second_semester_food_fee', 'value' => 120000, 'school_id' => $schoolId],
+            ['key' => 'book_fee', 'value' => 100000, 'school_id' => $schoolId],
+            ['key' => 'student_identity_fee', 'value' => 10000, 'school_id' => $schoolId],
+            ['key' => 'government_discount_percentage', 'value' => 15, 'school_id' => $schoolId],
+            ['key' => 'zindany_syase_discount_percentage', 'value' => 25, 'school_id' => $schoolId],
+            ['key' => 'shahidana_discount_percentage', 'value' => 20, 'school_id' => $schoolId],
+            ['key' => 'social_security_percentage', 'value' => 5, 'school_id' => $schoolId],
+            ['key' => 'diploma_per_hour_price', 'value' => 50000, 'school_id' => $schoolId],
+            ['key' => 'bachelor_per_hour_price', 'value' => 70000, 'school_id' => $schoolId],
+            ['key' => 'master_per_hour_price', 'value' => 100000, 'school_id' => $schoolId],
+            ['key' => 'phd_per_hour_price', 'value' => 150000, 'school_id' => $schoolId],
+            ['key' => 'leave_request_balance', 'value' => 7, 'school_id' => $schoolId],
+        ]);
     }
 
     protected function createDefaultShift($school)

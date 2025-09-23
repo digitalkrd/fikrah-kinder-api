@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Console\Commands;
+
+use App\Services\SchoolService;
+use Illuminate\Console\Command;
+
+class SeedSettingData extends Command
+{
+    /**
+     * The name and signature of the console command.
+     *
+     * @var string
+     */
+    protected $signature = 'app:seed-setting-data {school_id}';
+
+    /**
+     * The console command description.
+     *
+     * @var string
+     */
+    protected $description = 'Seed setting data for a specific school';
+
+    /**
+     * Execute the console command.
+     */
+    public function handle(SchoolService $schoolService)
+    {
+        $schoolId = $this->argument('school_id');
+
+        $schoolService->copyDefaultSettings($schoolId);
+    }
+}

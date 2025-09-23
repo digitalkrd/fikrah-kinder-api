@@ -345,7 +345,7 @@ class StaffController extends Controller
             $totalSalary = $basic + $extra;
 
             if ($hasSocial) {
-                $socialPercentage = (float) Setting::where('key', 'social_security_percentage')->where('school_d', $schoolId)->value('value');
+                $socialPercentage = (float) Setting::where('key', 'social_security_percentage')->where('school_id', $schoolId)->value('value');
                 $socialDeduction = ($socialPercentage > 0) ? ($basic * ($socialPercentage / 100)) : 0;
                 $totalSalary -= $socialDeduction;
             }

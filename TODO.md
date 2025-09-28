@@ -11,10 +11,10 @@ WHERE id NOT IN (
 );
 ---
 
-in student fee transaction add start date, end date , staff, department filter
+in student fee transaction add start date, end date , staff, department filter (done)
 
 add new page 
-filters: start end, end date , department
+filters: start end, end date , department, staff
 data staff id , staff name, debt amount, credit amount, collected cash
 
 

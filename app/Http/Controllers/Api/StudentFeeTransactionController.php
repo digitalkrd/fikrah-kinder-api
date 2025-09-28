@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
@@ -24,6 +25,12 @@ class StudentFeeTransactionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'department_id' => 'nullable|exists:departments,id',
+            'start_date' => 'required|date',
+            'end_date' => 'required|date|after_or_equal:start_date',
+            'staff_ids' => 'nullable|array',
+            'staff_ids.*' => 'exists:staffs,id',
+            'student_id' => 'nullable|exists:students,id',
         ]);
 
         if ($validator->fails()) {
@@ -60,6 +67,18 @@ class StudentFeeTransactionController extends Controller
                         $q->whereIn('department_id', $departmentId)
                             ->whereIn('school_id', $schoolId);
                     }
+                });
+            })
+            ->whereBetween('date', [
+                Carbon::parse($filters['start_date'])->startOfDay(),
+                Carbon::parse($filters['end_date'])->endOfDay(),
+            ])
+            ->when(!empty($filters['staff_ids']), function ($query) use ($filters) {
+                $query->whereIn('added_by', $filters['staff_ids']);
+            })
+            ->when(!empty($filters['department_id']), function ($query) use ($filters) {
+                $query->whereHas('academicContext', function ($q) use ($filters) {
+                    $q->where('department_id', $filters['department_id']);
                 });
             })
             ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
@@ -187,7 +206,21 @@ class StudentFeeTransactionController extends Controller
             $transactions[] = StudentFeeTransaction::create($data);
         }
 
-        return ApiResponseService::success($transactions, 'Student fee transaction created successfully');
+        $transactionIds = collect($transactions)->pluck('id');
+
+        $transactionsWithRelations = StudentFeeTransaction::query()
+            ->with([
+                'student:id,full_name',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'addedBy:id,name',
+                'feeType:id,name',
+                'discount:id,title',
+            ])
+            ->whereIn('id', $transactionIds)
+            ->get();
+
+        return ApiResponseService::success($transactionsWithRelations, 'Student fee transaction created successfully');
     }
 
     public function show(Request $request, string $id)

@@ -197,7 +197,7 @@ class StudentImportController extends Controller
             // Student data
             'student_data' => [
                 'full_name' => [
-                    'en' => $getValue('full_name_ckb'), // Use CKB as fallback for EN
+                    'en' => $getValue('full_name_en'), // Use CKB as fallback for EN
                     'ar' => $getValue('full_name_ckb'), // Use CKB as fallback for AR  
                     'ckb' => $getValue('full_name_ckb')
                 ],

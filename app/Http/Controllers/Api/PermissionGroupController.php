@@ -24,6 +24,9 @@ class PermissionGroupController extends Controller
                     $q->where('role_id', $roleId);
                 });
             }])
+            ->whereHas('permissions.roles', function ($q) use ($roleId) {
+                $q->where('role_id', $roleId);
+            })
             ->when(
                 $search,
                 fn($q) =>

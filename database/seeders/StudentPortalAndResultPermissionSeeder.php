@@ -54,6 +54,10 @@ class StudentPortalAndResultPermissionSeeder extends Seeder
 
         // Assign to roles
         $roles = [
+            'super_admin' => array_merge(
+                $allPermissionIds['student result'] ?? [],
+                $allPermissionIds['student assessment'] ?? []
+            ),
             'admin' => array_merge(
                 $allPermissionIds['student result'] ?? [],
                 $allPermissionIds['student assessment'] ?? []

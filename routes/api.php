@@ -233,6 +233,7 @@ Route::middleware(['locale'])->group(function () {
             Route::post('update-hr-details/{id}', 'updateHrDetails')->middleware('hasPermission:edit salary details');
             Route::get('get-hr-details-staff-list', 'getHrDetailsStaffList')->middleware('hasPermission:edit salary details');
             Route::get('feedback-staff-list', 'getStaffFeedbackList');
+            Route::get('list', 'getStaffList');
             // Route::post('assign-to-classes', 'assignToClasses');
             // Route::post('assign-to-subjects', 'assignToSubjects');
             // Route::post('remove-classes', 'removeClasses');
@@ -240,6 +241,7 @@ Route::middleware(['locale'])->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view staff');
             Route::get('/certificates', 'getCertificates');
             Route::get('/staff-type-list', 'getStaffTypeList');
+            Route::get('/get-accountant-list', 'getAccountantList');
             Route::post('/', 'store')->middleware('hasPermission:add staff');
             Route::get('{id}', 'show')->middleware('hasPermission:view staff');
             Route::post('{id}', 'update')->middleware('hasPermission:edit staff');
@@ -255,6 +257,7 @@ Route::middleware(['locale'])->group(function () {
             // Route::post('remove-subjects', 'removeSubjects');
             Route::post('/export', 'exportStudents')->middleware('hasPermission:view student');
             Route::get('/', 'index')->middleware('hasPermission:view student');
+            Route::get('list', 'getStudentList');
             Route::post('/', 'store')->middleware('hasPermission:add student');
             Route::get('{id}', 'show')->middleware('hasPermission:view student');
             Route::post('update-status', 'updateStatus')->middleware('hasPermission:edit student');
@@ -306,6 +309,7 @@ Route::middleware(['locale'])->group(function () {
 
         Route::controller(StudentFeeTransactionReportController::class)->prefix('student-fee-transaction-reports')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student fee transaction');
+            Route::get('get-per-accountant-report', 'getPerAccountantReport')->middleware('hasPermission:view student fee transaction');
             Route::get('{studentId}', 'show')->middleware('hasPermission:view student fee transaction');
         });
 

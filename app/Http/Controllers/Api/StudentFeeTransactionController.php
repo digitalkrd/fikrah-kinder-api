@@ -28,8 +28,8 @@ class StudentFeeTransactionController extends Controller
             'department_id' => 'nullable|exists:departments,id',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
-            'staff_ids' => 'nullable|array',
-            'staff_ids.*' => 'exists:staffs,id',
+            'accountant_user_ids' => 'nullable|array',
+            'accountant_user_ids.*' => 'exists:staffs,id',
             'student_id' => 'nullable|exists:students,id',
         ]);
 
@@ -73,8 +73,8 @@ class StudentFeeTransactionController extends Controller
                 Carbon::parse($filters['start_date'])->startOfDay(),
                 Carbon::parse($filters['end_date'])->endOfDay(),
             ])
-            ->when(!empty($filters['staff_ids']), function ($query) use ($filters) {
-                $query->whereIn('added_by', $filters['staff_ids']);
+            ->when(!empty($filters['accountant_user_ids']), function ($query) use ($filters) {
+                $query->whereIn('added_by', $filters['accountant_user_ids']);
             })
             ->when(!empty($filters['department_id']), function ($query) use ($filters) {
                 $query->whereHas('academicContext', function ($q) use ($filters) {

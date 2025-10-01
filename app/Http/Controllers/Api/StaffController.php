@@ -291,6 +291,78 @@ class StaffController extends Controller
         ], 'Staff and user created successfully');
     }
 
+    public function getAccountantList(Request $request)
+    {
+        $permissionName = ['add student fee transaction'];
+
+        $staffs = Staff::query()
+            ->select('id', 'full_name', 'user_id')
+            ->whereHas('user.role.permissions', function ($q) use ($permissionName) {
+                $q->whereIn('name', [$permissionName]);
+            })
+            ->orderByDesc('id')
+            ->get();
+
+        return ApiResponseService::success($staffs, 'Accountants fetched successfully');
+    }
+
+
+    public function getStaffList(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'role_id' => 'nullable|exists:roles,id',
+        ]);
+
+        $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        $filters = $validator->validated();
+
+        $staffs = Staff::query()
+            ->select('id', 'full_name', 'user_id', 'type', 'status_id')
+           ->excludeSuperAdmin()
+            ->with([
+                // 'schools:id,name',
+                // 'departments:id,name',
+                'status:id,name',
+            ])
+            ->when(
+                $search,
+                fn($q) =>
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('full_name', 'like', "%$search%")
+                    ->orWhere('type', 'like', "%$search%")
+            )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->when(!empty($filters['role_id']), function ($query) use ($filters) {
+                $query->whereHas('user', function ($q) use ($filters) {
+                    $q->where('role_id', $filters['role_id']);
+                });
+            })
+            ->orderByDesc('created_at')
+            ->get();
+
+
+        return ApiResponseService::success($staffs, 'Staff list fetched successfully');
+    }
+
+
     public function getCertificates()
     {
         $certificates = CertificateEnum::values();

@@ -103,6 +103,78 @@ class StudentController extends Controller
         return ApiResponseService::success($students, 'Students fetched successfully');
     }
 
+    public function getStudentList(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+            'school_class_id' => 'nullable:exists:school_classes,id',
+            'section_id' => 'nullable:exists:sections,id',
+            'status_id' => 'nullable:exists:statuses,id',
+        ]);
+
+        $search = $request->get('search');
+        $locale = app()->getLocale();
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        $filters = $validator->validated();
+
+        $students = Student::query()
+            ->select(
+                'id',
+                'user_id',
+                'full_name',
+                'student_code',
+                'current_school_class_id',
+                'current_section_id',
+                'department_id',
+                'school_id',
+                'gender',
+                'status_id'
+            )
+            ->with([
+                'user:id,name,email,phone_number,role_id',
+                // 'guardian:id,full_name,job,kinship',
+                'schoolClass:id,name',
+                'section:id,name',
+                'school:id,name',
+                'department:id,name',
+                'status:id,name',
+            ])
+            ->when($search, function ($q) use ($search, $locale) {
+                $q->where('id', 'like', "%$search%")
+                    ->orWhere('student_code', 'like', "%$search%")
+                    //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                    ->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
+            })
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $filters) {
+                if (!empty($filters['department_id'])) {
+                    if ($isStudent) {
+                        $query->where('department_id', $filters['department_id'])
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $query->where('department_id', $filters['department_id'])
+                            ->whereIn('school_id', $schoolId);
+                    }
+                } else {
+                    if ($isStudent) {
+                        $query->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                }
+            })
+            ->when(!empty($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
+            ->when(!empty($filters['school_class_id']), fn($q) => $q->where('current_school_class_id', $filters['school_class_id']))
+            ->when(!empty($filters['section_id']), fn($q) => $q->where('current_section_id', $filters['section_id']))
+            ->when(!empty($filters['status_id']), fn($q) => $q->where('status_id', $filters['status_id']))
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponseService::success($students, 'Student list fetched successfully');
+    }
+
     /**
      * Store a newly created resource in storage.
      */
@@ -534,7 +606,7 @@ class StudentController extends Controller
                         $zindanySyaseDiscountPercentage = null;
                         $shahidanaDiscountPercentage = null;
                         // Other fees → respect toggles
-                        
+
                         if ($amount && $amount > 0) {
                             if ($existingTransaction) {
                                 // 🔥 migrate to new academic context if changed

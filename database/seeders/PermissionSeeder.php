@@ -71,6 +71,7 @@ class PermissionSeeder extends Seeder
 
         $roles = [
             'admin' => array_merge(...array_values($allPermissionIds)),
+            'super_admin' => array_merge(...array_values($allPermissionIds)),
             'teacher' => array_merge(
                 $allPermissionIds['homework'] ?? [],
                 $allPermissionIds['attendance'] ?? [],

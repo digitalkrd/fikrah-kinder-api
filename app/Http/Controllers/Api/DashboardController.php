@@ -14,6 +14,7 @@ use App\Enums\StatusEnum;
 use App\Models\Department;
 use Illuminate\Http\Request;
 use App\Models\AcademicContext;
+use App\Helpers\PermissionHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
@@ -50,78 +51,80 @@ class DashboardController extends Controller
             }
         };
 
-        // Homework count
-        $homeworkCount = Homework::query()
-            ->where('status_id', StatusEnum::APPROVED->value)
-            ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                $query->whereHas('academicContext', $academicFilter);
-            })
-            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
-            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
-            ->count();
+        $data = [];
 
-        // Activity count
-        $activityCount = Activity::query()
-            ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                $query->whereHas('academicContext', $academicFilter);
-            })
-            ->count();
+        if (PermissionHelper::hasPermission($user, ['view homework'])) {
+            $data['homework_count'] = Homework::query()
+                ->where('status_id', StatusEnum::APPROVED->value)
+                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
+                    $query->whereHas('academicContext', $academicFilter);
+                })
+                ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+                ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
+                ->count();
+        }
 
-        // School class count
-        $schoolClassCount = AcademicContext::query()
-            ->where($academicFilter)
-            ->distinct('school_class_id')
-            ->count('school_class_id');
+        if (PermissionHelper::hasPermission($user, ['view activity'])) {
+            $data['activity_count'] = Activity::query()
+                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
+                    $query->whereHas('academicContext', $academicFilter);
+                })
+                ->count();
+        }
 
-        // Subject count
-        $subjectCount = AcademicContext::query()
-            ->where($academicFilter)
-            ->distinct('subject_id')
-            ->count('subject_id');
 
-        // Total expense
-        $totalExpenses = Expense::query()
-            ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                $query->whereHas('academicContext', $academicFilter);
-            })
-            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
-            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
-            ->sum('amount');
+        if (PermissionHelper::hasPermission($user, ['view class'])) {
+            $data['school_class_count'] = AcademicContext::query()
+                ->where($academicFilter)
+                ->distinct('school_class_id')
+                ->count('school_class_id');
+        }
 
-        // Total staff
-        $staffCount = Staff::query()
-            ->excludeSuperAdmin()
-            ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
-                $query->whereHas('departments', function ($q) use ($departmentId) {
-                    $q->whereIn('department_id', $departmentId);
-                });
-                $query->whereHas('schools', function ($q) use ($schoolId) {
-                    $q->whereIn('school_id', $schoolId);
-                });
-            })
-            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
-            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
-            ->count();
+        if (PermissionHelper::hasPermission($user, ['view subject'])) {
+            $data['subject_count'] = AcademicContext::query()
+                ->where($academicFilter)
+                ->distinct('subject_id')
+                ->count('subject_id');
+        }
 
-        // Total student
-        $studentCount = Student::query()
-            ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
-                $query->whereIn('department_id', $departmentId)
-                    ->whereIn('school_id', $schoolId);
-            })
-            ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
-            ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
-            ->count();
+        if (PermissionHelper::hasPermission($user, ['view expense'])) {
+            $data['total_expenses'] = Expense::query()
+                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
+                    $query->whereHas('academicContext', $academicFilter);
+                })
+                ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+                ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
+                ->sum('amount');
+        }
 
-        return ApiResponseService::success([
-            'homework_count'     => $homeworkCount,
-            'activity_count'     => $activityCount,
-            'school_class_count' => $schoolClassCount,
-            'subject_count'      => $subjectCount,
-            'total_expenses'     => $totalExpenses,
-            'staff_count'        => $staffCount,
-            'student_count'      => $studentCount,
-        ], 'Dashboard info fetched successfully');
+        if (PermissionHelper::hasPermission($user, ['view staff'])) {
+            $data['staff_count'] = Staff::query()
+                ->excludeSuperAdmin()
+                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                })
+                ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+                ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
+                ->count();
+        }
+
+        if (PermissionHelper::hasPermission($user, ['view student'])) {
+            $data['student_count'] = Student::query()
+                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
+                    $query->whereIn('department_id', $departmentId)
+                        ->whereIn('school_id', $schoolId);
+                })
+                ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
+                ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
+                ->count();
+        }
+
+        return ApiResponseService::success($data, 'Dashboard info fetched successfully');
     }
 
     private function getDashboardFilters(User $user): array

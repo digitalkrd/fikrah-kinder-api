@@ -14,8 +14,12 @@ WHERE id NOT IN (
 in student fee transaction add start date, end date , staff, department filter (done)
 
 add new page 
-filters: start end, end date , department, staff
-data staff id , staff name, debt amount, credit amount, collected cash
+filters: start end, end date , department, staff (done)
+data staff id , staff name, debt amount, credit amount, collected cash (done)
+
+in dashboar dmake it permisison based
+
+in staff list and student list make it per list new api and add search filter for them (done)
 
 
 test e assign student after chnagig class for the same year or section 

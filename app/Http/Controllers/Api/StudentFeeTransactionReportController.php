@@ -326,7 +326,7 @@ class StudentFeeTransactionReportController extends Controller
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
             'accountant_user_ids' => 'nullable|array',
-            'accountant_user_ids.*' => 'exists:staffs,id',
+            'accountant_user_ids.*' => 'exists:users,id',
             'department_id' => 'nullable|exists:departments,id',
             'semester_id' => 'nullable|exists:semesters,id',
             'academic_year_id' => 'nullable|exists:academic_years,id',

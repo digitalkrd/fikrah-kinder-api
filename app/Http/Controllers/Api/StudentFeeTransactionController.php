@@ -86,6 +86,11 @@ class StudentFeeTransactionController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
+             // <-- Add this to exclude discount_id not null with debt_amount <= 0
+            ->where(function ($q) {
+                $q->whereNull('discount_id')
+                ->orWhere('debt_amount', '>', 0);
+            })
             ->orderByDesc('created_at')
             ->paginate($perPage);
 

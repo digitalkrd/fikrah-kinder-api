@@ -51,7 +51,7 @@ class SubjectController extends Controller
                 !empty($filters['department_id']) || !empty($filters['semester_id']),
                 function ($query) use ($filters) {
                     $query->whereHas('academicContexts', function ($q) use ($filters) {
-                        $q->where('subject_id', '!=', null); // This links subject to academic context
+                        //$q->where('subject_id', '!=', null); // This links subject to academic context
 
                         // if (!empty($filters['department_id'])) {
                         //     $q->where('department_id', $filters['department_id']);

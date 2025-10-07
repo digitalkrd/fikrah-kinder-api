@@ -45,7 +45,9 @@ class StudentFeeTransactionController extends Controller
 
         $transactions = StudentFeeTransaction::query()
             ->with([
-                'student:id,full_name',
+                'student:id,full_name,current_school_class_id,current_section_id',
+                'student.schoolClass:id,name',
+                'student.section:id,name',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',
@@ -215,7 +217,9 @@ class StudentFeeTransactionController extends Controller
 
         $transactionsWithRelations = StudentFeeTransaction::query()
             ->with([
-                'student:id,full_name',
+                'student:id,full_name,current_school_class_id,current_section_id',
+                'student.schoolClass:id,name',
+                'student.section:id,name',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',
@@ -235,7 +239,9 @@ class StudentFeeTransactionController extends Controller
 
         $transaction = StudentFeeTransaction::query()
             ->with([
-                'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity, has_food,has_first_semester_food,has_second_semester_food,has_book',
+                'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity,has_first_semester_food,has_second_semester_food,has_book,current_school_class_id,current_section_id',
+                'student.schoolClass:id,name',
+                'student.section:id,name',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',

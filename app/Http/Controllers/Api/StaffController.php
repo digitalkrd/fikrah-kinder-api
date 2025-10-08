@@ -50,13 +50,13 @@ class StaffController extends Controller
                 'status:id,name',
                 'addedBy:id,name'
             ])
-            ->when(
-                $search,
-                fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('full_name', 'like', "%$search%")
-                    ->orWhere('type', 'like', "%$search%")
-            )
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('id', 'like', "%$search%")
+                        ->orWhere('full_name', 'like', "%$search%")
+                        ->orWhere('type', 'like', "%$search%");
+                });
+            })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {
@@ -136,13 +136,13 @@ class StaffController extends Controller
                 'status:id,name',
                 'addedBy:id,name'
             ])
-            ->when(
-                $search,
-                fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('full_name', 'like', "%$search%")
-                    ->orWhere('type', 'like', "%$search%")
-            )
+            ->when($search, function ($q) use ($search) {
+    $q->where(function ($inner) use ($search) {
+        $inner->where('id', 'like', "%$search%")
+              ->orWhere('full_name', 'like', "%$search%")
+              ->orWhere('type', 'like', "%$search%");
+    });
+})
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {
@@ -295,8 +295,28 @@ class StaffController extends Controller
     {
         $permissionName = ['add student fee transaction'];
 
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+
         $staffs = Staff::query()
             ->select('id', 'full_name', 'user_id')
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
             ->whereHas('user.role.permissions', function ($q) use ($permissionName) {
                 $q->whereIn('name', [$permissionName]);
             })
@@ -326,13 +346,13 @@ class StaffController extends Controller
                 // 'departments:id,name',
                 'status:id,name',
             ])
-            ->when(
-                $search,
-                fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('full_name', 'like', "%$search%")
-                    ->orWhere('type', 'like', "%$search%")
-            )
+            ->when($search, function ($q) use ($search) {
+    $q->where(function ($inner) use ($search) {
+        $inner->where('id', 'like', "%$search%")
+              ->orWhere('full_name', 'like', "%$search%")
+              ->orWhere('type', 'like', "%$search%");
+    });
+})
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {

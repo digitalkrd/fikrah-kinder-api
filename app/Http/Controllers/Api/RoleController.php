@@ -40,6 +40,7 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -77,6 +78,7 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->orderByDesc('created_at')
             ->get();
 
@@ -131,6 +133,7 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->findOrFail($id);
 
         return ApiResponseService::success($role, 'Role retrieved successfully');
@@ -151,6 +154,7 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
@@ -182,7 +186,9 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->findOrFail($id);
+
         $role->permissions()->detach();
         $role->delete();
 
@@ -203,6 +209,7 @@ class RoleController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
+            ->where('name', '!=', 'super_admin')
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [

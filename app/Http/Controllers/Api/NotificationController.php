@@ -242,6 +242,15 @@ class NotificationController extends Controller
             return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
+        $filters = [
+            'school' => isset($data['school_id']),
+            'department' => isset($data['department_id']),
+            'subject' => isset($data['subject_id']),
+            'section' => isset($data['section_id']),
+            'school_class' => isset($data['school_class_id']),
+        ];
+        $data['filter_flags'] = $filters;
+        
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
         $data['added_by'] = $request->user()->id;
         $data['academic_context_id'] = $academicContext->id;
@@ -253,14 +262,7 @@ class NotificationController extends Controller
             $data['title']['ar'] = $data['title']['ckb'];
         }
 
-        $filters = [
-            'school' => isset($data['school_id']),
-            'department' => isset($data['department_id']),
-            'subject' => isset($data['subject_id']),
-            'section' => isset($data['section_id']),
-            'school_class' => isset($data['school_class_id']),
-        ];
-        $data['filter_flags'] = $filters;
+        
 
 
         $notification = Notification::create($data);

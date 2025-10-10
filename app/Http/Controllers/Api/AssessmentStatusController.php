@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Enums\AssessmentStatusEnum;
 use App\Enums\NationalityEnum;
 use App\Models\Religion;
-use App\Rules\UniqueRule;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;

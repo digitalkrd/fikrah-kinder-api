@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
+use App\Models\Semester;
 use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
@@ -139,6 +140,12 @@ class ActivityController extends Controller
         }
 
         $data = $validator->validated();
+
+        $semester = Semester::findOrFail($data['semester_id']);
+
+        if($semester->department_id != $data['department_id']) {
+            return ApiResponseService::error([], 'Selected semester is invalid for the selected department', 400);
+        }
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 

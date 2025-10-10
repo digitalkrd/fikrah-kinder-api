@@ -11,16 +11,14 @@ WHERE id NOT IN (
 );
 ---
 
-in student fee transaction add start date, end date , staff, department filter (done)
 
-add new page 
-filters: start end, end date , department, staff (done)
-data staff id , staff name, debt amount, credit amount, collected cash (done)
+in school unique role for this schoolr emove school keyword in message also for sort validati return sort instead of order
 
-in dashboar dmake it permisison based
+in create subject, homework , semester,mark, notificaton and all other things where selected thing isn   ` equal the department dont allow it 
 
-in staff list and student list make it per list new api and add search filter for them (done)
+test notification not working when selecting school notification doesn`t return for student on that school
 
+in assign student and staff also add the validation for department
 
 test e assign student after chnagig class for the same year or section 
 

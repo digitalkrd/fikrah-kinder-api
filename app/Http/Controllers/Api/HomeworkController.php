@@ -14,6 +14,7 @@ use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Http\Controllers\Controller;
+use App\Models\SchoolClass;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -93,6 +94,12 @@ class HomeworkController extends Controller
         }
 
         $data = $validator->validated();
+
+        $schoolClass = SchoolClass::findOrFail($data['school_class_id']);
+
+        if($schoolClass->department_id != $data['department_id']) {
+            return ApiResponseService::error([], 'Selected class is invalid for the selected department', 400);
+        }
 
         $department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 

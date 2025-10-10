@@ -171,7 +171,7 @@ return [
         'attribute-name' => [
             'rule-name' => 'رسالة مخصصة',
         ],
-        'school_unique' => 'القيمة :attribute مسجلة مسبقًا لهذه المدرسة.',
+        'school_unique' => 'القيمة :attribute مسجلة مسبقًا.',
     ],
 
     /*

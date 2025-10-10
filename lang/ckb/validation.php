@@ -130,7 +130,7 @@ return [
         'attribute-name' => [
             'rule-name' => 'پەیامی-تایبەت',
         ],
-        'school_unique' => 'ئەم :attribute ـە پێشتر تۆمارکراوە بۆ ئەم قوتابخانەیە.',
+        'school_unique' => 'ئەم :attribute ـە پێشتر تۆمارکراوە.',
     ],
 
     'attributes' => [

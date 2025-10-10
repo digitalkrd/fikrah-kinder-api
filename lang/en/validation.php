@@ -178,7 +178,7 @@ return [
         'attribute-name' => [
             'rule-name' => 'custom-message',
         ],
-        'school_unique' => 'The :attribute has already been taken for this school.',
+        'school_unique' => 'The :attribute has already been taken.',
     ],
 
     /*
@@ -203,7 +203,7 @@ return [
         'title' => 'Title',
         'start_date' => 'Start date',
         'end_date' => 'End date',
-        'sort' => 'Order',
+        'sort' => 'Sort',
         'mark' => 'Mark',
         'name' => 'Name',
         'semester_id' => 'Semester ID',

@@ -84,7 +84,8 @@ class SemesterController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())],
+            'name' => ['required', 'string', 'max:255'],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())],
@@ -149,7 +150,8 @@ class SemesterController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())->ignore($semester->id)],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('semesters', 'name', $request->user())->ignore($semester->id)],
+            'name' => ['required', 'string', 'max:255'],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())->ignore($semester->id)],

@@ -152,7 +152,8 @@ class SubjectController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
+           // 'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
+            'name' => ['required', 'string', 'max:255'],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',
@@ -176,7 +177,7 @@ class SubjectController extends Controller
         $data = Arr::except($data, ['module_descriptor_attachment']);
 
         $data['added_by'] = $user->id;
-        // $data['department_id'] = $departmentId;
+        $data['department_id'] = $departmentId;
         $data['school_id'] = $schoolId;
 
         $subject = Subject::create($data);
@@ -242,7 +243,8 @@ class SubjectController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())->ignore($subject->id)],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())->ignore($subject->id)],
+            'name' => ['required', 'string', 'max:255'],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',

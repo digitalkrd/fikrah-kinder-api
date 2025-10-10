@@ -90,7 +90,8 @@ class SectionController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())],
+            'name' => ['required', 'string', 'max:255'],
             'sort' => 'required|integer',
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
@@ -157,7 +158,8 @@ class SectionController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())->ignore($section->id)],
+            //'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())->ignore($section->id)],
+            'name' => ['required', 'string', 'max:255'],
             'sort' => ['required', 'integer'],
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',

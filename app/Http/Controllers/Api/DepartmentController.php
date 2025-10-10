@@ -257,7 +257,7 @@ class DepartmentController extends Controller
 
         $data = $validator->validated();
         $attachment = $data['module_attachment'] ?? null;
-        $existingFile = $department?->moduleAttachment->file_path;
+        $existingFile = $department?->moduleAttachment?->file_path;
 
         $data = Arr::except($data, ['module_attachment']);
 

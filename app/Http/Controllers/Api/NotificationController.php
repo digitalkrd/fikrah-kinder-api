@@ -65,12 +65,12 @@ class NotificationController extends Controller
         $isTeacher = UtilityHelper::isTeacher($user);
 
         if ($isStudent) {
-            $schoolId = $user->student?->school_id;
-            $departmentId = $user->student?->department_id;
+            $schoolId = (int) $user->student?->school_id;
+            $departmentId = (int) $user->student?->department_id;
             $classSubjects = $user->student?->classSubjects;
-            $studentId = $user->student?->id;
-            $schoolClassId = $user->student?->current_school_class_id;
-            $sectionId = $user->student?->current_section_id;
+            $studentId = (int) $user->student?->id;
+            $schoolClassId = (int) $user->student?->current_school_class_id;
+            $sectionId = (int) $user->student?->current_section_id;
         } else {
             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
             $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
@@ -152,11 +152,11 @@ class NotificationController extends Controller
                 return true;
             })
             ->values(); // reset collection indexes
-            return ApiResponseService::success([
-                'all' => $allNotifications,
-                'f' => $filtered,
-                'is s' => $isStudent
-            ], 'Notifications fetched successfully');
+        return ApiResponseService::success([
+            'all' => $allNotifications,
+            'f' => $filtered,
+            'is s' => $isStudent
+        ], 'Notifications fetched successfully');
         // Step 2: Get already seen notification IDs for this user
         $seenNotificationIds = DB::table('notification_user')->where('user_id', $user->id)->where('is_seen', true)->pluck('notification_id')->toArray();
 

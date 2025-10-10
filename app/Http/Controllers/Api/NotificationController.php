@@ -92,8 +92,9 @@ class NotificationController extends Controller
 
         $filtered = $allNotifications
             ->filter(function ($notification) use ($isStudent, $schoolId, $departmentId, $subjectIds, $studentId, $schoolClassId, $sectionId, $isTeacher) {
+                $filters = $notification->filter_flags ?? [];
                 // If school_id exists, must match
-                if (!is_null($notification->academicContext?->school_id)) {
+                if (($filters['school'] ?? false) && !is_null($notification->academicContext?->school_id)) {
                     if ($isStudent && $notification->academicContext?->school_id !== $schoolId) {
                         return false;
                     }
@@ -103,7 +104,7 @@ class NotificationController extends Controller
                 }
 
                 // If department_id exists, must match
-                if (!is_null($notification->academicContext?->department_id)) {
+                if (($filters['department'] ?? false) && !is_null($notification->academicContext?->department_id)) {
                     if ($isStudent && $notification->academicContext?->department_id !== $departmentId) {
                         return false;
                     }
@@ -114,7 +115,7 @@ class NotificationController extends Controller
 
                 if ($isStudent || $isTeacher) {
                     // School class
-                    if (!is_null($notification->academicContext?->school_class_id)) {
+                    if (($filters['school_class'] ?? false) && !is_null($notification->academicContext?->school_class_id)) {
                         if ($isStudent && $notification->academicContext?->school_class_id !== $schoolClassId) {
                             return false;
                         }
@@ -124,7 +125,7 @@ class NotificationController extends Controller
                     }
 
                     // Section
-                    if (!is_null($notification->academicContext?->section_id)) {
+                    if (($filters['section'] ?? false) && !is_null($notification->academicContext?->section_id)) {
                         if ($isStudent && $notification->academicContext?->section_id !== $sectionId) {
                             return false;
                         }
@@ -134,7 +135,7 @@ class NotificationController extends Controller
                     }
 
                     // Subject
-                    if (!is_null($notification->academicContext?->subject_id)) {
+                    if (($filters['subject'] ?? false) && !is_null($notification->academicContext?->subject_id)) {
                         if (!in_array($notification->academicContext?->subject_id, $subjectIds)) {
                             return false;
                         }
@@ -256,6 +257,16 @@ class NotificationController extends Controller
         if (empty($data['title']['ar'])) {
             $data['title']['ar'] = $data['title']['ckb'];
         }
+
+        $filters = [
+            'school' => isset($data['school_id']),
+            'department' => isset($data['department_id']),
+            'subject' => isset($data['subject_id']),
+            'section' => isset($data['section_id']),
+            'school_class' => isset($data['school_class_id']),
+        ];
+        $data['filter_flags'] = $filters;
+
 
         $notification = Notification::create($data);
 

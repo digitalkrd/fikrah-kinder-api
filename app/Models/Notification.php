@@ -24,11 +24,13 @@ class Notification extends BaseModel
         'added_by',
         'is_for_staff',
         'is_for_student',
+        'filter_flags',
     ];
 
     protected $casts = [
         'title' => 'array',
         'body' => 'array',
+        'filter_flags' => 'array',
     ];
 
     protected $hidden = [

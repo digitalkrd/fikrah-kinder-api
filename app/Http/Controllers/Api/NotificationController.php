@@ -153,11 +153,6 @@ class NotificationController extends Controller
                 return true;
             })
             ->values(); // reset collection indexes
-        return ApiResponseService::success([
-            'all' => $allNotifications,
-            'f' => $filtered,
-            'is s' => $isStudent
-        ], 'Notifications fetched successfully');
         // Step 2: Get already seen notification IDs for this user
         $seenNotificationIds = DB::table('notification_user')->where('user_id', $user->id)->where('is_seen', true)->pluck('notification_id')->toArray();
 

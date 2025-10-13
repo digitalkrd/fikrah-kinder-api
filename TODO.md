@@ -12,10 +12,10 @@ WHERE id NOT IN (
 ---
 
 
-in school unique role for this schoolr emove school keyword in message also for sort validati return sort instead of order
+in school unique role for this schoolr emove school keyword in message also for sort validati return sort instead of order (done)
 
-in create subject, homework , semester,mark, notificaton and all other things where selected thing isn   ` equal the department dont allow it 
-
+in create subject, homework , semester,mark, notificaton and all other things where selected thing isn   ` equal the department dont allow it  (done)
+ 
 test notification not working when selecting school notification doesn`t return for student on that school
 
 in assign student and staff also add the validation for department

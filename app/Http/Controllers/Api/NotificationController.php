@@ -181,6 +181,8 @@ class NotificationController extends Controller
                 ['notification_id', 'user_id'], // unique key
                 ['is_seen'], // fields to update if exists
             );
+            // Since user opened the notification list, mark unseen count as 0
+            $unseenCount = 0;
         }
 
         return ApiResponseService::success(

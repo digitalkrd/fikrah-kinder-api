@@ -137,12 +137,12 @@ class StaffController extends Controller
                 'addedBy:id,name'
             ])
             ->when($search, function ($q) use ($search) {
-    $q->where(function ($inner) use ($search) {
-        $inner->where('id', 'like', "%$search%")
-              ->orWhere('full_name', 'like', "%$search%")
-              ->orWhere('type', 'like', "%$search%");
-    });
-})
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('id', 'like', "%$search%")
+                        ->orWhere('full_name', 'like', "%$search%")
+                        ->orWhere('type', 'like', "%$search%");
+                });
+            })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {
@@ -340,19 +340,19 @@ class StaffController extends Controller
 
         $staffs = Staff::query()
             ->select('id', 'full_name', 'user_id', 'type', 'status_id')
-           ->excludeSuperAdmin()
+            ->excludeSuperAdmin()
             ->with([
                 // 'schools:id,name',
                 // 'departments:id,name',
                 'status:id,name',
             ])
             ->when($search, function ($q) use ($search) {
-    $q->where(function ($inner) use ($search) {
-        $inner->where('id', 'like', "%$search%")
-              ->orWhere('full_name', 'like', "%$search%")
-              ->orWhere('type', 'like', "%$search%");
-    });
-})
+                $q->where(function ($inner) use ($search) {
+                    $inner->where('id', 'like', "%$search%")
+                        ->orWhere('full_name', 'like', "%$search%")
+                        ->orWhere('type', 'like', "%$search%");
+                });
+            })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {

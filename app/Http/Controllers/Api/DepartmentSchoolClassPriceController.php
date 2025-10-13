@@ -36,9 +36,11 @@ class DepartmentSchoolClassPriceController extends Controller
         $departmentSchoolClassPrices = DepartmentSchoolClassPrice::query()
             ->with(['department:id,name', 'schoolClass:id,name'])
             ->when($search, function ($query) use ($search) {
-                $query->where('id', 'like', "%$search%")
-                    ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%$search%"))
-                    ->orWhereHas('schoolClass', fn($q) => $q->where('name', 'like', "%$search%"));
+                $query->where(function ($inner) use ($search) {
+                    $inner->where('id', 'like', "%$search%")
+                        ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%$search%"))
+                        ->orWhereHas('schoolClass', fn($q) => $q->where('name', 'like', "%$search%"));
+                });
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('department', function ($q) use ($isStudent, $departmentId, $schoolId) {

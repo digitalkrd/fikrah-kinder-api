@@ -32,11 +32,12 @@ class NotificationController extends Controller
         $notifications = Notification::query()
             ->with(['addedBy:id,name', 'academicContext:id,school_id,department_id'])
             ->when($search, function ($query) use ($search) {
-                $query
-                    ->where('id', 'like', "%$search%")
-                    ->orWhere('title->en', 'like', "%$search%")
-                    ->orWhere('title->ar', 'like', "%$search%")
-                    ->orWhere('title->ckb', 'like', "%$search%");
+                $query->where(function ($q) use ($search) {
+                    $q->where('id', 'like', "%$search%")
+                        ->orWhere('title->en', 'like', "%$search%")
+                        ->orWhere('title->ar', 'like', "%$search%")
+                        ->orWhere('title->ckb', 'like', "%$search%");
+                });
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -252,7 +253,7 @@ class NotificationController extends Controller
             'school_class' => isset($data['school_class_id']),
         ];
         $data['filter_flags'] = $filters;
-        
+
         $data = Arr::except($data, ['school_id', 'department_id', 'subject_id', 'section_id', 'school_class_id']);
         $data['added_by'] = $request->user()->id;
         $data['academic_context_id'] = $academicContext->id;
@@ -264,7 +265,7 @@ class NotificationController extends Controller
             $data['title']['ar'] = $data['title']['ckb'];
         }
 
-        
+
 
 
         $notification = Notification::create($data);

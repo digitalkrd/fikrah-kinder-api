@@ -45,11 +45,18 @@ class StudentFeedbackController extends Controller
             //->selectRaw('MIN(id) as id, student_id, MIN(academic_context_id) as academic_context_id, MIN(staff_id) as staff_id')
             ->with(['student:id,full_name,student_code', 'academicContext', 'staff:id,full_name,type'])
             ->when($search, function ($q) use ($search) {
-                $q->whereHas('student', function ($q2) use ($search) {
-                    $q2->where('id', 'like', "%$search%")
-                        ->orWhere('student_code', 'like', "%$search%")
-                        //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
-                        ->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
+                $q->where(function ($inner) use ($search) {
+                    $inner->whereHas('student', function ($q2) use ($search) {
+                        $q2->where('id', 'like', "%$search%")
+                            ->orWhere('student_code', 'like', "%$search%")
+                            //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                            //->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
+                            ->orWhereRaw("
+                            LOWER(full_name->>'en') ILIKE LOWER(?) 
+                            OR LOWER(full_name->>'ar') ILIKE LOWER(?) 
+                            OR LOWER(full_name->>'ckb') ILIKE LOWER(?)
+                            ", ["%$search%", "%$search%", "%$search%"]);
+                    });
                 });
             })
             ->when($filters['staff_id'] ?? null, function ($q, $staffId) {
@@ -109,7 +116,7 @@ class StudentFeedbackController extends Controller
         [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
         $isStudentFeedbackEnabled = (int) Setting::where('key', 'is_student_feedback_enabled')->where('school_id', $schoolId)->value('value');
 
-        if(!$isStudentFeedbackEnabled) {   
+        if (!$isStudentFeedbackEnabled) {
             return ApiResponseService::error([], 'Student Feedback is not activated.', 400);
         }
 

@@ -44,8 +44,10 @@ class ProfitFeeTransactionController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('note', 'like', "%$search%")
-                    ->orWhere('id', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('note', 'like', "%$search%")
+                        ->orWhere('id', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {

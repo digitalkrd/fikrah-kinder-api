@@ -43,8 +43,10 @@ class DiscountController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('title', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('title', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {

@@ -64,8 +64,10 @@ class StaffSalaryTransactionController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('contract_salary_type', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('contract_salary_type', 'like', "%$search%");
+                })
             )
             ->when($filters['staff_id'] ?? null, fn($q) => $q->where('staff_id', $filters['staff_id']))
             ->when($filters['month'] ?? null, fn($q) => $q->where('month', $filters['month']))
@@ -115,9 +117,7 @@ class StaffSalaryTransactionController extends Controller
 
         if (($filters['salary_status'] ?? null) === 'paid') {
             $fromStaffTransaction = true;
-        }
-       
-        else if(($filters['salary_status'] ?? null) === 'notpaid') {
+        } else if (($filters['salary_status'] ?? null) === 'notpaid') {
             $fromStaffTransaction = false;
 
             // Collect staff_ids that already have salary transactions for month/year
@@ -145,7 +145,6 @@ class StaffSalaryTransactionController extends Controller
                 )
                 ->pluck('staff_id')
                 ->toArray();
-                
         }
 
         $query = StaffSalaryTransaction::query()

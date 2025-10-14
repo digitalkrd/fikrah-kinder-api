@@ -44,8 +44,10 @@ class SubjectController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('name', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('name', 'like', "%$search%");
+                })
             )
             ->when(
                 !empty($filters['semester_id']),
@@ -152,7 +154,7 @@ class SubjectController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-           // 'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
+            // 'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
             'name' => ['required', 'string', 'max:255'],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',

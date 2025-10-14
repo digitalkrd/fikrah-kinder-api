@@ -57,8 +57,10 @@ class StudentFeeTransactionController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('note', 'like', "%$search%")
-                    ->orWhere('id', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('note', 'like', "%$search%")
+                        ->orWhere('id', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -88,10 +90,10 @@ class StudentFeeTransactionController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
-             // <-- Add this to exclude discount_id not null with debt_amount <= 0
+            // <-- Add this to exclude discount_id not null with debt_amount <= 0
             ->where(function ($q) {
                 $q->whereNull('discount_id')
-                ->orWhere('debt_amount', '>', 0);
+                    ->orWhere('debt_amount', '>', 0);
             })
             ->orderByDesc('created_at')
             ->paginate($perPage);

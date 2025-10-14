@@ -37,8 +37,10 @@ class SchoolController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('name', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('name', 'like', "%$search%");
+                })
             )
             ->orderByDesc('created_at')
             ->paginate($perPage)

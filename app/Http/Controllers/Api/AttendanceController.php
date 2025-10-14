@@ -172,8 +172,10 @@ class AttendanceController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('date', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('date', 'like', "%$search%");
+                })
             )
             ->where('student_id', $id)
             ->orderByDesc('created_at')

@@ -25,8 +25,10 @@ class FeeTypeController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('name', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('name', 'like', "%$search%");
+                })
             )
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {

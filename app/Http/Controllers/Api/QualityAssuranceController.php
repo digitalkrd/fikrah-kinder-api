@@ -39,9 +39,11 @@ class QualityAssuranceController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('full_name', 'like', "%$search%")
-                    ->orWhere('type', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('full_name', 'like', "%$search%")
+                        ->orWhere('type', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {

@@ -50,8 +50,10 @@ class ExpenseController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('title', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('title', 'like', "%$search%");
+                })
             )
             ->when(!empty($filters['expense_type_id']), fn($q) => $q->where('expense_type_id', $filters['expense_type_id']))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $userSchoolId) {

@@ -35,8 +35,10 @@ class AcademicYearController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('title', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('title', 'like', "%$search%");
+                })
             )
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {

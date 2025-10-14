@@ -27,8 +27,10 @@ class SettingController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('key', 'like', "%$search%")
-                    ->orWhere('value', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('key', 'like', "%$search%")
+                        ->orWhere('value', 'like', "%$search%");
+                })
             )
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
@@ -136,7 +138,7 @@ class SettingController extends Controller
 
         $data = $validator->validated();
 
-        if($setting->key == 'is_student_feedback_enabled' && !in_array((int) $data['value'], [0, 1])) {   
+        if ($setting->key == 'is_student_feedback_enabled' && !in_array((int) $data['value'], [0, 1])) {
             return ApiResponseService::error([], 'Student Feedback enabled should be equal to 0 or 1.', 400);
         }
 

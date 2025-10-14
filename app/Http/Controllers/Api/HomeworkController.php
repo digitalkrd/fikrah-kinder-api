@@ -44,8 +44,10 @@ class HomeworkController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('title', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('title', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -97,7 +99,7 @@ class HomeworkController extends Controller
 
         $schoolClass = SchoolClass::findOrFail($data['school_class_id']);
 
-        if($schoolClass->department_id != $data['department_id']) {
+        if ($schoolClass->department_id != $data['department_id']) {
             return ApiResponseService::error([], 'Selected class is invalid for the selected department', 400);
         }
 

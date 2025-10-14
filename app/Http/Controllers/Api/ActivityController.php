@@ -47,9 +47,11 @@ class ActivityController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('name', 'like', "%$search%")
-                    ->orWhere('mark', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('name', 'like', "%$search%")
+                        ->orWhere('mark', 'like', "%$search%");
+                })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -143,7 +145,7 @@ class ActivityController extends Controller
 
         $semester = Semester::findOrFail($data['semester_id']);
 
-        if($semester->department_id != $data['department_id']) {
+        if ($semester->department_id != $data['department_id']) {
             return ApiResponseService::error([], 'Selected semester is invalid for the selected department', 400);
         }
 

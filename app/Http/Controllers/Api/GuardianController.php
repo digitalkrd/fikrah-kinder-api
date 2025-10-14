@@ -27,10 +27,12 @@ class GuardianController extends Controller
             ->when(
                 $search,
                 fn($q) =>
-                $q->where('id', 'like', "%$search%")
-                    ->orWhere('address', 'like', "%$search%")
-                    ->orWhere('job', 'like', "%$search%")
-                    ->orWhere('kinship', 'like', "%$search%")
+                $q->where(function ($query) use ($search) {
+                    $query->where('id', 'like', "%$search%")
+                        ->orWhere('address', 'like', "%$search%")
+                        ->orWhere('job', 'like', "%$search%")
+                        ->orWhere('kinship', 'like', "%$search%");
+                })
             )
             ->orderByDesc('created_at')
             ->paginate($perPage);

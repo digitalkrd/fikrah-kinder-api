@@ -30,7 +30,8 @@ class StudentFeeTransactionController extends Controller
             'end_date' => 'required|date|after_or_equal:start_date',
             'accountant_user_ids' => 'nullable|array',
             'accountant_user_ids.*' => 'exists:users,id',
-            'student_id' => 'nullable|exists:students,id',
+            'student_ids' => 'nullable|array',
+            'student_ids.*' => 'exists:students,id',
         ]);
 
         if ($validator->fails()) {
@@ -89,6 +90,9 @@ class StudentFeeTransactionController extends Controller
                 $query->whereHas('academicContext', function ($q) use ($filters) {
                     $q->where('semester_id', $filters['semester_id']);
                 });
+            })
+            ->when(!empty($filters['student_ids']), function ($query) use ($filters) {
+                $query->whereIn('student_id', $filters['student_ids']);
             })
             // <-- Add this to exclude discount_id not null with debt_amount <= 0
             ->where(function ($q) {

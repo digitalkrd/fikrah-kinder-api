@@ -56,6 +56,7 @@ class DepartmentSchoolClassPriceController extends Controller
             ->when(!empty($filters['school_class_id']), function ($query) use ($filters) {
                 $query->where('school_class_id', $filters['school_class_id']);
             })
+            ->whereHas('schoolClass')
             ->orderByDesc('created_at')
             ->paginate($perPage);
 

@@ -179,7 +179,7 @@ class SubjectController extends Controller
         $data = Arr::except($data, ['module_descriptor_attachment']);
 
         $data['added_by'] = $user->id;
-        $data['department_id'] = $departmentId;
+        //$data['department_id'] = $departmentId;
         $data['school_id'] = $schoolId;
 
         $subject = Subject::create($data);

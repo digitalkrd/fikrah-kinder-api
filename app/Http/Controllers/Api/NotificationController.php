@@ -184,6 +184,7 @@ class NotificationController extends Controller
             );
             // Since user opened the notification list, mark unseen count as 0
             $unseenCount = 0;
+            dd($unseenCount);
         }
 
         return ApiResponseService::success(

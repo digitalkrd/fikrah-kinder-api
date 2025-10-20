@@ -176,7 +176,14 @@ class NotificationController extends Controller
         }
 
         // Step 4: Bulk insert or update the pivot table
-        dd($toMarkAsSeen, $request->is_opened);
+        
+        return ApiResponseService::success(
+            [
+                'markas seen' => $toMarkAsSeen,
+                'is opened' => $request->is_opened,
+            ],
+            'Notifications list fetched successfully',
+        );
         if (!empty($toMarkAsSeen) && $request->is_opened == 1) {
             DB::table('notification_user')->upsert(
                 $toMarkAsSeen,

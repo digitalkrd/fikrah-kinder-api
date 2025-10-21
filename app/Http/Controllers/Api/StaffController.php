@@ -837,7 +837,7 @@ class StaffController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_ids' => 'required|array|min:1',
-            'semester_ids.*' => 'required|exists:semesteres,id',
+            'semester_ids.*' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',

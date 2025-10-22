@@ -176,7 +176,8 @@ class NotificationController extends Controller
         }
 
         // Step 4: Bulk insert or update the pivot table
-        if (!empty($toMarkAsSeen) && $request->is_opened == 1) {
+        $isOpened = filter_var($request->is_opened, FILTER_VALIDATE_BOOLEAN);
+        if (!empty($toMarkAsSeen) && $isOpened) {
             DB::table('notification_user')->upsert(
                 $toMarkAsSeen,
                 ['notification_id', 'user_id'], // unique key

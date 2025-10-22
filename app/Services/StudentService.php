@@ -104,11 +104,26 @@ class StudentService
                 ]);
             }
 
+            $existingAcademicContextIds = AcademicContext::where('school_id', $schoolId)
+                ->where('academic_year_id', $academicYearId)
+                ->where('department_id', $departmentId)
+                ->where('school_class_id', $student->current_school_class_id)
+                ->where('section_id', $student->current_section_id)
+                ->where('semester_id', $semesterId)
+                ->pluck('id');
+
+            StudentClassSubject::query()
+                ->where('student_id', $student->id)
+                ->whereIn('academic_context_id', $existingAcademicContextIds)
+                ->delete();
+
             foreach ($subjectIds as $subjectId) {
                 // Step 1: Check for a base context (without subject_id)
                 $baseContext = AcademicContext::where('school_id', $schoolId)
                     ->where('academic_year_id', $academicYearId)
                     ->where('department_id', $departmentId)
+                    ->where('school_class_id', $student->current_school_class_id)
+                    ->where('section_id', $student->current_section_id)
                     ->whereNull('subject_id')
                     //->whereNull('semester_id')
                     ->first();
@@ -126,6 +141,8 @@ class StudentService
                         ->where('department_id', $departmentId)
                         ->where('semester_id', $semesterId)
                         ->where('subject_id', $subjectId)
+                        ->where('school_class_id', $student->current_school_class_id)
+                        ->where('section_id', $student->current_section_id)
                         ->first();
 
                     if ($existingContext) {

@@ -836,8 +836,11 @@ class StaffController extends Controller
     public function assignSubjects(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'semester_id' => 'required|exists:semesters,id',
+            'semester_ids' => 'required|array|min:1',
+            'semester_ids.*' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+            'section_id' => 'required|exists:sections,id',
             'staffs' => 'required|array|min:1',
             'staffs.*.staff_id' => 'required|exists:staffs,id',
             'staffs.*.subject_ids' => 'required|array|min:1',
@@ -851,8 +854,10 @@ class StaffController extends Controller
         $data = $validator->validated();
 
         $filters = [
-            'semester_id' => $data['semester_id'],
+            'semester_ids' => $data['semester_ids'],
             'department_id' => $data['department_id'],
+            'school_class_id' => $data['school_class_id'],
+            'section_id' => $data['section_id'],
         ];
 
         $this->staffService->assignStaffsToSubjects(

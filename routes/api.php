@@ -228,7 +228,7 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StaffController::class)->prefix('staffs')->group(function () {
-            Route::post('assign-classes', 'assignClasses')->middleware('hasPermission:assign staff class');
+            //Route::post('assign-classes', 'assignClasses')->middleware('hasPermission:assign staff class');
             Route::post('assign-subjects', 'assignSubjects')->middleware('hasPermission:assign staff subject');
             Route::post('update-hr-details/{id}', 'updateHrDetails')->middleware('hasPermission:edit salary details');
             Route::get('get-hr-details-staff-list', 'getHrDetailsStaffList')->middleware('hasPermission:edit salary details');

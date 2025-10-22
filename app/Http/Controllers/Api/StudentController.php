@@ -75,8 +75,8 @@ class StudentController extends Controller
                         //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
                         //->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
                         ->orWhereRaw("
-                            LOWER(full_name->>'en') ILIKE LOWER(?) 
-                            OR LOWER(full_name->>'ar') ILIKE LOWER(?) 
+                            LOWER(full_name->>'en') ILIKE LOWER(?)
+                            OR LOWER(full_name->>'ar') ILIKE LOWER(?)
                             OR LOWER(full_name->>'ckb') ILIKE LOWER(?)
                         ", ["%$search%", "%$search%", "%$search%"]);
                 });
@@ -154,8 +154,8 @@ class StudentController extends Controller
                         //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
                         //->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
                         ->orWhereRaw("
-                            LOWER(full_name->>'en') ILIKE LOWER(?) 
-                            OR LOWER(full_name->>'ar') ILIKE LOWER(?) 
+                            LOWER(full_name->>'en') ILIKE LOWER(?)
+                            OR LOWER(full_name->>'ar') ILIKE LOWER(?)
                             OR LOWER(full_name->>'ckb') ILIKE LOWER(?)
                         ", ["%$search%", "%$search%", "%$search%"]);
                 });
@@ -897,6 +897,7 @@ class StudentController extends Controller
         ]);
 
         $students = Student::query()
+            ->with('department:id,name','schoolClass:id,name','section:id,name')
             ->select('id', 'user_id', 'full_name', 'student_code')
             ->with('user:id,email,plain_password')
             ->whereIn('id', $validated['ids'])

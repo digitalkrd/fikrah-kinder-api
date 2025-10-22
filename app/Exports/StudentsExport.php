@@ -29,8 +29,8 @@ class StudentsExport implements FromCollection, WithHeadings
                 'student_code' => $student->student_code,
                 'email' => $student->user?->email,
                 'password' => $student->user?->plain_password,
-                'department_name' => $student->department?->name ?? '',
-                'class_name' => $student->schoolClass?->name ?? '',
+                'department' => $student->department?->name ?? '',
+                'class' => $student->schoolClass?->name ?? '',
                 'section' => $student->section?->name ?? '',
             ];
         });

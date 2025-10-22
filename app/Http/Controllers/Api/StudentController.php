@@ -37,7 +37,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class StudentController extends Controller
 {
 
-    public function __construct(protected StudentService $studentService) {}
+    public function __construct(protected StudentService $studentService)
+    {
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -54,7 +57,7 @@ class StudentController extends Controller
         $search = $request->get('search');
         $locale = app()->getLocale();
         $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
         $filters = $validator->validated();
 
         $students = Student::query()
@@ -122,7 +125,7 @@ class StudentController extends Controller
         $search = $request->get('search');
         $locale = app()->getLocale();
         $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
         $filters = $validator->validated();
 
         $students = Student::query()
@@ -391,7 +394,7 @@ class StudentController extends Controller
     public function show(Request $request, string $id)
     {
         $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
 
         $student = Student::query()
             ->with([
@@ -437,7 +440,7 @@ class StudentController extends Controller
     public function update(Request $request, $id)
     {
         $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $student = Student::query()
@@ -681,7 +684,7 @@ class StudentController extends Controller
     public function destroy(Request $request, string $id)
     {
         $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStudentFilters($user);
+        [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
 
         $student = Student::query()
             ->with('user')
@@ -897,8 +900,12 @@ class StudentController extends Controller
         ]);
 
         $students = Student::query()
-            ->with('department:id,name','schoolClass:id,name','section:id,name')
-            ->select('id', 'user_id', 'full_name', 'student_code')
+            ->with('department:id,name', 'schoolClass:id,name', 'section:id,name')
+            ->select(
+                'id', 'user_id',
+                'full_name', 'student_code'
+                , 'department_id', 'current_school_class_id', 'current_section_id'
+            )
             ->with('user:id,email,plain_password')
             ->whereIn('id', $validated['ids'])
             ->where('school_id', $schoolId)

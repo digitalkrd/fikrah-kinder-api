@@ -93,7 +93,15 @@ class SectionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             //'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('sections')->where(function ($query) use ($request) {
+                    return $query->where('department_id', $request->department_id)
+                        ->whereNull('deleted_at');
+                }),
+            ],
             'sort' => 'required|integer',
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',
@@ -160,8 +168,17 @@ class SectionController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            //'name' => ['required', 'string', 'max:255', UniqueRule::for('sections', 'name', $request->user())->ignore($section->id)],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('sections')
+                    ->where(function ($query) use ($request) {
+                        return $query->where('department_id', $request->department_id)
+                            ->whereNull('deleted_at');
+                    })
+                    ->ignore($section->id),
+            ],
             'sort' => ['required', 'integer'],
             'status_id' => 'required|exists:statuses,id',
             'language_id' => 'required|exists:languages,id',

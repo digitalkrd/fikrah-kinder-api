@@ -155,7 +155,16 @@ class SubjectController extends Controller
     {
         $validator = Validator::make($request->all(), [
             // 'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())],
-            'name' => ['required', 'string', 'max:255'],
+
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('subjects')->where(function ($query) use ($request) {
+                    return $query->where('department_id', $request->department_id)
+                        ->whereNull('deleted_at');
+                }),
+            ],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',
@@ -244,9 +253,19 @@ class SubjectController extends Controller
             })
             ->findOrFail($id);
 
+
         $validator = Validator::make($request->all(), [
-            //'name' => ['required', 'string', 'max:255', UniqueRule::for('subjects', 'name', $request->user())->ignore($subject->id)],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('subjects')
+                    ->where(function ($query) use ($request) {
+                        return $query->where('department_id', $request->department_id)
+                            ->whereNull('deleted_at');
+                    })
+                    ->ignore($subject->id),
+            ],
             'credit' => 'nullable|numeric',
             'on_campus' => 'nullable|integer',
             'off_campus' => 'nullable|integer',

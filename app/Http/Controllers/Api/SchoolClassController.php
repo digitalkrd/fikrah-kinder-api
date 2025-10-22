@@ -99,7 +99,15 @@ class SchoolClassController extends Controller
     {
         $validator = Validator::make($request->all(), [
             //'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())],
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('school_classes')->where(function ($query) use ($request) {
+                    return $query->where('department_id', $request->department_id)
+                        ->whereNull('deleted_at');
+                }),
+            ],
             'sort' => ['required', 'integer', UniqueRule::for('school_classes', 'sort', $request->user())],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
@@ -152,6 +160,7 @@ class SchoolClassController extends Controller
     {
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
         $class = SchoolClass::query()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -165,9 +174,18 @@ class SchoolClassController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            //'name' => ['required', 'string', 'max:255', UniqueRule::for('school_classes', 'name', $request->user())->ignore($class->id)],
-            'name' => ['required', 'string', 'max:255'],
-            'sort' => ['required', 'integer', UniqueRule::for('school_classes', 'sort', $request->user())->ignore($class->id)],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('school_classes')
+                    ->where(function ($query) use ($request) {
+                        return $query->where('department_id', $request->department_id)
+                            ->whereNull('deleted_at');
+                    })
+                    ->ignore($class->id),
+            ],
+            'sort' => ['required', 'integer'],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);

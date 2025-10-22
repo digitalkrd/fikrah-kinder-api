@@ -185,7 +185,7 @@ class SchoolClassController extends Controller
                     })
                     ->ignore($class->id),
             ],
-            'sort' => ['required', 'integer'],
+            'sort' => ['required', 'integer', UniqueRule::for('school_classes', 'sort', $request->user())->ignore($class->id)],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
         ]);

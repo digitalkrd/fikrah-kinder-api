@@ -202,7 +202,48 @@ class AuthController extends Controller
             $userDetail->remaining_balance = round($remainingBalance, 2);
             $userDetail->paid_percentage = $actualPaidPercentage;
         } else {
-            $userDetail = Staff::with(['departments', 'schools'])->where('user_id', $user->id)->firstOrFail();
+            [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+            $userDetail = Staff::query()
+            ->excludeSuperAdmin()
+            ->with([
+                // 'user:id,name,phone_number,email,role_id',
+                'schools:id,name',
+                'departments:id,name',
+                'status:id,name',
+                // 'addedBy:id,name',
+                'classSubjects' => function ($query) use ($schoolId) {
+                    $query->whereHas('academicContext', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                },
+                'classSubjects.academicContext.schoolClass:id,name',
+                'classSubjects.academicContext.section:id,name',
+                'classSubjects.academicContext.subject:id,name',
+                'classSubjects.academicContext.school:id,name',
+                'classSubjects.academicContext.academicYear:id,title',
+                'classSubjects.academicContext.department:id,name',
+                'classSubjects.academicContext.semester:id,name',
+                'attachments',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->where('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->where('school_id', $schoolId);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentId) {
+                        $q->whereIn('department_id', $departmentId);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolId) {
+                        $q->whereIn('school_id', $schoolId);
+                    });
+                }
+            })
+            ->where('user_id', $user->id)
+            ->firstOrFail();
             $isBologna = UtilityHelper::isBolognaStaff($userDetail);
         }
 

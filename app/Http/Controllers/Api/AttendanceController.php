@@ -34,6 +34,8 @@ class AttendanceController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
+        $search = $request->get('search');
+        $locale = app()->getLocale();
         $data = $validator->validated();
 
         $department = Department::select('school_id', 'academic_year_id')
@@ -49,7 +51,40 @@ class AttendanceController extends Controller
         };
 
         $students = Student::query()
-            ->select('id', 'full_name', 'student_code', 'current_school_class_id', 'current_section_id')
+            ->select(
+                'id',
+                'user_id',
+                'full_name',
+                'student_code',
+                'current_school_class_id',
+                'current_section_id',
+                'department_id',
+                'school_id',
+                'gender',
+                'status_id'
+            )
+            ->with([
+                'user:id,name,email,phone_number,role_id',
+                // 'guardian:id,full_name,job,kinship',
+                'schoolClass:id,name',
+                'section:id,name',
+                'school:id,name',
+                'department:id,name',
+                'status:id,name',
+            ])
+            ->when($search, function ($q) use ($search, $locale) {
+                $q->where(function ($inner) use ($search, $locale) {
+                    $inner->where('id', 'like', "%$search%")
+                        ->orWhere('student_code', 'like', "%$search%")
+                        //->orWhereRaw("full_name->> ? ILIKE ?", [$locale, "%$search%"]);
+                        //->orWhereRaw("full_name::text ILIKE ?", ["%$search%"]);
+                        ->orWhereRaw("
+                            LOWER(full_name->>'en') ILIKE LOWER(?)
+                            OR LOWER(full_name->>'ar') ILIKE LOWER(?)
+                            OR LOWER(full_name->>'ckb') ILIKE LOWER(?)
+                        ", ["%$search%", "%$search%", "%$search%"]);
+                });
+            })
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
             ->whereHas('classSubjects.academicContext', $academicContextFilter)
@@ -59,6 +94,7 @@ class AttendanceController extends Controller
             //             ->with(['academicContext' => $academicContextFilter]);
             //     }
             // ])
+            ->orderByDesc('created_at')
             ->get()
             ->map(function ($student) {
                 $student->is_present = true;

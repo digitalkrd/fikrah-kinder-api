@@ -13,7 +13,9 @@ use App\Enums\SubjectTypeEnum;
 use App\Models\AcademicContext;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class AttendanceController extends Controller
 {
@@ -253,7 +255,7 @@ class AttendanceController extends Controller
         $endDate = Carbon::create($year, $month)->endOfMonth()->toDateString();
 
 
-        $attendance = Attendance::query()
+        $attendanceQuery = Attendance::query()
             ->with([
                 'student:id,full_name',
                 'academicContext.academicYear:id,title',
@@ -299,9 +301,90 @@ class AttendanceController extends Controller
                 }
             )
             ->orderByDesc('created_at')
-            ->paginate($perPage);
+            ->get();
 
-        return ApiResponseService::success($attendance, 'Attendance report retrieved successfully');
+        $grouped = $attendanceQuery->groupBy('student_id');
+
+        // ✅ Step 3: Build daily map per student
+        $daysInMonth = Carbon::create($year, $month)->daysInMonth;
+        $dates = collect(range(1, $daysInMonth))->map(fn($d) => Carbon::create($year, $month, $d)->toDateString());
+
+        $result = $grouped->map(function ($records, $studentId) use ($dates) {
+            $first = $records->first();
+            $student = $first->student;
+
+            // ✅ Extract academic context and subject type from the first record
+            $context = $first->academicContext;
+            $academicContext = [
+                'academic_year' => $context?->academicYear ? [
+                    'id' => $context->academicYear->id,
+                    'title' => $context->academicYear->title,
+                ] : null,
+                'school' => $context?->school ? [
+                    'id' => $context->school->id,
+                    'name' => $context->school->name,
+                ] : null,
+                'department' => $context?->department ? [
+                    'id' => $context->department->id,
+                    'name' => $context->department->name,
+                ] : null,
+                'semester' => $context?->semester ? [
+                    'id' => $context->semester->id,
+                    'name' => $context->semester->name,
+                ] : null,
+                'school_class' => $context?->schoolClass ? [
+                    'id' => $context->schoolClass->id,
+                    'name' => $context->schoolClass->name,
+                ] : null,
+                'section' => $context?->section ? [
+                    'id' => $context->section->id,
+                    'name' => $context->section->name,
+                ] : null,
+                'subject' => $context?->subject ? [
+                    'id' => $context->subject->id,
+                    'name' => $context->subject->name,
+                ] : null,
+            ];
+
+            // ✅ Build attendance map per date
+            $attendanceMap = [];
+            foreach ($dates as $date) {
+                $record = $records->firstWhere('date', $date);
+                $attendanceMap[$date] = $record
+                    ? [
+                        'status_id' => $record->status_id,
+                        'status' => $record->status,
+                    ]
+                    : null;
+            }
+
+            return [
+                'student' => [
+                    'id' => $studentId,
+                    'full_name' => $student->full_name,
+                ],
+                'subject_type' => $first->subject_type,
+                'academic_context' => $academicContext,
+                'attendances' => $attendanceMap,
+            ];
+        })->values();
+
+
+        // ✅ Optional pagination (if you expect many students)
+        $page = Paginator::resolveCurrentPage(); // 👈 Automatically detects current ?page query
+
+        $paginated = new LengthAwarePaginator(
+            $result->forPage($page, $perPage),
+            $result->count(),
+            $perPage,
+            $page,
+            [
+                'path' => $request->url(),    // 👈 full base URL, e.g. https://app-api.fikrah.io/api/attendances/report
+                'query' => $request->query(), // 👈 keep other query parameters like filters
+            ]
+        );
+
+        return ApiResponseService::success($paginated, 'Attendance report retrieved successfully');
     }
 
 

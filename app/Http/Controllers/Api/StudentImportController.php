@@ -198,7 +198,7 @@ class StudentImportController extends Controller
             'student_data' => [
                 'full_name' => [
                     'en' => $getValue('full_name_en'), // Use CKB as fallback for EN
-                    'ar' => $getValue('full_name_ckb'), // Use CKB as fallback for AR  
+                    'ar' => $getValue('full_name_ckb'), // Use CKB as fallback for AR
                     'ckb' => $getValue('full_name_ckb')
                 ],
                 'record_page_number' => $getValue('record_page_number'),
@@ -273,6 +273,8 @@ class StudentImportController extends Controller
 
             // 4. Auto-create student fee transactions (same logic as original)
             $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
+
+
             $academicContext = AcademicContext::query()
                 ->where('school_id', $department->school_id)
                 ->where('academic_year_id', $department->academic_year_id)
@@ -280,6 +282,36 @@ class StudentImportController extends Controller
                 ->where('school_class_id', $student->current_school_class_id)
                 ->where('section_id', $student->current_section_id)
                 ->first();
+
+            // 4.a Ensure department exists
+            if (! $department) {
+                throw new Exception(
+                    "Invalid department for student ID: {$student->id}, department_id={$student->department_id}"
+                );
+            }
+
+// 4.b Ensure department has school/year
+            if (empty($department->school_id) || empty($department->academic_year_id)) {
+                throw new Exception(
+                    "Department missing school_id/academic_year_id for student ID: {$student->id}, " .
+                    "department_id={$student->department_id}, " .
+                    "school_id=" . ($department->school_id ?? 'NULL') . ", " .
+                    "academic_year_id=" . ($department->academic_year_id ?? 'NULL')
+                );
+            }
+
+            // 4.d If no academic context, either throw (stop this student) or skip fee creation.
+            if (! $academicContext) {
+                // If you want to HARD-FAIL this student:
+                throw new \Exception(
+                    "No academic context for student ID: {$student->id}, " .
+                    "dept={$student->department_id}, class={$student->current_school_class_id}, " .
+                    "section={$student->current_section_id}, school={$department->school_id}, year={$department->academic_year_id}"
+                );
+
+            }
+
+
 
             if ($academicContext) {
                 $userId = $request->user()->id;

@@ -21,6 +21,7 @@ use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
+use Illuminate\Support\Facades\Log;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
@@ -275,6 +276,26 @@ class StudentImportController extends Controller
             $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
 
 
+// 4.a Ensure department exists
+            if (! $department) {
+                Log::warning("Invalid department for student", [
+                    'student_id' => $student->id,
+                    'department_id' => $student->department_id,
+                ]);
+                return $student; // continue import, skip fee creation
+            }
+
+// 4.b Ensure department has school/year
+            if (empty($department->school_id) || empty($department->academic_year_id)) {
+                Log::warning("Department missing school_id or academic_year_id", [
+                    'student_id' => $student->id,
+                    'department_id' => $student->department_id,
+                    'school_id' => $department->school_id,
+                    'academic_year_id' => $department->academic_year_id,
+                ]);
+                return $student; // skip fee creation but continue import
+            }
+
             $academicContext = AcademicContext::query()
                 ->where('school_id', $department->school_id)
                 ->where('academic_year_id', $department->academic_year_id)
@@ -283,35 +304,19 @@ class StudentImportController extends Controller
                 ->where('section_id', $student->current_section_id)
                 ->first();
 
-            // 4.a Ensure department exists
-            if (! $department) {
-                throw new Exception(
-                    "Invalid department for student ID: {$student->id}, department_id={$student->department_id}"
-                );
-            }
 
-// 4.b Ensure department has school/year
-            if (empty($department->school_id) || empty($department->academic_year_id)) {
-                throw new Exception(
-                    "Department missing school_id/academic_year_id for student ID: {$student->id}, " .
-                    "department_id={$student->department_id}, " .
-                    "school_id=" . ($department->school_id ?? 'NULL') . ", " .
-                    "academic_year_id=" . ($department->academic_year_id ?? 'NULL')
-                );
-            }
-
-            // 4.d If no academic context, either throw (stop this student) or skip fee creation.
+// 4.d If no academic context found, log instead of throw
             if (! $academicContext) {
-                // If you want to HARD-FAIL this student:
-                throw new \Exception(
-                    "No academic context for student ID: {$student->id}, " .
-                    "dept={$student->department_id}, class={$student->current_school_class_id}, " .
-                    "section={$student->current_section_id}, school={$department->school_id}, year={$department->academic_year_id}"
-                );
-
+                Log::warning("Missing academic context for student", [
+                    'student_id' => $student->id,
+                    'department_id' => $student->department_id,
+                    'school_class_id' => $student->current_school_class_id,
+                    'section_id' => $student->current_section_id,
+                    'school_id' => $department->school_id,
+                    'academic_year_id' => $department->academic_year_id,
+                ]);
+                return $student; // skip fee creation, continue import
             }
-
-
 
             if ($academicContext) {
                 $userId = $request->user()->id;

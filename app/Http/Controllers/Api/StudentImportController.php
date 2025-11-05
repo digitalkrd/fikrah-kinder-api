@@ -117,6 +117,15 @@ class StudentImportController extends Controller
 
                     DB::commit();
                 } catch (Exception $e) {
+
+                    // Log exact details before rollback
+                    Log::error("Student import failed", [
+                        'row_index' => $actualRowIndex,
+                        'error_message' => $e->getMessage(),
+                        'student_data' => $studentData ?? null, // logs values extracted from Excel
+                        'trace' => $e->getTraceAsString(),
+                    ]);
+
                     DB::rollBack();
                     $errors[] = "Batch {$batchIndex} failed: " . $e->getMessage();
                     $errorCount += count($batch);

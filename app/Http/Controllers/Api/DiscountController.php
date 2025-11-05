@@ -102,7 +102,7 @@ class DiscountController extends Controller
             'title' => ['required', 'string', 'max:255', UniqueRule::for('discounts', 'title', $request->user())],
             'type' => 'required|in:fixed,percentage',
             'amount' => 'required|numeric|min:0',
-            'semester_id' => 'required|exists:semesters,id',
+            // 'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
             'school_class_id' => 'nullable|exists:school_classes,id',
             'student_id' => 'nullable|exists:students,id',
@@ -120,7 +120,7 @@ class DiscountController extends Controller
             ->where('school_id', $department->school_id)
             ->where('academic_year_id', $department->academic_year_id)
             ->where('department_id', $data['department_id'])
-            ->where('semester_id', $data['semester_id'])
+            // ->where('semester_id', $data['semester_id'])
             ->first();
 
         if (!$academicContext) {

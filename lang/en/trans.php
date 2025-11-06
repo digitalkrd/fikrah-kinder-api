@@ -83,6 +83,7 @@ return [
         'institute' => 'Institute',
         'college' => 'College',
     ],
+    'attendance_already_taken' => 'Attendance has already been taken for this date.',
 
 
 ];

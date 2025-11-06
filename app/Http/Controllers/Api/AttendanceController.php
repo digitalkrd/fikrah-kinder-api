@@ -170,7 +170,14 @@ class AttendanceController extends Controller
             return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
-        $records = collect($data['students'])->map(function ($item) use ($data, $request, $academicContext) {
+        $existingAttendances = Attendance::where('academic_context_id', $academicContext->id)
+        ->whereDate('date', $data['date'])
+        ->pluck('student_id')
+        ->toArray();
+
+        $records = collect($data['students'])
+        ->reject(fn($item) => in_array($item['student_id'], $existingAttendances))
+        ->map(function ($item) use ($data, $request, $academicContext) {
             return [
                 'student_id' => $item['student_id'],
                 'academic_context_id' => $academicContext->id,
@@ -179,7 +186,13 @@ class AttendanceController extends Controller
                 'date' => $data['date'],
                 'added_by' => $request->user()->id,
             ];
-        })->toArray();
+        })
+        ->values()
+        ->toArray();
+
+        if (empty($records)) {
+            return ApiResponseService::error([], __('trans.attendance_already_taken'), 400);
+        }
 
         Attendance::insert($records);
 
@@ -316,6 +329,7 @@ class AttendanceController extends Controller
             // ✅ Extract academic context and subject type from the first record
             $context = $first->academicContext;
             $academicContext = [
+                'id' => $context?->id ? $context->id : null,
                 'academic_year' => $context?->academicYear ? [
                     'id' => $context->academicYear->id,
                     'title' => $context->academicYear->title,

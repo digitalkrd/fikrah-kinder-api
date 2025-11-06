@@ -83,6 +83,7 @@ return [
         'institute' => 'پەیمانگا',
         'college' => 'کۆلێژ',
     ],
+     'attendance_already_taken' => 'غياباتی ئەمڕۆ پێشتر تۆمارکراوە.',
 
 
 ];

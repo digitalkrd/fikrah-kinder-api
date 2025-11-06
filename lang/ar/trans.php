@@ -83,6 +83,7 @@ return [
         'institute' => 'معهد',
         'college' => 'كلية',
     ],
+    'attendance_already_taken' => 'تم تسجيل الحضور لهذا اليوم مسبقًا.',
 
 
 

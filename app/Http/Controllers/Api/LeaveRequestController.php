@@ -247,6 +247,11 @@ class LeaveRequestController extends Controller
             $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
         }
 
+        $request->merge([
+            'leave_request_id' => (int) $request->leave_request_id,
+            'status_id' => (int) $request->status_id,
+        ]);
+
         $validator = Validator::make($request->all(), [
             'leave_request_id' => 'required|exists:leave_requests,id',
             'status_id' => 'required|exists:statuses,id',

@@ -252,6 +252,8 @@ class LeaveRequestController extends Controller
             'status_id' => (int) $request->status_id,
         ]);
 
+        dd($request->all());
+
         $validator = Validator::make($request->all(), [
             'leave_request_id' => 'required|exists:leave_requests,id',
             'status_id' => 'required|exists:statuses,id',

@@ -181,6 +181,7 @@ class StudentActivityController extends Controller
 
         $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))
             ->whereIn('activity_id', $activities->pluck('id'))
+            ->where('subject_id', $data['subject_id'])
             ->get()
             ->groupBy(fn($sa) => $sa->student_id . '_' . $sa->activity_id);
 

@@ -32,15 +32,18 @@ class StudentFeedController extends Controller
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)->first();
-
-        if (!$academicYear) {
-            return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
-        }
 
         $filters = $validator->validated();
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = $this->getStudentFeedFilters($user);
+
+        $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)
+            ->where('school_id', $schoolId)
+            ->first();
+
+        if (!$academicYear) {
+            return ApiResponseService::error([], 'There isn`t any active academic year.', 400);
+        }
 
         if (!$isStudent) {
             return ApiResponseService::error(
@@ -129,11 +132,10 @@ class StudentFeedController extends Controller
         // Remove academicContext from each homework item
 
 
-
         return ApiResponseService::success($data, 'Student feed fetched successfully');
     }
 
-   
+
     private function getHomework($filters, $isStudent, $departmentId, $schoolId, $student, $subjectIds)
     {
         $homeworks = Homework::query()
@@ -149,12 +151,12 @@ class StudentFeedController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {
                     $q->where('department_id', $departmentId)
-                      ->where('school_id', $schoolId);
+                        ->where('school_id', $schoolId);
 
                     if ($isStudent) {
                         $q->where('school_class_id', $student->current_school_class_id)
-                          ->where('section_id', $student->current_section_id)
-                          ->whereIn('subject_id', $subjectIds);
+                            ->where('section_id', $student->current_section_id)
+                            ->whereIn('subject_id', $subjectIds);
                     }
                 });
             })
@@ -167,14 +169,14 @@ class StudentFeedController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        $homeworks->each(function ($homework) { 
+        $homeworks->each(function ($homework) {
             unset($$homework->academicContext);
-         });
+        });
 
         return $homeworks;
     }
 
-    
+
     private function getTimetable($filters, $isStudent, $departmentId, $schoolId, $academicYear)
     {
         $timetables = Timetable::query()
@@ -190,10 +192,10 @@ class StudentFeedController extends Controller
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {
                         $q->where('department_id', $departmentId)
-                          ->where('school_id', $schoolId);
+                            ->where('school_id', $schoolId);
                     } else {
                         $q->whereIn('department_id', $departmentId)
-                          ->whereIn('school_id', $schoolId);
+                            ->whereIn('school_id', $schoolId);
                     }
                 });
             })
@@ -202,14 +204,14 @@ class StudentFeedController extends Controller
             ->orderBy('sort')
             ->get();
 
-        $timetables->each(function ($timetable) { 
+        $timetables->each(function ($timetable) {
             unset($$timetable->academicContext);
-         });
+        });
 
         return $timetables;
     }
 
-  
+
     private function getAttendance($filters, $isStudent, $departmentId, $schoolId, $student, $subjectIds)
     {
         $attendances = Attendance::query()
@@ -225,12 +227,12 @@ class StudentFeedController extends Controller
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {
                     $q->where('department_id', $departmentId)
-                      ->where('school_id', $schoolId);
+                        ->where('school_id', $schoolId);
 
                     if ($isStudent) {
                         $q->where('school_class_id', $student->current_school_class_id)
-                          ->where('section_id', $student->current_section_id)
-                          ->whereIn('subject_id', $subjectIds);
+                            ->where('section_id', $student->current_section_id)
+                            ->whereIn('subject_id', $subjectIds);
                     }
                 });
             })
@@ -241,9 +243,9 @@ class StudentFeedController extends Controller
             ->orderByDesc('date')
             ->get();
 
-        $attendances->each(function ($attendance) { 
+        $attendances->each(function ($attendance) {
             unset($attendance->academicContext);
-         });
+        });
 
         return $attendances;
     }

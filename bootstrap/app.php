@@ -2,7 +2,7 @@
 
 use App\Services\ApiResponseService;
 use Illuminate\Foundation\Application;
-use App\Http\Middleware\StudentMiddleware;
+use App\Http\Middleware\StudentAndStaffMiddleware;
 use App\Http\Middleware\SetLocaleMiddleware;
 use Illuminate\Auth\AuthenticationException;
 use App\Http\Middleware\CheckPermissionMiddleware;
@@ -24,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'locale' => SetLocaleMiddleware::class,
             'hasPermission' => CheckPermissionMiddleware::class,
-            'student' => StudentMiddleware::class,
+            'student-staff' => StudentAndStaffMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

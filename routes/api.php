@@ -57,7 +57,7 @@ Route::middleware(['locale'])->group(function () {
 
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::middleware(['auth:sanctum', 'throttle:200,1', 'student'])->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:200,1', 'student-staff'])->group(function () {
         Route::get('/user', function (Request $request) {
             return $request->user();
         });

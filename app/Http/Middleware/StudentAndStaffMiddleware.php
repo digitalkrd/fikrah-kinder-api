@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Closure;
+use App\Models\Staff;
 use App\Models\Student;
 use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use App\Services\ApiResponseService;
 use App\Models\ExpectedPaymentPercentage;
 use Symfony\Component\HttpFoundation\Response;
 
-class StudentMiddleware
+class StudentAndStaffMiddleware
 {
 
     // inject it via constructor
@@ -62,6 +63,17 @@ class StudentMiddleware
                     'expected_percentage' => $expectedPercentage,
                     'actual_paid_percentage' => $actualPaidPercentage,
                 ], __('trans.payment_behind_schedule'), 401);
+            }
+        } else {
+            
+            $userDetail = Staff::query()
+                ->excludeSuperAdmin()
+                ->where('user_id', $user->id)
+                ->where('status_id', StatusEnum::ACTIVE)
+                ->first();
+
+            if (!$userDetail) {
+                return ApiResponseService::error(null, __('trans.account_inactive'), 401);
             }
         }
         return $next($request);

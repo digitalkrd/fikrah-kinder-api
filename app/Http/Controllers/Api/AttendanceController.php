@@ -10,6 +10,7 @@ use App\Models\Attendance;
 use App\Models\Department;
 use Illuminate\Http\Request;
 use App\Enums\SubjectTypeEnum;
+use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -171,24 +172,24 @@ class AttendanceController extends Controller
         }
 
         $existingAttendances = Attendance::where('academic_context_id', $academicContext->id)
-        ->whereDate('date', $data['date'])
-        ->pluck('student_id')
-        ->toArray();
+            ->whereDate('date', $data['date'])
+            ->pluck('student_id')
+            ->toArray();
 
         $records = collect($data['students'])
-        ->reject(fn($item) => in_array($item['student_id'], $existingAttendances))
-        ->map(function ($item) use ($data, $request, $academicContext) {
-            return [
-                'student_id' => $item['student_id'],
-                'academic_context_id' => $academicContext->id,
-                'subject_type' => $data['subject_type'],
-                'status_id' => $item['is_present'] ? StatusEnum::PRESENT : StatusEnum::ABSENT,
-                'date' => $data['date'],
-                'added_by' => $request->user()->id,
-            ];
-        })
-        ->values()
-        ->toArray();
+            ->reject(fn($item) => in_array($item['student_id'], $existingAttendances))
+            ->map(function ($item) use ($data, $request, $academicContext) {
+                return [
+                    'student_id' => $item['student_id'],
+                    'academic_context_id' => $academicContext->id,
+                    'subject_type' => $data['subject_type'],
+                    'status_id' => $item['is_present'] ? StatusEnum::PRESENT : StatusEnum::ABSENT,
+                    'date' => $data['date'],
+                    'added_by' => $request->user()->id,
+                ];
+            })
+            ->values()
+            ->toArray();
 
         if (empty($records)) {
             return ApiResponseService::error([], __('trans.attendance_already_taken'), 400);
@@ -239,6 +240,8 @@ class AttendanceController extends Controller
     {
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
+        $user = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $validator = Validator::make($request->all(), [
             'student_id' => 'nullable|exists:students,id',
@@ -291,28 +294,46 @@ class AttendanceController extends Controller
             ->when($data['subject_type'] ?? null, fn($q, $subjectType) => $q->where('subject_type', $subjectType))
             ->when($data['status_id'] ?? null, fn($q, $statusId) => $q->where('status_id', $statusId))
             ->whereBetween('date', [$startDate, $endDate])
-            ->when(
-                collect($data)->only([
-                    'school_class_id',
-                    'section_id',
-                    'department_id',
-                    'semester_id',
-                    'subject_id',
-                    'school_id',
-                    'academic_year_id'
-                ])->filter()->isNotEmpty(),
-                function ($query) use ($data) {
-                    $query->whereHas('academicContext', function ($q) use ($data) {
-                        $q->when($data['school_class_id'] ?? null, fn($q, $val) => $q->where('school_class_id', $val))
-                            ->when($data['section_id'] ?? null, fn($q, $val) => $q->where('section_id', $val))
-                            ->when($data['department_id'] ?? null, fn($q, $val) => $q->where('department_id', $val))
-                            ->when($data['semester_id'] ?? null, fn($q, $val) => $q->where('semester_id', $val))
-                            ->when($data['subject_id'] ?? null, fn($q, $val) => $q->where('subject_id', $val))
-                            ->when($data['school_id'] ?? null, fn($q, $val) => $q->where('school_id', $val))
-                            ->when($data['academic_year_id'] ?? null, fn($q, $val) => $q->where('academic_year_id', $val));
-                    });
-                }
-            )
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $data) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $data) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                    $q->when($data['school_class_id'] ?? null, fn($q, $v) => $q->where('school_class_id', $v))
+                        ->when($data['section_id'] ?? null, fn($q, $v) => $q->where('section_id', $v))
+                        ->when($data['department_id'] ?? null, fn($q, $v) => $q->where('department_id', $v))
+                        ->when($data['semester_id'] ?? null, fn($q, $v) => $q->where('semester_id', $v))
+                        ->when($data['subject_id'] ?? null, fn($q, $v) => $q->where('subject_id', $v));
+                    // ->when($data['school_id'] ?? null, fn($q, $v) => $q->where('school_id', $v))
+                    // ->when($data['academic_year_id'] ?? null, fn($q, $v) => $q->where('academic_year_id', $v));
+                });
+            })
+            // ->when(
+            //     collect($data)->only([
+            //         'school_class_id',
+            //         'section_id',
+            //         'department_id',
+            //         'semester_id',
+            //         'subject_id',
+            //         'school_id',
+            //         'academic_year_id'
+            //     ])->filter()->isNotEmpty(),
+            //     function ($query) use ($data) {
+            //         $query->whereHas('academicContext', function ($q) use ($data) {
+            //             $q->when($data['school_class_id'] ?? null, fn($q, $val) => $q->where('school_class_id', $val))
+            //                 ->when($data['section_id'] ?? null, fn($q, $val) => $q->where('section_id', $val))
+            //                 ->when($data['department_id'] ?? null, fn($q, $val) => $q->where('department_id', $val))
+            //                 ->when($data['semester_id'] ?? null, fn($q, $val) => $q->where('semester_id', $val))
+            //                 ->when($data['subject_id'] ?? null, fn($q, $val) => $q->where('subject_id', $val))
+            //                 ->when($data['school_id'] ?? null, fn($q, $val) => $q->where('school_id', $val))
+            //                 ->when($data['academic_year_id'] ?? null, fn($q, $val) => $q->where('academic_year_id', $val));
+            //         });
+            //     }
+            // )
             ->orderByDesc('created_at')
             ->get();
 

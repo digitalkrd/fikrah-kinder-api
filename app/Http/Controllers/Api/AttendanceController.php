@@ -396,7 +396,7 @@ class AttendanceController extends Controller
             return [
                 'student' => [
                     'id' => $studentId,
-                    'full_name' => $student->full_name,
+                    'full_name' => $student?->full_name,
                 ],
                 'subject_type' => $first->subject_type,
                 'academic_context' => $academicContext,

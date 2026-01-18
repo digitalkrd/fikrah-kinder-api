@@ -44,6 +44,7 @@ class Student extends BaseModel
         'has_second_semester_food',
         'has_book',
         'has_expected_payment_percentage',
+        'registered_school',
         'added_by',
     ];
 

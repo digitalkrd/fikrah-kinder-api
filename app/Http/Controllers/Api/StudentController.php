@@ -37,9 +37,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class StudentController extends Controller
 {
 
-    public function __construct(protected StudentService $studentService)
-    {
-    }
+    public function __construct(protected StudentService $studentService) {}
 
     /**
      * Display a listing of the resource.
@@ -223,8 +221,8 @@ class StudentController extends Controller
 
             $user = User::create([
                 'name' => $data['name'],
-                'email' => $data['email'],
-                'phone_number' => $data['phone_number'],
+                'email' => $data['email'] ?? null,
+                'phone_number' => $data['phone_number'] ?? null,
                 'role_id' => $data['role_id'],
                 'password' => Hash::make($data['password']),
                 'plain_password' => $data['password'],
@@ -398,7 +396,7 @@ class StudentController extends Controller
 
         $student = Student::query()
             ->with([
-                'user:id,name,email,phone_number,role_id',
+                'user:id,name,email,phone_number,role_id,plain_password',
                 // 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
@@ -431,6 +429,11 @@ class StudentController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        // Manually reveal the hidden attribute for the nested user relation
+        if ($student->user) {
+            $student->user->makeVisible('plain_password');
+        }
         return ApiResponseService::success($student, 'Student retrieved successfully');
     }
 
@@ -902,9 +905,13 @@ class StudentController extends Controller
         $students = Student::query()
             ->with('department:id,name', 'schoolClass:id,name', 'section:id,name')
             ->select(
-                'id', 'user_id',
-                'full_name', 'student_code'
-                , 'department_id', 'current_school_class_id', 'current_section_id'
+                'id',
+                'user_id',
+                'full_name',
+                'student_code',
+                'department_id',
+                'current_school_class_id',
+                'current_section_id'
             )
             ->with('user:id,email,plain_password')
             ->whereIn('id', $validated['ids'])

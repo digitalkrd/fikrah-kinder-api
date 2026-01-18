@@ -305,6 +305,7 @@ return [
         'has_student_identity' => 'Has student ID',
         'total_hour' => 'Total Hour',
         'category' => 'Category',
+        'module_code' => 'Module Code',
     ],
 
     'values' => [

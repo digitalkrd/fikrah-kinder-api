@@ -14,7 +14,7 @@ class StudentValidator
         return [
             'name' => 'required|string|max:255',
             'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
-            'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
+            'phone_number' => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STUDENT->value])],
             'password' => 'nullable|string|min:6',
             'attachments' => 'nullable|array',
@@ -54,6 +54,7 @@ class StudentValidator
             'has_first_semester_food' => 'nullable|boolean',
             'has_second_semester_food' => 'nullable|boolean',
             'has_book' => 'nullable|boolean',
+            'registered_school' => 'nullable|string|max:255',
         ];
     }
 
@@ -63,7 +64,7 @@ class StudentValidator
             // User
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|unique:users,email',
-            'phone_number' => 'required|string|max:20|unique:users,phone_number',
+            'phone_number' => 'nullable|string|max:20|unique:users,phone_number',
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STUDENT->value])],
             'password' => 'required|string|min:6',
             'attachments' => 'nullable|array',
@@ -105,6 +106,7 @@ class StudentValidator
             'has_first_semester_food' => 'nullable|boolean',
             'has_second_semester_food' => 'nullable|boolean',
             'has_book' => 'nullable|boolean',
+            'registered_school' => 'nullable|string|max:255',
         ];
     }
 }

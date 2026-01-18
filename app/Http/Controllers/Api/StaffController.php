@@ -51,10 +51,13 @@ class StaffController extends Controller
                 'addedBy:id,name'
             ])
             ->when($search, function ($q) use ($search) {
-                $q->where(function ($inner) use ($search) {
-                    $inner->where('id', 'like', "%$search%")
-                        ->orWhere('full_name', 'like', "%$search%")
-                        ->orWhere('type', 'like', "%$search%");
+
+                $searchTerm = strtolower($search);
+
+                $q->where(function ($inner) use ($searchTerm) {
+                    $inner->where('id', 'like', "%$searchTerm%")
+                        ->orWhereRaw('LOWER(full_name) LIKE ?', ["%$searchTerm%"])
+                        ->orWhereRaw('LOWER(type) LIKE ?', ["%$searchTerm%"]);
                 });
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
@@ -216,7 +219,7 @@ class StaffController extends Controller
         $validator = Validator::make($request->all(), [
             // User fields
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
+            'email' => 'nullable|email|unique:users,email',
             'phone_number' => 'required|string|max:20|unique:users,phone_number',
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STAFF->value, RoleTypeEnum::TEACHER->value])],
             'password' => 'required|string|min:8',
@@ -254,7 +257,7 @@ class StaffController extends Controller
 
         $user = User::create([
             'name' => $data['name'],
-            'email' => $data['email'],
+            'email' => $data['email'] ?? null,
             'phone_number' => $data['phone_number'],
             'role_id' => $data['role_id'],
             'password' => Hash::make($data['password']),
@@ -691,7 +694,7 @@ class StaffController extends Controller
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
-            'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['nullable', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'phone_number' => ['required', 'string', 'max:20', Rule::unique('users', 'phone_number')->ignore($user->id)],
             'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STAFF->value, RoleTypeEnum::TEACHER->value])],
             'password' => 'nullable|string|min:8',

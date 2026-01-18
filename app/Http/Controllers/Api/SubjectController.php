@@ -170,6 +170,15 @@ class SubjectController extends Controller
             'off_campus' => 'nullable|integer',
             'theory' => 'nullable|integer',
             'practical' => 'nullable|integer',
+            'module_code' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('subjects')->where(function ($query) use ($request) {
+                    return $query->where('department_id', $request->department_id)
+                        ->whereNull('deleted_at');
+                }),
+            ],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
@@ -271,6 +280,17 @@ class SubjectController extends Controller
             'off_campus' => 'nullable|integer',
             'theory' => 'nullable|integer',
             'practical' => 'nullable|integer',
+            'module_code' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('subjects')
+                    ->where(function ($query) use ($request) {
+                        return $query->where('department_id', $request->department_id)
+                            ->whereNull('deleted_at');
+                    })
+                    ->ignore($subject->id),
+            ],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',

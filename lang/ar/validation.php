@@ -297,7 +297,8 @@ return [
         'has_second_semester_food' => 'يملك طعام ثاني فصل الدراسي',
         'has_student_identity' => 'يمتلك بطاقة طالب',
         'total_hour' => 'عدد الساعات',
-        'category' => 'فئة'
+        'category' => 'فئة',
+        'module_code' => 'رمز المادة الدراسية',
     ],
 
      'values' => [

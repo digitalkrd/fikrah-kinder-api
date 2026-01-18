@@ -246,6 +246,7 @@ return [
         'has_student_identity' => 'ناسنامەی قوتابی هەیە',
         'total_hour' => 'کۆی کاتژمێر',
         'category' => 'پۆلێن',
+        'module_code' => 'کۆدی بابەت',
     ],
 
      'values' => [

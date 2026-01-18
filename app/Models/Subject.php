@@ -19,6 +19,7 @@ class Subject extends BaseModel
         'off_campus',
         'theory',
         'practical',
+        'module_code',
         'added_by',
         'school_id',
         'department_id',

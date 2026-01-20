@@ -6,6 +6,7 @@ use Throwable;
 use Carbon\Carbon;
 use App\Models\User;
 use App\Models\Shift;
+use App\Models\Staff;
 use App\Models\School;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
@@ -17,6 +18,7 @@ use App\Models\Department;
 use App\Enums\DiscountEnum;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
+use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Exports\StudentsExport;
@@ -397,6 +399,11 @@ class StudentController extends Controller
     {
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
+        $isStaffAdmin = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
+        }
 
         $student = Student::query()
             ->with([
@@ -435,7 +442,7 @@ class StudentController extends Controller
             ->findOrFail($id);
 
         // Manually reveal the hidden attribute for the nested user relation
-        if ($student->user) {
+        if ($student->user && $isStaffAdmin) {
             $student->user->makeVisible('plain_password');
         }
         return ApiResponseService::success($student, 'Student retrieved successfully');

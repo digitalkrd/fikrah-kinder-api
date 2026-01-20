@@ -24,6 +24,7 @@ use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
 use App\Services\StudentService;
 use App\Helpers\FileUploadHelper;
+use App\Services\ActionLogService;
 use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -37,7 +38,10 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 class StudentController extends Controller
 {
 
-    public function __construct(protected StudentService $studentService) {}
+    public function __construct(
+        protected StudentService $studentService,
+        protected ActionLogService $actionLogService,
+    ) {}
 
     /**
      * Display a listing of the resource.
@@ -447,6 +451,7 @@ class StudentController extends Controller
         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $student = Student::query()
+            ->with(['user'])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -459,6 +464,9 @@ class StudentController extends Controller
             ->findOrFail($id);
 
         $user = $student->user;
+
+        $oldData = $student->toArray();
+        $oldData['tuition_fee'] = $this->getTuitionFee($student);
 
         $validator = Validator::make($request->all(), StudentValidator::updateStudentRules($user, $student));
 
@@ -495,7 +503,7 @@ class StudentController extends Controller
             }
 
 
-            $previousStudent = clone $student;; // makes a copy of current attributes
+            $previousStudent = clone $student; // makes a copy of current attributes
 
             $student->update($studentData);
 
@@ -535,7 +543,7 @@ class StudentController extends Controller
                 ->where('section_id', $previousStudent->current_section_id)
                 ->first();
 
-            $updatedStudent = $student->fresh();
+            $updatedStudent = $student->fresh(['user']);
 
             $newDepartment = Department::select('school_id', 'academic_year_id')
                 ->find($updatedStudent->department_id);
@@ -670,6 +678,18 @@ class StudentController extends Controller
 
             DB::commit();
 
+            $newData = $updatedStudent->toArray();
+            $newData['tuition_fee'] = $tuitionFee;
+
+            $this->actionLogService->log(
+                oldData: $oldData,
+                newData: $newData,
+                action: 'update_student',
+                studentId: $student->id,
+                userId: $userId,
+                note: 'Student updated from update method of student controller'
+            );
+
             return ApiResponseService::success([
                 'student' => $updatedStudent,
                 'attachments' => $uploadedAttachments,
@@ -702,6 +722,8 @@ class StudentController extends Controller
             })
             ->findOrFail($id);
 
+        $oldData = $student->toArray();
+
         $user = $student->user;
 
         $student->delete();
@@ -710,11 +732,22 @@ class StudentController extends Controller
             $user->delete();
         }
 
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: [],
+            action: 'delete_student',
+            studentId: $student->id,
+            userId: $user->id,
+            note: 'Student deleted from destroy method of student controller'
+        );
+
         return ApiResponseService::success(null, 'Student deleted successfully');
     }
 
     public function updateStatus(Request $request)
     {
+        $user = $request->user();
+
         $validator = Validator::make($request->all(), [
             'students' => 'required|array',
             'students.*.student_id' => 'required|exists:students,id',
@@ -728,14 +761,50 @@ class StudentController extends Controller
 
         $data = $validator->validated();
 
-        foreach ($data['students'] as $data) {
+        $studentIds = collect($data['students'])->pluck('student_id');
+        $students = Student::query()
+            ->select('id', 'status_id', 'has_expected_payment_percentage')
+            ->whereIn('id', $studentIds)
+            ->get()
+            ->keyBy('id');
+
+        foreach ($data['students'] as $student) {
+
+            $currentStudentId = $student['student_id'];
+            $oldStudentModel = $students->get($currentStudentId);
+
+            if (!$oldStudentModel) continue;
+
+            $oldData = [
+                'student_id' => $oldStudentModel->id,
+                'status_id' => $oldStudentModel->status_id,
+                'has_expected_payment_percentage' => $oldStudentModel->has_expected_payment_percentage,
+            ];
+
+            $newData = [
+                'student_id' => $currentStudentId,
+                'status_id' => $student['status_id'],
+                'has_expected_payment_percentage' => $student['has_expected_payment_percentage'] ?? 1,
+            ];
+
+            $this->actionLogService->log(
+                oldData: $oldData,
+                newData: $newData,
+                action: 'update_student_status',
+                studentId: $currentStudentId,
+                userId: $user->id,
+                note: 'Student status updated from update status method of student controller'
+            );
+
             Student::query()
-                ->where('id', $data['student_id'])
+                ->where('id', $student['student_id'])
                 ->update([
-                    'status_id' => $data['status_id'],
-                    'has_expected_payment_percentage' => $data['has_expected_payment_percentage'] ?? 1,
+                    'status_id' => $student['status_id'],
+                    'has_expected_payment_percentage' => $student['has_expected_payment_percentage'] ?? 1,
                 ]);
         }
+
+
 
         return ApiResponseService::success([], 'Student statuses updated successfully');
     }

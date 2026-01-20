@@ -2,21 +2,22 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\CertificateEnum;
 use App\Models\User;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
 use App\Models\Setting;
+use App\Enums\StatusEnum;
 use App\Enums\RoleTypeEnum;
 use App\Rules\RoleTypeRule;
 use Illuminate\Support\Arr;
 use App\Enums\StaffTypeEnum;
-use App\Enums\StatusEnum;
 use Illuminate\Http\Request;
+use App\Enums\CertificateEnum;
 use App\Helpers\UtilityHelper;
 use App\Services\StaffService;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
+use App\Services\ActionLogService;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
@@ -25,7 +26,10 @@ use Illuminate\Support\Facades\Validator;
 
 class StaffController extends Controller
 {
-    public function __construct(protected StaffService $staffService) {}
+    public function __construct(
+        protected StaffService $staffService,
+        protected ActionLogService $actionLogService
+    ) {}
     /**
      * Display a listing of the resource.
      */
@@ -426,6 +430,31 @@ class StaffController extends Controller
         $data = $validator->validated();
         $user = $request->user();
         [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+        [$isStudent,  $departmentIdFilter, $schoolIdFilter] = $this->getStaffFilters($user);
+
+        $staff = Staff::query()
+            ->excludeSuperAdmin()
+            ->when($departmentIdFilter && $schoolIdFilter, function ($query) use ($isStudent, $departmentIdFilter, $schoolIdFilter) {
+                if ($isStudent) {
+                    $query->whereHas('departments', function ($q) use ($departmentIdFilter) {
+                        $q->where('department_id', $departmentIdFilter);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolIdFilter) {
+                        $q->where('school_id', $schoolIdFilter);
+                    });
+                } else {
+                    $query->whereHas('departments', function ($q) use ($departmentIdFilter) {
+                        $q->whereIn('department_id', $departmentIdFilter);
+                    });
+                    $query->whereHas('schools', function ($q) use ($schoolIdFilter) {
+                        $q->whereIn('school_id', $schoolIdFilter);
+                    });
+                }
+            })
+            ->where('status_id', StatusEnum::ACTIVE->value)
+            ->findOrFail($id);
+
+        $oldData = $staff->toArray();
 
         $employmentType = $data['employment_type'] ?? null;
         $basic = $data['basic_salary'] ?? 0;
@@ -519,7 +548,6 @@ class StaffController extends Controller
             }
         }
 
-        $staff = Staff::findOrFail($id);
         $newBalance = $data['leave_request_balance'] ?? 0;
         // fetch old balances from the database (before update)
         $oldBalance = $staff->leave_request_balance;
@@ -530,7 +558,18 @@ class StaffController extends Controller
         $data['remaining_leave_request_balance'] = $newRemaining;
         $staff->update($data);
 
-        return ApiResponseService::success($staff->fresh(), 'Staff HR details updated successfully');
+        $updatedStaff = $staff->fresh();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedStaff->toArray(),
+            action: 'update_staff_hr_details',
+            studentId: null,
+            userId: $user->id,
+            note: 'Staff Hr details updated in update hr details from staff controller'
+        );
+
+        return ApiResponseService::success($updatedStaff, 'Staff HR details updated successfully');
     }
 
     /**
@@ -666,10 +705,11 @@ class StaffController extends Controller
 
     public function update(Request $request, $id)
     {
-        $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        $authUser = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($authUser);
 
         $staff = Staff::query()
+            ->with(['user'])
             ->excludeSuperAdmin()
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -691,6 +731,8 @@ class StaffController extends Controller
             ->findOrFail($id);
 
         $user = $staff->user;
+
+        $oldData = $staff->toArray();
 
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|max:255',
@@ -760,7 +802,18 @@ class StaffController extends Controller
         $staff->schools()->sync($schoolIds);
         $staff->departments()->sync($departmentIds);
 
-        return ApiResponseService::success($staff->fresh(), 'Staff updated successfully');
+        $updatedStaff = $staff->fresh();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedStaff->toArray(),
+            action: 'update_staff',
+            studentId: null,
+            userId: $authUser->id,
+            note: 'Staff updated in update method from staff controller'
+        );
+
+        return ApiResponseService::success($updatedStaff, 'Staff updated successfully');
     }
 
 
@@ -769,8 +822,8 @@ class StaffController extends Controller
      */
     public function destroy(Request $request, string $id)
     {
-        $user = $request->user();
-        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
+        $authUser = $request->user();
+        [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($authUser);
 
         $staff = Staff::query()
             ->excludeSuperAdmin()
@@ -796,11 +849,22 @@ class StaffController extends Controller
 
         $user = $staff->user;
 
+        $oldData = $staff->toArray();
+
         $staff->delete();
 
         if ($user) {
             $user->delete();
         }
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: [],
+            action: 'delete_staff',
+            studentId: null,
+            userId: $authUser->id,
+            note: 'Staff deleted in destroy method from staff controller'
+        );
 
         return ApiResponseService::success(null, 'Staff deleted successfully');
     }

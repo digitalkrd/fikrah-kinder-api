@@ -13,12 +13,16 @@ use App\Models\AcademicContext;
 use App\Models\StaffAttendance;
 use Illuminate\Validation\Rule;
 use App\Helpers\FileUploadHelper;
+use App\Services\ActionLogService;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
 class StaffAttendanceController extends Controller
 {
+    public function __construct(
+        protected ActionLogService $actionLogService
+    ) {}
     /**
      * Display a listing of the resource.
      */
@@ -191,6 +195,8 @@ class StaffAttendanceController extends Controller
             })
             ->findOrFail($id);
 
+        $oldData = $staffAttendance->toArray();
+
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', UniqueRule::for('staff_attendances', 'title', $request->user())->ignore($staffAttendance->id)],
             'date' => 'required|date',
@@ -223,6 +229,8 @@ class StaffAttendanceController extends Controller
         $data = Arr::except($data, ['attachment']);
         $staffAttendance->update($data);
 
+        $updatedStaffAttendance = $staffAttendance->fresh();
+
         $uploadedAttachment = null;
 
         if ($attachment) {
@@ -236,8 +244,17 @@ class StaffAttendanceController extends Controller
             );
         }
 
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedStaffAttendance->toArray(),
+            action: 'update_staff_attendance',
+            studentId: null,
+            userId: $user->id,
+            note: 'Staff Attendance updated in update method from staff attendance controller'
+        );
+
         return ApiResponseService::success([
-            'staff_attendance' => $staffAttendance->fresh(),
+            'staff_attendance' => $updatedStaffAttendance,
             'attachment' => $uploadedAttachment,
         ], 'Staff attendance updated successfully');
     }
@@ -264,7 +281,18 @@ class StaffAttendanceController extends Controller
             })
             ->findOrFail($id);
 
+        $oldData = $staffAttendance->toArray();
+
         $staffAttendance->delete();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: [],
+            action: 'delete_staff_attendance',
+            studentId: null,
+            userId: $user->id,
+            note: 'Staff Attendance deleted in destroy method from staff attendance controller'
+        );
 
         return ApiResponseService::success(null, 'Staff Attendance deleted successfully');
     }

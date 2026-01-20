@@ -18,6 +18,10 @@ use Illuminate\Support\Facades\Validator;
 
 class StudentActivityController extends Controller
 {
+
+    public function __construct(
+        protected ActionLogService $actionLogService,
+    ) {}
     /**
      * Display a listing of the resource.
      */
@@ -25,6 +29,15 @@ class StudentActivityController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'department_id'    => 'nullable|exists:departments,id',
+            'student_ids'      => 'nullable|array',
+            'student_ids.*'    => 'integer|exists:students,id',
+            'activity_ids'     => 'nullable|array',
+            'activity_ids.*'   => 'integer|exists:activities,id',
+            'subject_ids'      => 'nullable|array',
+            'subject_ids.*'    => 'integer|exists:subjects,id',
+            'school_class_ids' => 'nullable|array',
+            'school_class_ids.*' => 'integer|exists:school_classes,id',
         ]);
 
         if ($validator->fails()) {
@@ -34,10 +47,14 @@ class StudentActivityController extends Controller
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $filters = $validator->validated();
-        $studentIds = array_filter((array) $request->input('student_ids', []));
-        $activityIds = array_filter((array) $request->input('activity_ids', []));
-        $subjectIds = array_filter((array) $request->input('subject_ids', []));
-        $schoolClassIds = array_filter((array) $request->input('school_class_ids', []));
+        // $studentIds = array_filter((array) $request->input('student_ids', []));
+        // $activityIds = array_filter((array) $request->input('activity_ids', []));
+        // $subjectIds = array_filter((array) $request->input('subject_ids', []));
+        // $schoolClassIds = array_filter((array) $request->input('school_class_ids', []));
+        $studentIds = $filters['student_ids'] ?? [];
+        $activityIds = $filters['activity_ids'] ?? [];
+        $subjectIds = $filters['subject_ids'] ?? [];
+        $schoolClassIds = $filters['school_class_ids'] ?? [];
         $locale = app()->getLocale();
 
         $user = $request->user();
@@ -45,8 +62,8 @@ class StudentActivityController extends Controller
 
         $activities = StudentActivity::query()
             ->with([
-                'student:id,full_name,current_school_class_id',
-                'activity:id,name',
+                'student:id,full_name,current_school_class_id,department_id',
+                'activity:id,name,mark',
                 'subject:id,name',
                 'schoolClass:id,name',
                 'addedBy:id,name',
@@ -73,6 +90,11 @@ class StudentActivityController extends Controller
             ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
                 $query->whereHas('activity.academicContext', function ($q) use ($filters) {
                     $q->where('semester_id', $filters['semester_id']);
+                });
+            })
+            ->when(!empty($filters['department_id']), function ($query) use ($filters) {
+                $query->whereHas('activity.academicContext', function ($q) use ($filters) {
+                    $q->where('department_id', $filters['department_id']);
                 });
             })
             ->when($studentIds, fn($q) => $q->whereIn('student_id', $studentIds))
@@ -291,6 +313,12 @@ class StudentActivityController extends Controller
             ], __('trans.validation_failed'));
         }
 
+        $oldMarks = StudentActivity::whereIn('student_id', collect($data['students'])->pluck('student_id'))
+            ->where('subject_id', $data['subject_id'])
+            ->where('school_class_id', $data['school_class_id'])
+            ->get(['student_id', 'activity_id', 'mark'])
+            ->toArray();
+
         $upsertData = [];
         foreach ($data['students'] as $student) {
             foreach ($student['activities'] as $activity) {
@@ -311,7 +339,85 @@ class StudentActivityController extends Controller
             ['mark', 'added_by', 'updated_at'] // columns to update on conflict
         );
 
+        $this->actionLogService->log(
+            oldData: ['marks' => $oldMarks],
+            newData: ['marks' => $upsertData],
+            action: 'bulk_upsert_student_activities',
+            studentId: null, // Set to null because it's a bulk action for many students
+            userId: $user->id,
+            note: 'Bulk marks upserted for Subject ID: ' . $data['subject_id']
+        );
+
         return ApiResponseService::success([], 'Student activities mark updated successfully');
+    }
+
+    public function getStudentsActivitiesBySubject(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'activity_ids' => 'required|array',
+            'activity_ids.*' => 'exists:activities,id',
+            'subject_id' => 'required|exists:subjects,id',
+            'school_class_id' => 'required|exists:school_classes,id',
+            'section_id' => 'required|exists:sections,id',
+            'department_id' => 'required|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+        $user = $request->user();
+        [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+
+        $data = $validator->validated();
+        $students = Student::query()
+            ->with([
+                'schoolClass:id,name',
+                'section:id,name',
+                'department:id,name',
+                'classSubjects' => function ($query) use ($userSchoolId, $data) {
+                    $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        $q->where('school_id', $userSchoolId)
+                            ->where('subject_id', $data['subject_id']);
+                    });
+                },
+            ])
+            ->where('current_school_class_id', $data['school_class_id'])
+            ->where('current_section_id', $data['section_id'])
+            ->where('department_id', $data['department_id'])
+            ->get();
+
+        $activities = Activity::whereIn('id', $data['activity_ids'])->get();
+
+        $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))
+            ->whereIn('activity_id', $activities->pluck('id'))
+            ->where('subject_id', $data['subject_id'])
+            ->get()
+            ->groupBy(fn($sa) => $sa->student_id . '_' . $sa->activity_id);
+
+        $result = $students->map(function ($student) use ($activities, $studentActivities) {
+            $activityData = $activities->map(function ($activity) use ($student, $studentActivities) {
+                $key = $student->id . '_' . $activity->id;
+                $studentActivity = $studentActivities->get($key)?->first();
+
+                return [
+                    'activity_id' => $activity->id,
+                    'activity_name' => $activity->name,
+                    'activity_mark' => $activity->mark,
+                    'student_mark' => $studentActivity?->mark,
+                ];
+            });
+
+            return [
+                'student_id' => $student->id,
+                'full_name' => $student->full_name,
+                'section' => $student->section,
+                'schoolClass' => $student->schoolClass,
+                'department' => $student->department,
+                'activities' => $activityData,
+            ];
+        });
+
+        return ApiResponseService::success($result, 'Student activities by subject fetched successfully');
     }
 
 
@@ -350,7 +456,7 @@ class StudentActivityController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id, ActionLogService $actionLogService)
+    public function update(Request $request, string $id)
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
@@ -397,23 +503,24 @@ class StudentActivityController extends Controller
         }
 
         $studentActivity->update($data);
+        $updatedStudentActivity = $studentActivity->fresh();
 
-        $actionLogService->log(
+        $this->actionLogService->log(
             oldData: $oldData,
-            newData: $studentActivity->fresh()->toArray(),
+            newData: $updatedStudentActivity->toArray(),
             action: 'update_student_activity',
             studentId: $studentActivity->student_id,
             userId: $request->user()->id,
             note: 'Student activity updated from update method of student activity controller'
         );
 
-        return ApiResponseService::success($studentActivity, 'Student Activity updated successfully');
+        return ApiResponseService::success($updatedStudentActivity, 'Student Activity updated successfully');
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, string $id, ActionLogService $actionLogService)
+    public function destroy(Request $request, string $id)
     {
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
@@ -436,7 +543,7 @@ class StudentActivityController extends Controller
 
         $activity->delete();
 
-        $actionLogService->log(
+        $this->actionLogService->log(
             oldData: $oldData,
             newData: [],
             action: 'delete_student_activity',

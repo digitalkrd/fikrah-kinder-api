@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
+use App\Services\ActionLogService;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Validation\Rules\Enum;
@@ -24,6 +25,11 @@ use Illuminate\Support\Facades\Validator;
 
 class LeaveRequestController extends Controller
 {
+
+    public function __construct(
+        protected ActionLogService $actionLogService
+    ) {}
+
     /**
      * Display a listing of the resource.
      */
@@ -216,6 +222,8 @@ class LeaveRequestController extends Controller
             })
             ->findOrFail($id);
 
+        $oldData = $leaveRequest->toArray();
+
         $validator = Validator::make($request->all(), [
             'title' => ['required', 'string', 'max:255', ''],
             'category' => ['required', new Enum(LeaveRequestCategoryEnum::class)],
@@ -234,7 +242,18 @@ class LeaveRequestController extends Controller
 
         $leaveRequest->update($data);
 
-        return ApiResponseService::success($leaveRequest->fresh(), 'Leave request updated successfully');
+        $updatedLeaveRequest = $leaveRequest->fresh();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedLeaveRequest->toArray(),
+            action: 'update_leave_request',
+            studentId: null,
+            userId: $user->id,
+            note: 'Leave Request updated in update method from leave request controller'
+        );
+
+        return ApiResponseService::success($updatedLeaveRequest, 'Leave request updated successfully');
     }
 
     public function updateStatus(Request $request)
@@ -270,6 +289,8 @@ class LeaveRequestController extends Controller
                 });
             })
             ->findOrFail($request->leave_request_id);
+
+        $oldData = $leaveRequest->toArray();
 
         if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
             return ApiResponseService::validation([
@@ -319,7 +340,18 @@ class LeaveRequestController extends Controller
         }
         $leaveRequest->update(['status_id' => $request->status_id]);
 
-        return ApiResponseService::success($leaveRequest, 'Leave request status updated successfully');
+        $updatedLeaveRequest = $leaveRequest->fresh();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedLeaveRequest->toArray(),
+            action: 'update_leave_request_status',
+            studentId: null,
+            userId: $user->id,
+            note: 'Leave Request status updated in update status method from leave request controller'
+        );
+
+        return ApiResponseService::success($updatedLeaveRequest, 'Leave request status updated successfully');
     }
 
 
@@ -352,6 +384,8 @@ class LeaveRequestController extends Controller
             })
             ->findOrFail($id);
 
+        $oldData = $leaveRequest->toArray();
+
         if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
             return ApiResponseService::validation([
                 'status_id' => ['Cannot delete. Leave request already approved or rejected.']
@@ -359,6 +393,15 @@ class LeaveRequestController extends Controller
         }
 
         $leaveRequest->delete();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: [],
+            action: 'delete_leave_request',
+            studentId: null,
+            userId: $user->id,
+            note: 'Leave Request deleted in destroy method from leave request controller'
+        );
 
         return ApiResponseService::success(null, 'Leave request deleted successfully');
     }

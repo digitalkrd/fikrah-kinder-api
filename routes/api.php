@@ -325,6 +325,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StudentActivityController::class)->prefix('student-activities')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student activity');
             Route::get('/get-bulk-data', 'getStudentsWithActivities')->middleware('hasPermission:add student activity');
+            Route::get('/get-data-by-subject', 'getStudentsActivitiesBySubject')->middleware('hasPermission:view student activity');
             Route::post('/upsert-bulk-data', 'bulkUpsertStudentActivities')->middleware('hasPermission:add student activity');
             Route::post('/', 'store')->middleware('hasPermission:add student activity');
             Route::get('{id}', 'show')->middleware('hasPermission:view student activity');

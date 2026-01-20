@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use App\Enums\SubjectTypeEnum;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
+use App\Services\ActionLogService;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Pagination\Paginator;
@@ -20,6 +21,9 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class AttendanceController extends Controller
 {
+    public function __construct(
+        protected ActionLogService $actionLogService
+    ) {}
     /**
      * Display a listing of the resource.
      */
@@ -467,7 +471,9 @@ class AttendanceController extends Controller
 
     public function update(Request $request, string $id)
     {
+        $user = $request->user();
         $attendance = Attendance::findOrFail($id);
+        $oldData = $attendance->toArray();
 
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
@@ -490,7 +496,18 @@ class AttendanceController extends Controller
 
         $attendance->update($validated);
 
-        return ApiResponseService::success($attendance->fresh(), 'Attendance updated successfully');
+        $updatedAttendance = $attendance->fresh();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: $updatedAttendance->toArray(),
+            action: 'update_attendance',
+            studentId: $validated['student_id'],
+            userId: $user->id,
+            note: 'Attendance updated in update method from attendance controller'
+        );
+
+        return ApiResponseService::success($updatedAttendance, 'Attendance updated successfully');
     }
 
 
@@ -498,10 +515,22 @@ class AttendanceController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
+        $user = $request->user();
         $attendance = Attendance::findOrFail($id);
+        $oldData = $attendance->toArray();
+
         $attendance->delete();
+
+        $this->actionLogService->log(
+            oldData: $oldData,
+            newData: [],
+            action: 'delete_attendance',
+            studentId: $oldData['student_id'],
+            userId: $user->id,
+            note: 'Attendance deleted in destroy method from attendance controller'
+        );
 
         return ApiResponseService::success(null, 'Attendance deleted successfully');
     }

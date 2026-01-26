@@ -222,6 +222,12 @@ class LeaveRequestController extends Controller
             })
             ->findOrFail($id);
 
+        if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
+            return ApiResponseService::validation([
+                'status_id' => ['Cannot update. Leave request already approved or rejected.']
+            ], __('trans.validation_failed'));
+        }
+
         $oldData = $leaveRequest->toArray();
 
         $validator = Validator::make($request->all(), [
@@ -261,6 +267,7 @@ class LeaveRequestController extends Controller
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);;
         $isStaffAdmin = false;
+        $staff = null;
         if (!$isStudent) {
             $staff = Staff::where('user_id', $user->id)->first();
             $isStaffAdmin = $staff->type === StaffTypeEnum::ADMIN->value;
@@ -292,52 +299,34 @@ class LeaveRequestController extends Controller
 
         $oldData = $leaveRequest->toArray();
 
-        if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
-            return ApiResponseService::validation([
-                'status_id' => ['Cannot update status. Leave request already approved or rejected.']
-            ], __('trans.validation_failed'));
+        $oldStatusId = $leaveRequest->status_id;
+        $newStatusId = $request->status_id;
+
+        // If status hasn't changed, just return
+        if ($oldStatusId == $newStatusId) {
+            return ApiResponseService::success($leaveRequest, 'No changes made.');
         }
 
-        if (!in_array($request->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value, StatusEnum::PENDING->value])) {
+        if (!in_array($newStatusId, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value, StatusEnum::PENDING->value])) {
             return ApiResponseService::validation([
                 'status_id' => ['Invalid status. Only approved, rejected, or pending are allowed.']
             ], __('trans.validation_failed'));
         }
 
         $staff = Staff::findOrFail($leaveRequest->staff_id);
-        if ($request->status_id == StatusEnum::APPROVED->value) {
-            if ($leaveRequest->type === 'day') {
-                $start = Carbon::parse($leaveRequest->start_date);
-                $end   = Carbon::parse($leaveRequest->end_date);
 
-                $days = 0;
-                while ($start->lte($end)) {
-                    // Skip Friday (5) and Saturday (6)
-                    if (!in_array($start->dayOfWeek, [5, 6])) {
-                        $days++;
-                    }
-                    $start->addDay();
-                }
-
-                $staff->remaining_leave_request_balance -= $days;
-            } elseif ($leaveRequest->type === 'hour') {
-                $dailyHours = 8;
-                $usedHours = ($staff->remaining_leave_request_hours ?? 0) + $leaveRequest->total_hour;
-
-                // Calculate how many full days
-                $daysToDeduct = intdiv($usedHours, $dailyHours);  // full days
-                $remainingHours = $usedHours % $dailyHours;       // carry over
-
-                if ($daysToDeduct > 0) {
-                    $staff->remaining_leave_request_balance -= $daysToDeduct;
-                }
-
-                // Save leftover hours for next time
-                $staff->remaining_leave_request_hours = $remainingHours;
-            }
-
-            $staff->save();
+        if ($newStatusId == StatusEnum::APPROVED->value && in_array($oldStatusId, [StatusEnum::REJECTED->value, StatusEnum::PENDING->value])) {
+            $this->applyLeaveBalance($staff, $leaveRequest);
         }
+
+        if ($newStatusId == StatusEnum::REJECTED->value && $oldStatusId == StatusEnum::APPROVED->value) {
+            $this->rollbackLeaveBalance($staff, $leaveRequest);
+        }
+
+        if ($newStatusId == StatusEnum::PENDING->value && $oldStatusId == StatusEnum::APPROVED->value) {
+            $this->rollbackLeaveBalance($staff, $leaveRequest);
+        }
+
         $leaveRequest->update(['status_id' => $request->status_id]);
 
         $updatedLeaveRequest = $leaveRequest->fresh();
@@ -386,11 +375,15 @@ class LeaveRequestController extends Controller
 
         $oldData = $leaveRequest->toArray();
 
-        if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
-            return ApiResponseService::validation([
-                'status_id' => ['Cannot delete. Leave request already approved or rejected.']
-            ], __('trans.validation_failed'));
+        if ($leaveRequest->status_id == StatusEnum::APPROVED->value) {
+            $this->rollbackLeaveBalance($staff, $leaveRequest);
         }
+
+        // if (in_array($leaveRequest->status_id, [StatusEnum::APPROVED->value, StatusEnum::REJECTED->value])) {
+        //     return ApiResponseService::validation([
+        //         'status_id' => ['Cannot delete. Leave request already approved or rejected.']
+        //     ], __('trans.validation_failed'));
+        // }
 
         $leaveRequest->delete();
 
@@ -404,5 +397,75 @@ class LeaveRequestController extends Controller
         );
 
         return ApiResponseService::success(null, 'Leave request deleted successfully');
+    }
+
+
+
+    private function applyLeaveBalance(Staff $staff, LeaveRequest $leaveRequest)
+    {
+        if ($leaveRequest->type === 'day') {
+            $days = $this->calculateBusinessDays($leaveRequest->start_date, $leaveRequest->end_date);
+            $staff->remaining_leave_request_balance -= $days;
+        } elseif ($leaveRequest->type === 'hour') {
+            $dailyHours = 8;
+            $usedHours = ($staff->remaining_leave_request_hours ?? 0) + $leaveRequest->total_hour;
+            // Calculate how many full days
+            //$daysToDeduct = intdiv($usedHours, $dailyHours);  // full days
+            //$remainingHours = $usedHours % $dailyHours;       // carry over
+
+            // 1. Use floor() instead of intdiv to handle decimals safely
+            $daysToDeduct = floor($usedHours / $dailyHours);
+            $remainingHours = $usedHours - ($daysToDeduct * $dailyHours);
+
+            if ($daysToDeduct > 0) {
+                $staff->remaining_leave_request_balance -= $daysToDeduct;
+            }
+            // Save leftover hours for next time
+            $staff->remaining_leave_request_hours = $remainingHours;
+        }
+
+        $staff->save();
+    }
+
+    private function rollbackLeaveBalance(Staff $staff, LeaveRequest $leaveRequest)
+    {
+        if ($leaveRequest->type === 'day') {
+            $days = $this->calculateBusinessDays($leaveRequest->start_date, $leaveRequest->end_date);
+            $staff->remaining_leave_request_balance += $days;
+        } elseif ($leaveRequest->type === 'hour') {
+            $dailyHours = 8;
+            $totalDebtToRefund = ($staff->remaining_leave_request_hours ?? 0) - $leaveRequest->total_hour;
+
+            if ($totalDebtToRefund < 0) {
+                $absDebt = abs($totalDebtToRefund);
+                // ceil() finds how many full days we need to 'break' to cover the debt
+                // e.g., 10.5 / 8 = 1.31 -> ceil is 2 days.
+                $daysToRefund = ceil($absDebt / $dailyHours);
+                $staff->remaining_leave_request_balance += $daysToRefund;
+                // The new bucket is the difference between the days refunded and the debt
+                // e.g., (2 days * 8) - 10.5 = 5.5 hours remaining in the bucket
+                $staff->remaining_leave_request_hours = ($daysToRefund * $dailyHours) - $absDebt;
+            } else {
+                // No days were ever triggered, just reduce the decimal debt
+                $staff->remaining_leave_request_hours = $totalDebtToRefund;
+            }
+        }
+
+        $staff->save();
+    }
+
+    private function calculateBusinessDays($start, $end)
+    {
+        $start = Carbon::parse($start);
+        $end = Carbon::parse($end);
+        $days = 0;
+        while ($start->lte($end)) {
+            // Skip Friday (5) and Saturday (6)
+            if (!in_array($start->dayOfWeek, [5, 6])) {
+                $days++;
+            }
+            $start->addDay();
+        }
+        return $days;
     }
 }

@@ -147,6 +147,7 @@ class StudentFeedController extends Controller
                 'academicContext.subject:id,name',
                 'status:id,name',
                 'addedBy:id,name',
+                'attachments',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId, $student, $subjectIds) {

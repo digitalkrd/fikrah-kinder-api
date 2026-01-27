@@ -8,13 +8,14 @@ use App\Models\Homework;
 use App\Enums\StatusEnum;
 use App\Rules\UniqueRule;
 use App\Models\Department;
+use App\Models\SchoolClass;
 use Illuminate\Support\Arr;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
+use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
-use App\Models\SchoolClass;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -79,16 +80,19 @@ class HomeworkController extends Controller
         $user = $request->user();
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', UniqueRule::for('homeworks', 'title', $request->user())],
+            'title' => ['required', 'string', 'max:1000', UniqueRule::for('homeworks', 'title', $request->user())],
             'department_id' => 'required|exists:departments,id',
             'semester_id' => 'required|exists:semesters,id',
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
             'subject_id' => 'required|exists:subjects,id',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:8000',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after:start_date',
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
+            'study_liaison' => 'nullable|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -96,6 +100,7 @@ class HomeworkController extends Controller
         }
 
         $data = $validator->validated();
+        $attachments = $data['attachments'] ?? [];
 
         $schoolClass = SchoolClass::findOrFail($data['school_class_id']);
 
@@ -129,7 +134,7 @@ class HomeworkController extends Controller
             return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
-        $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
+        $data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id', 'attachments']);
         $data['added_by'] = $user->id;
         $data['academic_context_id'] = $academicContext->id;
         $isTeacher = UtilityHelper::isTeacher($user);
@@ -137,7 +142,22 @@ class HomeworkController extends Controller
 
         $homework = Homework::create($data);
 
-        return ApiResponseService::success($homework, 'Homework created successfully');
+        $uploadedAttachments = [];
+
+        if (!empty($attachments)) {
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'homeworks/attachments',
+                $request->user()->id,
+                'App\Models\Homework',
+                $homework->id,
+            );
+        }
+
+        return ApiResponseService::success([
+            'homework' => $homework,
+            'attachments' => $uploadedAttachments,
+        ], 'Homework created successfully');
     }
 
     /**
@@ -157,7 +177,8 @@ class HomeworkController extends Controller
                 'academicContext.section:id,name',
                 'academicContext.subject:id,name',
                 'status:id,name',
-                'addedBy:id,name'
+                'addedBy:id,name',
+                'attachments',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
@@ -198,16 +219,19 @@ class HomeworkController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'title' => ['required', 'string', 'max:255', UniqueRule::for('homeworks', 'title', $request->user())->ignore($homework->id)],
+            'title' => ['required', 'string', 'max:1000', UniqueRule::for('homeworks', 'title', $request->user())->ignore($homework->id)],
             // 'department_id' => 'required|exists:departments,id',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'school_class_id' => 'required|exists:school_classes,id',
             // 'section_id' => 'required|exists:sections,id',
             // 'subject_id' => 'required|exists:subjects,id',
+            'attachments' => 'nullable|array',
+            'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:8000',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after:start_date',
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
+            'study_liaison' => 'nullable|string|max:255',
         ]);
 
         if ($validator->fails()) {
@@ -215,6 +239,8 @@ class HomeworkController extends Controller
         }
 
         $data = $validator->validated();
+        $attachments = $data['attachments'] ?? [];
+        $existingFiles = $homework?->attachments->pluck('file_path')->toArray();
 
         //$department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
@@ -231,10 +257,27 @@ class HomeworkController extends Controller
         //     ]);
 
         //$data = Arr::except($data, ['school_class_id', 'section_id', 'subject_id', 'department_id']);
+        $data = Arr::except($data, ['attachments']);
 
         $homework->update($data);
 
-        return ApiResponseService::success($homework, 'Homework updated successfully');
+        $uploadedAttachments = [];
+
+        if (!empty($attachments)) {
+            $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
+                $attachments,
+                'homeworks/attachments',
+                $request->user()->id,
+                'App\Models\Homework',
+                $homework->id,
+                $existingFiles
+            );
+        }
+
+        return ApiResponseService::success([
+            'homework' => $homework,
+            'attachments' => $uploadedAttachments,
+        ], 'Homework updated successfully');
     }
 
     public function updateStatus(Request $request)

@@ -25,6 +25,7 @@ class Homework extends BaseModel
         'mark',
         'description',
         'status_id',
+        'study_liaison',
         'added_by'
     ];
 
@@ -60,5 +61,10 @@ class Homework extends BaseModel
     public function addedBy()
     {
         return $this->belongsTo(User::class, 'added_by');
+    }
+
+    public function attachments()
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
     }
 }

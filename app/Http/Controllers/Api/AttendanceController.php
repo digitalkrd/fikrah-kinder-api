@@ -421,6 +421,18 @@ class AttendanceController extends Controller
                     })->values(); // Reset keys to ensure a clean JSON array []
                 }
             }
+            // $presentCount = $records->where('status_id', StatusEnum::PRESENT->value)->count();
+            // $absentCount = $records->where('status_id', StatusEnum::ABSENT->value)->count();
+
+            $presentCount = collect($attendanceMap)
+                ->flatten(1) // The number passed to flatten() is the depth level of flattening to go deep one level inside attednance map to reach array of objects of subjects
+                ->where('status_id', StatusEnum::PRESENT->value)
+                ->count();
+
+            $absentCount = collect($attendanceMap)
+                ->flatten(1)
+                ->where('status_id', StatusEnum::ABSENT->value)
+                ->count();
             return [
                 'student' => [
                     'id' => $studentId,
@@ -429,6 +441,10 @@ class AttendanceController extends Controller
                 'subject_type' => $first->subject_type,
                 'academic_context' => $academicContext,
                 'attendances' => $attendanceMap,
+                'attendance_count' => [
+                    'present' => $presentCount,
+                    'absent' => $absentCount,
+                ],
             ];
         })->values();
 

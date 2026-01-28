@@ -379,24 +379,48 @@ class AttendanceController extends Controller
                     'id' => $context->section->id,
                     'name' => $context->section->name,
                 ] : null,
-                'subject' => $context?->subject ? [
-                    'id' => $context->subject->id,
-                    'name' => $context->subject->name,
-                ] : null,
+                // 'subject' => $context?->subject ? [
+                //     'id' => $context->subject->id,
+                //     'name' => $context->subject->name,
+                // ] : null,
             ];
 
             // ✅ Build attendance map per date
+            // $attendanceMap = [];
+            // foreach ($dates as $date) {
+            //     $record = $records->firstWhere('date', $date);
+            //     $attendanceMap[$date] = $record
+            //         ? [
+            //             'status_id' => $record->status_id,
+            //             'status' => $record->status,
+            //         ]
+            //         : null;
+            // }
+
             $attendanceMap = [];
             foreach ($dates as $date) {
-                $record = $records->firstWhere('date', $date);
-                $attendanceMap[$date] = $record
-                    ? [
-                        'status_id' => $record->status_id,
-                        'status' => $record->status,
-                    ]
-                    : null;
-            }
+                // Get all attendance records for this specific student on this specific date
+                $dateRecords = $records->where('date', $date);
 
+                if ($dateRecords->isEmpty()) {
+                    $attendanceMap[$date] = null;
+                } else {
+                    // Map each record to include its specific subject and status
+                    $attendanceMap[$date] = $dateRecords->map(function ($record) {
+                        return [
+                            'subject' => $record->academicContext?->subject ? [
+                                'id' => $record->academicContext->subject->id,
+                                'name' => $record->academicContext->subject->name,
+                            ] : null,
+                            'status_id' => $record->status_id,
+                            'status' => [
+                                'id' => $record->status?->id,
+                                'name' => $record->status?->name,
+                            ],
+                        ];
+                    })->values(); // Reset keys to ensure a clean JSON array []
+                }
+            }
             return [
                 'student' => [
                     'id' => $studentId,

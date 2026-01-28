@@ -84,6 +84,11 @@ return [
         'college' => 'College',
     ],
     'attendance_already_taken' => 'Attendance has already been taken for this date.',
-
+    'timetable_types' => [
+        'student' => 'Student',
+        'teacher' => 'Teacher',
+        'exam' => 'Exam',
+    ],
+    'invalid_timetable_type_for_user_role' => 'The selected timetable type is not authorized for your account.',
 
 ];

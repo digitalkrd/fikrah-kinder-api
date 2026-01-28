@@ -3,18 +3,22 @@
 namespace App\Http\Controllers\Api;
 
 use App\Models\User;
+use App\Models\Staff;
 use App\Enums\RoleEnum;
 use App\Models\Timetable;
 use App\Rules\UniqueRule;
 use App\Models\Department;
 use Illuminate\Support\Arr;
+use App\Enums\StaffTypeEnum;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Models\AcademicContext;
 use Illuminate\Validation\Rule;
+use App\Enums\TimetableTypeEnum;
 use App\Helpers\FileUploadHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use Illuminate\Validation\Rules\Enum;
 use Illuminate\Support\Facades\Validator;
 
 class TimetableController extends Controller
@@ -26,6 +30,7 @@ class TimetableController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'type' => ['nullable', new Enum(TimetableTypeEnum::class)],
         ]);
 
         if ($validator->fails()) {
@@ -37,6 +42,21 @@ class TimetableController extends Controller
         $filters = $validator->validated();
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getTimetableFilters($user);
+        $isStaffTeacher = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffTeacher = $staff->type === StaffTypeEnum::TEACHER->value;
+        }
+
+        $allowedTypes = TimetableTypeEnum::filteredValues($isStudent, $isStaffTeacher);
+        // Extract just the IDs (values) from the result
+        $allowedTypeIds = array_column($allowedTypes, 'id');
+        if (!empty($filters['type']) && !in_array($filters['type'], $allowedTypeIds)) {
+            return ApiResponseService::validation([
+                'type' => [__('trans.invalid_timetable_type_for_user_role')]
+            ], __('trans.validation_failed'));
+        }
+
 
         $timetables = Timetable::query()
             ->with([
@@ -44,6 +64,7 @@ class TimetableController extends Controller
                 'academicContext.semester:id,name',
                 'addedBy:id,name'
             ])
+            ->whereIn('type', $allowedTypeIds)
             ->when(
                 $search,
                 fn($q) =>
@@ -68,10 +89,28 @@ class TimetableController extends Controller
                     $q->where('semester_id', $filters['semester_id']);
                 });
             })
+            ->when(!empty($filters['type']), function ($query) use ($filters) {
+                $query->where('type', $filters['type']);
+            })
             ->orderBy('sort')
             ->paginate($perPage);
 
         return ApiResponseService::success($timetables, 'Timetables fetched successfully');
+    }
+
+    public function getTimetableTypeList(Request $request)
+    {
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $isStaffTeacher = false;
+        if (!$isStudent) {
+            $staff = Staff::where('user_id', $user->id)->first();
+            $isStaffTeacher = $staff->type === StaffTypeEnum::TEACHER->value;
+        }
+
+        $timetableTypes = TimetableTypeEnum::filteredValues($isStudent, $isStaffTeacher);
+
+        return ApiResponseService::success($timetableTypes, 'Timetable types fetched successfully');
     }
 
     /**
@@ -85,6 +124,7 @@ class TimetableController extends Controller
             'attachment' => 'required|file|mimes:jpeg,jpg,png,pdf|max:5120',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
+            'type' => ['required', new Enum(TimetableTypeEnum::class)],
         ]);
 
         if ($validator->fails()) {
@@ -194,6 +234,7 @@ class TimetableController extends Controller
             'title' => ['required', 'string', 'max:255', UniqueRule::for('timetables', 'title', $request->user())->ignore($timetable->id)],
             'sort' => ['nullable', 'integer'],
             'attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'type' => ['required', new Enum(TimetableTypeEnum::class)],
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',
         ]);

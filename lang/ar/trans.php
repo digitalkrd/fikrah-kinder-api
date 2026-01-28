@@ -84,7 +84,12 @@ return [
         'college' => 'كلية',
     ],
     'attendance_already_taken' => 'تم تسجيل الحضور لهذا اليوم مسبقًا.',
-
+    'timetable_types' => [
+       'student' => 'طالب',
+       'teacher' => 'معلم',
+        'staff' => 'امتحان',
+    ],
+    'invalid_timetable_type_for_user_role' => 'نوع الجدول الزمني المحدد غير مصرح به لحسابك.',
 
 
 ];

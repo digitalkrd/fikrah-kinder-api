@@ -84,6 +84,11 @@ return [
         'college' => 'کۆلێژ',
     ],
      'attendance_already_taken' => 'غياباتی ئەمڕۆ پێشتر تۆمارکراوە.',
-
+    'timetable_types' => [
+        'student' => 'قوتابی',
+        'teacher' => 'مامۆستا',
+        'exam' => 'تاقیکردنەوە',
+    ],
+    'invalid_timetable_type_for_user_role' => 'جۆری خشتەی کاتی دیاریکراو ڕێگەپێدراو نییە بۆ هەژمارەکەت.',
 
 ];

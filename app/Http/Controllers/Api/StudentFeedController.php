@@ -13,6 +13,7 @@ use App\Models\Attendance;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
+use App\Enums\TimetableTypeEnum;
 use App\Helpers\PermissionHelper;
 use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
@@ -38,7 +39,10 @@ class StudentFeedController extends Controller
         [$isStudent, $departmentId, $schoolId] = $this->getStudentFeedFilters($user);
 
         $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)
-            ->where('school_id', $schoolId)
+            ->when($isStudent, 
+                fn($q) => $q->where('school_id', $schoolId),   // If true (Student)
+                fn($q) => $q->whereIn('school_id', $schoolId) // If false (Staff/Admin)
+            )
             ->first();
 
         if (!$academicYear) {
@@ -180,6 +184,10 @@ class StudentFeedController extends Controller
 
     private function getTimetable($filters, $isStudent, $departmentId, $schoolId, $academicYear)
     {
+        $isStaffTeacher = false;
+        $allowedTypes = TimetableTypeEnum::filteredValues($isStudent, $isStaffTeacher);
+        $allowedTypeIds = array_column($allowedTypes, 'id');
+
         $timetables = Timetable::query()
             ->with([
                 'academicContext.academicYear:id,title',
@@ -189,6 +197,7 @@ class StudentFeedController extends Controller
                 'addedBy:id,name',
                 'attachment'
             ])
+            ->whereIn('type', $allowedTypeIds)
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
                     if ($isStudent) {

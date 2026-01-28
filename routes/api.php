@@ -377,6 +377,7 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(TimetableController::class)->prefix('timetables')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view timetable');
             Route::post('/', 'store')->middleware('hasPermission:add timetable');
+            Route::get('/timetable-type-list', 'getTimetableTypeList');
             Route::get('{id}', 'show')->middleware('hasPermission:view timetable');
             Route::post('{id}', 'update')->middleware('hasPermission:edit timetable');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete timetable');

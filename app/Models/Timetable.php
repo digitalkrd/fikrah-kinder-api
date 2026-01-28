@@ -15,6 +15,7 @@ class Timetable extends Model
         'title',
         'sort',
         'academic_context_id',
+        'type',
         'added_by',
     ];
 

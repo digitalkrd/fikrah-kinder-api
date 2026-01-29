@@ -101,7 +101,7 @@ class AttendanceController extends Controller
             //             ->with(['academicContext' => $academicContextFilter]);
             //     }
             // ])
-            ->orderByDesc('created_at')
+            ->orderBy('full_name->ckb', 'asc')
             ->get()
             ->map(function ($student) {
                 $student->is_present = true;

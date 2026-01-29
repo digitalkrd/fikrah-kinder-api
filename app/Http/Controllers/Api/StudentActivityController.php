@@ -197,6 +197,7 @@ class StudentActivityController extends Controller
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
             ->where('department_id', $data['department_id'])
+            ->orderBy('full_name->ckb', 'asc')
             ->get();
 
         $activities = Activity::whereIn('id', $data['activity_ids'])->get();
@@ -384,6 +385,7 @@ class StudentActivityController extends Controller
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
             ->where('department_id', $data['department_id'])
+            ->orderBy('full_name->ckb', 'asc')
             ->get();
 
         $activities = Activity::whereIn('id', $data['activity_ids'])->get();

@@ -40,6 +40,7 @@ class StudentResultController extends Controller
             ->where('school_id', $department->school_id)
             ->when(!empty($filteredStudentIds), fn($q) => $q->whereIn('id', $filteredStudentIds))
             ->select('id', 'full_name')
+            ->orderBy('full_name->ckb', 'asc')
             ->get();
 
         $results = [];

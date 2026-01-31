@@ -791,7 +791,8 @@ class StaffController extends Controller
 
         $uploadedAttachments = [];
 
-        if (!empty($attachments)) {
+       // Call helper if there are NEW files OR OLD files to delete
+        if (!empty($attachments) || !empty($existingFiles)) {
             $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
                 $attachments,
                 'staffs/attachments',

@@ -789,10 +789,13 @@ class StaffController extends Controller
         $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids', 'attachments']);
         $staff->update($staffData);
 
+        if (empty($attachments) && !empty($existingFiles)) {
+            FileUploadHelper::deleteAttachments($existingFiles);
+        }
+
         $uploadedAttachments = [];
 
-       // Call helper if there are NEW files OR OLD files to delete
-        if (!empty($attachments) || !empty($existingFiles)) {
+        if (!empty($attachments)) {
             $uploadedAttachments = FileUploadHelper::uploadMultipleAttachments(
                 $attachments,
                 'staffs/attachments',

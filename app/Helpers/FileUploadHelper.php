@@ -94,4 +94,25 @@ class FileUploadHelper
 
         return $results;
     }
+
+    public static function deleteAttachments(string|array $filePaths): void
+    {
+        $paths = is_array($filePaths) ? $filePaths : [$filePaths];
+        $disk = 'public';
+
+        foreach ($paths as $path) {
+            if (!$path) continue;
+
+            // 1. Extract relative path for Storage::delete
+            $relativePath = str_replace(asset('storage') . '/', '', $path);
+            
+            // 2. Delete physical file
+            if (Storage::disk($disk)->exists($relativePath)) {
+                Storage::disk($disk)->delete($relativePath);
+            }
+
+            // 3. Delete database record
+            Attachment::where('file_path', $path)->delete();
+        }
+    }
 }

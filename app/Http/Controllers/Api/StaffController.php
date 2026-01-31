@@ -743,7 +743,7 @@ class StaffController extends Controller
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
             'old_attachments' => 'nullable|array',
-'old_attachments.*' => 'integer|exists:attachments,id',
+            'old_attachments.*' => 'integer|exists:attachments,id',
             // Staff fields
             'full_name' => 'required|string|max:255',
             'gender' => 'required|in:male,female,other',

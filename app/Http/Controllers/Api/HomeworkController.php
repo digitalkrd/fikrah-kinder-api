@@ -227,6 +227,8 @@ class HomeworkController extends Controller
             // 'subject_id' => 'required|exists:subjects,id',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:8000',
+            'old_attachments' => 'nullable|array',
+            'old_attachments.*' => 'integer|exists:attachments,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after:start_date',
             'mark' => 'required|numeric',
@@ -240,7 +242,8 @@ class HomeworkController extends Controller
 
         $data = $validator->validated();
         $attachments = $data['attachments'] ?? [];
-        $existingFiles = $homework?->attachments->pluck('file_path')->toArray();
+        $keptIds = $request->input('old_attachments', []);
+        $existingFiles = $homework?->attachments->whereNotIn('id', $keptIds)->pluck('file_path')->toArray();
 
         //$department = Department::select('school_id', 'academic_year_id')->find($data['department_id']);
 
@@ -260,6 +263,10 @@ class HomeworkController extends Controller
         $data = Arr::except($data, ['attachments']);
 
         $homework->update($data);
+
+         if (empty($attachments) && !empty($existingFiles)) {
+            FileUploadHelper::deleteAttachments($existingFiles);
+        }
 
         $uploadedAttachments = [];
 

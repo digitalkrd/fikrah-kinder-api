@@ -742,6 +742,8 @@ class StaffController extends Controller
             'password' => 'nullable|string|min:8',
             'attachments' => 'nullable|array',
             'attachments.*' => 'file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'old_attachments' => 'nullable|array',
+'old_attachments.*' => 'integer|exists:attachments,id',
             // Staff fields
             'full_name' => 'required|string|max:255',
             'gender' => 'required|in:male,female,other',
@@ -781,7 +783,8 @@ class StaffController extends Controller
         }
 
         $attachments = $data['attachments'] ?? [];
-        $existingFiles = $staff?->attachments->pluck('file_path')->toArray();
+        $keptIds = $request->input('old_attachments', []);
+        $existingFiles = $staff?->attachments->whereNotIn('id', $keptIds)->pluck('file_path')->toArray();
 
         $staffData = Arr::except($data, ['name', 'email', 'phone_number', 'role_id', 'password', 'school_ids', 'department_ids', 'attachments']);
         $staff->update($staffData);

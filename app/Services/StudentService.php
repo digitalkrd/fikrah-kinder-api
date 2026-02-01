@@ -17,12 +17,20 @@ class StudentService
 
     public function assignStudentsToClasses(array $students, array $filters, int $addedBy): void
     {
+        $studentIds = collect($students)->pluck('student_id')->toArray();
+
+        $allStudents = Student::query()
+            ->with('department')
+            ->whereIn('id', $studentIds)
+            ->get()
+            ->keyBy('id');
+
         foreach ($students as $studentData) {
             $studentId = $studentData['student_id'];
             $schoolClassId = $studentData['school_class_id'];
             $sectionId = $studentData['section_id'];
 
-            $student = Student::with('department')->find($studentId);
+            $student = $allStudents->get($studentId);
             $departmentId = $student->department_id;
             $schoolId = $student->department?->school_id;
             $academicYearId = $student->department?->academic_year_id;
@@ -70,6 +78,12 @@ class StudentService
                         'section_id' => $sectionId,
                     ]);
                 }
+            }
+
+            if ($student->current_section_id != $sectionId) {
+                $student->update([
+                    'current_section_id' => $sectionId
+                ]);
             }
 
             StudentClassSubject::updateOrCreate(

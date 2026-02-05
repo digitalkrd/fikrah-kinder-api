@@ -10,6 +10,7 @@ use App\Models\Homework;
 use App\Enums\StatusEnum;
 use App\Models\Timetable;
 use App\Models\Attendance;
+use App\Models\Department;
 use App\Models\AcademicYear;
 use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
@@ -105,9 +106,15 @@ class StudentFeedController extends Controller
 
         $subjectIds = $subjects->pluck('id');
 
+        $department = Department::query()
+            ->with(['school:id,name', 'academicYear:id,title', 'moduleAttachment'])
+            ->withCount('departmentSchoolClassPrices')
+            ->findOrFail($student->department_id);
+
         $data = [
             'subjects' => $subjects,
             'student' => $student,
+            'department' => $department,
         ];
         // Fetch homeworks that match the subjects and context filters
 

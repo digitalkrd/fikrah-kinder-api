@@ -17,6 +17,7 @@ use App\Helpers\UtilityHelper;
 use App\Enums\TimetableTypeEnum;
 use App\Helpers\PermissionHelper;
 use App\Http\Controllers\Controller;
+use App\Models\Subject;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Validator;
 
@@ -40,7 +41,8 @@ class StudentFeedController extends Controller
         [$isStudent, $departmentId, $schoolId] = $this->getStudentFeedFilters($user);
 
         $academicYear = AcademicYear::where('status_id', StatusEnum::ACTIVE)
-            ->when($isStudent, 
+            ->when(
+                $isStudent,
                 fn($q) => $q->where('school_id', $schoolId),   // If true (Student)
                 fn($q) => $q->whereIn('school_id', $schoolId) // If false (Staff/Admin)
             )
@@ -106,13 +108,19 @@ class StudentFeedController extends Controller
 
         $subjectIds = $subjects->pluck('id');
 
+        $subjectData = Subject::query()
+            ->with(['moduleDescriptorAttachment'])
+            ->select('id', 'name', 'credit', 'module_code')
+            ->whereIn('id', $subjectIds)
+            ->get();
+
         $department = Department::query()
             ->with(['school:id,name', 'academicYear:id,title', 'moduleAttachment'])
             ->withCount('departmentSchoolClassPrices')
             ->findOrFail($student->department_id);
 
         $data = [
-            'subjects' => $subjects,
+            'subjects' => $subjectData,
             'student' => $student,
             'department' => $department,
         ];

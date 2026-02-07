@@ -40,7 +40,13 @@ class SubjectController extends Controller
 
 
         $subjects = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name', 'moduleDescriptorAttachment'])
+            ->with([
+                'status:id,name',
+                'addedBy:id,name',
+                'department:id,name',
+                'moduleDescriptorAttachment',
+                'bolognaProcessProgramAttachment',
+            ])
             ->when(
                 $search,
                 fn($q) =>
@@ -182,6 +188,7 @@ class SubjectController extends Controller
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'bologna_process_program_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -194,7 +201,8 @@ class SubjectController extends Controller
         $data = $validator->validated();
 
         $attachment = $data['module_descriptor_attachment'] ?? null;
-        $data = Arr::except($data, ['module_descriptor_attachment']);
+        $bolognaProcessProgramAttachment = $data['bologna_process_program_attachment'] ?? null;
+        $data = Arr::except($data, ['module_descriptor_attachment', 'bologna_process_program_attachment']);
 
         $data['added_by'] = $user->id;
         //$data['department_id'] = $departmentId;
@@ -203,6 +211,7 @@ class SubjectController extends Controller
         $subject = Subject::create($data);
 
         $uploadedAttachment = null;
+        $uploadedBolognaProcessProgramAttachment = null;
 
         if ($attachment) {
             $uploadedAttachment = FileUploadHelper::uploadAttachment(
@@ -214,9 +223,20 @@ class SubjectController extends Controller
             );
         }
 
+        if ($bolognaProcessProgramAttachment) {
+            $uploadedBolognaProcessProgramAttachment = FileUploadHelper::uploadAttachment(
+                $bolognaProcessProgramAttachment,
+                'subjects/bologna-process-programs',
+                $request->user()->id,
+                'App\Models\Subject',
+                $subject->id,
+            );
+        }
+
         return ApiResponseService::success([
             'subject' => $subject,
             'attachment' => $uploadedAttachment,
+            'bologna_process_program_attachment' => $uploadedBolognaProcessProgramAttachment,
         ], 'Subject created successfully');
     }
 
@@ -228,7 +248,13 @@ class SubjectController extends Controller
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $subject = Subject::query()
-            ->with(['status:id,name', 'addedBy:id,name', 'department:id,name', 'moduleDescriptorAttachment'])
+            ->with([
+                'status:id,name',
+                'addedBy:id,name',
+                'department:id,name',
+                'moduleDescriptorAttachment',
+                'bolognaProcessProgramAttachment',
+            ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -294,6 +320,7 @@ class SubjectController extends Controller
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
             'module_descriptor_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
+            'bologna_process_program_attachment' => 'nullable|file|mimes:jpeg,jpg,png,pdf|max:5120',
         ]);
 
         if ($validator->fails()) {
@@ -302,13 +329,16 @@ class SubjectController extends Controller
 
         $data = $validator->validated();
         $attachment = $data['module_descriptor_attachment'] ?? null;
+        $bolognaProcessProgramAttachment = $data['bologna_process_program_attachment'] ?? null;
         $existingFile = $subject?->moduleDescriptorAttachment?->file_path;
+        $existingBolognaFile = $subject?->bolognaProcessProgramAttachment?->file_path;
 
-        $data = Arr::except($data, ['module_descriptor_attachment']);
+        $data = Arr::except($data, ['module_descriptor_attachment', 'bologna_process_program_attachment']);
 
         $subject->update($data);
 
         $uploadedAttachment = null;
+        $uploadedBolognaProcessProgramAttachment = null;
 
         if ($attachment) {
             $uploadedAttachment = FileUploadHelper::uploadAttachment(
@@ -321,9 +351,21 @@ class SubjectController extends Controller
             );
         }
 
+        if ($bolognaProcessProgramAttachment) {
+            $uploadedBolognaProcessProgramAttachment = FileUploadHelper::uploadAttachment(
+                $bolognaProcessProgramAttachment,
+                'subjects/bologna-process-programs',
+                $request->user()->id,
+                'App\Models\Subject',
+                $subject->id,
+                $existingBolognaFile
+            );
+        }
+
         return ApiResponseService::success([
             'subject' => $subject->fresh(),
             'attachment' => $uploadedAttachment,
+            'bologna_process_program_attachment' => $uploadedBolognaProcessProgramAttachment,
         ], 'Subject updated successfully');
     }
 

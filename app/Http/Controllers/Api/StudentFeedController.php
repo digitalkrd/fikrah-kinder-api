@@ -109,7 +109,10 @@ class StudentFeedController extends Controller
         $subjectIds = $subjects->pluck('id');
 
         $subjectData = Subject::query()
-            ->with(['moduleDescriptorAttachment'])
+            ->with([
+                'moduleDescriptorAttachment',
+                'bolognaProcessProgramAttachment',
+            ])
             ->select('id', 'name', 'credit', 'module_code')
             ->whereIn('id', $subjectIds)
             ->get();

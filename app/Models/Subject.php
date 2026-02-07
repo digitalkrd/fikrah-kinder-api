@@ -51,6 +51,13 @@ class Subject extends BaseModel
 
     public function moduleDescriptorAttachment()
     {
-        return $this->morphOne(Attachment::class, 'attachable');
+        return $this->morphOne(Attachment::class, 'attachable')
+                ->where('file_path', 'like', '%subjects/attachments%');
+    }
+
+     public function bolognaProcessProgramAttachment()
+    {
+        return $this->morphOne(Attachment::class, 'attachable')
+            ->where('file_path', 'like', '%subjects/bologna-process-programs%');
     }
 }

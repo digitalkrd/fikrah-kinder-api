@@ -56,6 +56,7 @@ class SchoolService
             ['key' => 'master_per_hour_price', 'value' => 100000, 'school_id' => $schoolId],
             ['key' => 'phd_per_hour_price', 'value' => 150000, 'school_id' => $schoolId],
             ['key' => 'leave_request_balance', 'value' => 7, 'school_id' => $schoolId],
+            ['key' => 'is_student_feedback_enabled', 'value' => 0, 'school_id' => $schoolId],
         ]);
     }
 

@@ -31,6 +31,7 @@ class SettingSeeder extends Seeder
             ['key' => 'master_per_hour_price', 'value' => 100000],
             ['key' => 'phd_per_hour_price', 'value' => 150000],
             ['key' => 'leave_request_balance', 'value' => 7],
+            ['key' => 'is_student_feedback_enabled', 'value' => 0],
         ]);
     }
 }

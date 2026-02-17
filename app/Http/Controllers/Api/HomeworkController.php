@@ -138,7 +138,8 @@ class HomeworkController extends Controller
         $data['added_by'] = $user->id;
         $data['academic_context_id'] = $academicContext->id;
         $isTeacher = UtilityHelper::isTeacher($user);
-        $data['status_id'] = $isTeacher ? StatusEnum::PENDING->value : StatusEnum::APPROVED;
+        // $data['status_id'] = $isTeacher ? StatusEnum::PENDING->value : StatusEnum::APPROVED;
+        $data['status_id'] = StatusEnum::APPROVED;
 
         $homework = Homework::create($data);
 

@@ -177,6 +177,7 @@ class AttendanceController extends Controller
 
         $existingAttendances = Attendance::where('academic_context_id', $academicContext->id)
             ->whereDate('date', $data['date'])
+            ->where('subject_type', $data['subject_type'])
             ->pluck('student_id')
             ->toArray();
 

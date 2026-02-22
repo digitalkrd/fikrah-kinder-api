@@ -1,56 +1,9 @@
 <?php
 
+use App\Http\Controllers\Api\{ AcademicYearController, ActionLogController, ActivityController, AssessmentStatusController, AttendanceController, AuthController, DepartmentController, DepartmentSchoolClassPriceController, DiscountController, ExpectedPaymentPercentageController, GuardianController, HomeworkController, LanguageController, NotificationController, PermissionGroupController, ReligionController, RoleController, SchoolClassController, SchoolController, SectionController, SemesterController, SettingController, ShiftController, StaffAttendanceController, StaffController, StatusController, StudentController, StudentAssessmentController, StudentActivityController, SubjectController, TimetableController, ExpenseController, ExpenseTypeController, FeeTypeController, ProfitFeeTransactionController, StudentFeedController, StudentFeeTransactionController, StudentFeeTransactionReportController, DashboardController, FeedbackQuestionController, LeaveRequestController, NationalityController, QualityAssuranceController, StaffSalaryTransactionController, StudentFeedbackController, StudentImportController, StudentResultController, };
+use App\Http\Controllers\Api\StudentFeeTransactionImportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\{
-    AcademicYearController,
-    ActionLogController,
-    ActivityController,
-    AssessmentStatusController,
-    AttendanceController,
-    AuthController,
-    DepartmentController,
-    DepartmentSchoolClassPriceController,
-    DiscountController,
-    ExpectedPaymentPercentageController,
-    GuardianController,
-    HomeworkController,
-    LanguageController,
-    NotificationController,
-    PermissionGroupController,
-    ReligionController,
-    RoleController,
-    SchoolClassController,
-    SchoolController,
-    SectionController,
-    SemesterController,
-    SettingController,
-    ShiftController,
-    StaffAttendanceController,
-    StaffController,
-    StatusController,
-    StudentController,
-    StudentAssessmentController,
-    StudentActivityController,
-    SubjectController,
-    TimetableController,
-    ExpenseController,
-    ExpenseTypeController,
-    FeeTypeController,
-    ProfitFeeTransactionController,
-    StudentFeedController,
-    StudentFeeTransactionController,
-    StudentFeeTransactionReportController,
-    DashboardController,
-    FeedbackQuestionController,
-    LeaveRequestController,
-    NationalityController,
-    QualityAssuranceController,
-    StaffSalaryTransactionController,
-    StudentFeedbackController,
-    StudentImportController,
-    StudentResultController,
-};
 
 
 Route::middleware(['locale'])->group(function () {
@@ -461,7 +414,11 @@ Route::middleware(['locale'])->group(function () {
             Route::get('/list', 'getAssessmentStatusList');
         });
 
-         Route::controller(StudentImportController::class)->prefix('student-imports')->group(function () {
+        Route::controller(StudentImportController::class)->prefix('student-imports')->group(function () {
+            Route::post('', 'store');
+        });
+
+        Route::controller(StudentFeeTransactionImportController::class)->prefix('student-fee-transaction-imports')->group(function () {
             Route::post('', 'store');
         });
 

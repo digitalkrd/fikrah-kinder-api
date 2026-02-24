@@ -138,7 +138,7 @@ class DepartmentController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
-            ->where('status_id', StatusEnum::ACTIVE)
+            ->where('status_id', StatusEnum::ACTIVE->value)
             ->first();
 
         if (!$academicYear) {

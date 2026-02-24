@@ -92,6 +92,7 @@ class AttendanceController extends Controller
                         ", ["%$search%", "%$search%", "%$search%"]);
                 });
             })
+            ->where('status_id', StatusEnum::ACTIVE->value)
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
             ->whereHas('classSubjects.academicContext', $academicContextFilter)

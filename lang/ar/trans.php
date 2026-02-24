@@ -26,6 +26,9 @@ return [
         'suspended' => 'معلق',
         'transfered' => 'منقول',
         'graduated' => 'متخرج',
+        'broken' => 'عطلان',
+        'working' => 'يعمل',
+        'maintenance' => 'تحت الصيانة',
     ],
     'subject_types' => [
         'theory' => 'نظري',
@@ -85,11 +88,35 @@ return [
     ],
     'attendance_already_taken' => 'تم تسجيل الحضور لهذا اليوم مسبقًا.',
     'timetable_types' => [
-       'student' => 'طالب',
-       'teacher' => 'معلم',
+        'student' => 'طالب',
+        'teacher' => 'معلم',
         'staff' => 'امتحان',
     ],
     'invalid_timetable_type_for_user_role' => 'نوع الجدول الزمني المحدد غير مصرح به لحسابك.',
+
+    'warehouses' => [
+        'item_types' => [
+            'it_equipment' => 'معدات تقنية المعلومات',
+            'electrical_equipment' => 'معدات كهربائية',
+            'classroom_equipment' => 'معدات صفية',
+            'laboratory_equipment' => 'معدات مختبر',
+            'furniture' => 'أثاث',
+            'office_equipment' => 'معدات مكتبية',
+            'networking_equipment' => 'معدات شبكات',
+            'others' => 'أخرى',
+        ],
+        'category' => [
+            'computer' => 'حاسوب',
+            'board' => 'لوح',
+            'projector' => 'جهاز عرض',
+            'printer' => 'طابعة',
+            'router' => 'راوتر',
+            'cable' => 'كابل',
+            'electrical_item' => 'عنصر كهربائي',
+            'furniture_item' => 'عنصر أثاث',
+            'others' => 'أخرى',
+        ],
+    ],
 
 
 ];

@@ -26,6 +26,9 @@ return [
         'suspended' => 'ڕاگیراو',
         'transfered' => 'گواستراو',
         'graduated' => 'تەخەروج',
+        'broken' => 'تێکچووە',
+        'working' => 'کاردەکات',
+        'maintenance' => 'لە چاککردنەوەدایە',
     ],
     'subject_types' => [
         'theory' => 'نەزەری',
@@ -90,5 +93,29 @@ return [
         'exam' => 'تاقیکردنەوە',
     ],
     'invalid_timetable_type_for_user_role' => 'جۆری خشتەی کاتی دیاریکراو ڕێگەپێدراو نییە بۆ هەژمارەکەت.',
+
+    'warehouses' => [
+    'item_types' => [
+        'it_equipment' => 'کەرەستەی تەکنەلۆژیای زانیاری',
+        'electrical_equipment' => 'کەرەستەی کارەبایی',
+        'classroom_equipment' => 'کەرەستەی پۆل',
+        'laboratory_equipment' => 'کەرەستەی تاقیگە',
+        'furniture' => 'کەلوپەل',
+        'office_equipment' => 'کەرەستەی نووسینگە',
+        'networking_equipment' => 'کەرەستەی نێتۆرک',
+        'others' => 'جۆری تر',
+    ],
+    'category' => [
+        'computer' => 'کۆمپیوتەر',
+        'board' => 'تەختە',
+        'projector' => 'پڕۆژێکتەر',
+        'printer' => 'پرینتەر',
+        'router' => 'ڕاوتەر',
+        'cable' => 'کێبڵ',
+        'electrical_item' => 'کەرەستەی کارەبایی',
+        'furniture_item' => 'کەلوپەل',
+        'others' => 'جۆری تر',
+    ],
+],
 
 ];

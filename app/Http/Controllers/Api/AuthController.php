@@ -55,7 +55,7 @@ class AuthController extends Controller
         if ($isStudent) {
             $userDetail = Student::query()
                 ->where('user_id', $user->id)
-                ->where('status_id', StatusEnum::ACTIVE)
+                ->where('status_id', StatusEnum::ACTIVE->value)
                 ->first();
 
             if (!$userDetail) {

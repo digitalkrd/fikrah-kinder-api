@@ -2,40 +2,41 @@
 
 namespace App\Http\Controllers\Api;
 
-use Throwable;
-use Carbon\Carbon;
-use App\Models\User;
-use App\Models\Shift;
-use App\Models\Staff;
-use App\Models\School;
-use App\Enums\RoleEnum;
-use App\Models\Setting;
-use App\Models\Student;
-use App\Models\Discount;
+use App\Enums\DiscountEnum;
 use App\Enums\FeeTypeEnum;
+use App\Enums\RoleEnum;
+use App\Enums\StaffTypeEnum;
+use App\Enums\StatusEnum;
+use App\Exports\StudentsExport;
+use App\Helpers\FileUploadHelper;
+use App\Helpers\UtilityHelper;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicContext;
 use App\Models\Attachment;
 use App\Models\Department;
-use App\Enums\DiscountEnum;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Str;
-use App\Enums\StaffTypeEnum;
-use Illuminate\Http\Request;
-use App\Helpers\UtilityHelper;
-use App\Exports\StudentsExport;
-use App\Models\AcademicContext;
-use Illuminate\Validation\Rule;
-use App\Services\StudentService;
-use App\Helpers\FileUploadHelper;
-use App\Services\ActionLogService;
-use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\Controller;
-use App\Services\ApiResponseService;
-use App\Validators\StudentValidator;
-use Illuminate\Support\Facades\Hash;
-use Maatwebsite\Excel\Facades\Excel;
+use App\Models\Discount;
+use App\Models\School;
+use App\Models\Setting;
+use App\Models\Shift;
+use App\Models\Staff;
+use App\Models\Student;
 use App\Models\StudentFeeTransaction;
+use App\Models\User;
+use App\Services\ActionLogService;
+use App\Services\ApiResponseService;
+use App\Services\StudentService;
+use App\Validators\StudentValidator;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Throwable;
 
 class StudentController extends Controller
 {
@@ -186,6 +187,7 @@ class StudentController extends Controller
                     }
                 }
             })
+            ->where('status_id', StatusEnum::ACTIVE->value)
             ->when(!empty($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
             ->when(!empty($filters['school_class_id']), fn($q) => $q->where('current_school_class_id', $filters['school_class_id']))
             ->when(!empty($filters['section_id']), fn($q) => $q->where('current_section_id', $filters['section_id']))

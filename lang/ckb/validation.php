@@ -247,6 +247,10 @@ return [
         'total_hour' => 'کۆی کاتژمێر',
         'category' => 'پۆلێن',
         'module_code' => 'کۆدی بابەت',
+        'item_type' => 'جۆری کەرەستە',
+        'location' => 'شوێن',
+        'purchase_date' => 'بەرواری کڕین',
+        'available_quantity' => 'بڕی بەردەست',
     ],
 
      'values' => [

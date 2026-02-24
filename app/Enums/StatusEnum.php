@@ -15,6 +15,9 @@ enum StatusEnum: int
     case SUSPENDED = 9;
     case TRANSFERED = 10;
     case GRADUATED = 11;
+    case BROKEN = 12;
+    case WORKING = 13;
+    case MAINTENANCE = 14;
 
      /**
      * Returns a human-readable label.

@@ -1,6 +1,55 @@
 <?php
 
-use App\Http\Controllers\Api\{ AcademicYearController, ActionLogController, ActivityController, AssessmentStatusController, AttendanceController, AuthController, DepartmentController, DepartmentSchoolClassPriceController, DiscountController, ExpectedPaymentPercentageController, GuardianController, HomeworkController, LanguageController, NotificationController, PermissionGroupController, ReligionController, RoleController, SchoolClassController, SchoolController, SectionController, SemesterController, SettingController, ShiftController, StaffAttendanceController, StaffController, StatusController, StudentController, StudentAssessmentController, StudentActivityController, SubjectController, TimetableController, ExpenseController, ExpenseTypeController, FeeTypeController, ProfitFeeTransactionController, StudentFeedController, StudentFeeTransactionController, StudentFeeTransactionReportController, DashboardController, FeedbackQuestionController, LeaveRequestController, NationalityController, QualityAssuranceController, StaffSalaryTransactionController, StudentFeedbackController, StudentImportController, StudentResultController, };
+use App\Http\Controllers\Api\{
+    AcademicYearController,
+    ActionLogController,
+    ActivityController,
+    AssessmentStatusController,
+    AttendanceController,
+    AuthController,
+    DepartmentController,
+    DepartmentSchoolClassPriceController,
+    DiscountController,
+    ExpectedPaymentPercentageController,
+    GuardianController,
+    HomeworkController,
+    LanguageController,
+    NotificationController,
+    PermissionGroupController,
+    ReligionController,
+    RoleController,
+    SchoolClassController,
+    SchoolController,
+    SectionController,
+    SemesterController,
+    SettingController,
+    ShiftController,
+    StaffAttendanceController,
+    StaffController,
+    StatusController,
+    StudentController,
+    StudentAssessmentController,
+    StudentActivityController,
+    SubjectController,
+    TimetableController,
+    ExpenseController,
+    ExpenseTypeController,
+    FeeTypeController,
+    ProfitFeeTransactionController,
+    StudentFeedController,
+    StudentFeeTransactionController,
+    StudentFeeTransactionReportController,
+    DashboardController,
+    FeedbackQuestionController,
+    LeaveRequestController,
+    NationalityController,
+    QualityAssuranceController,
+    StaffSalaryTransactionController,
+    StudentFeedbackController,
+    StudentImportController,
+    StudentResultController,
+    WarehouseController,
+};
 use App\Http\Controllers\Api\StudentFeeTransactionImportController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -380,6 +429,16 @@ Route::middleware(['locale'])->group(function () {
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete leave request');
         });
 
+        Route::controller(WarehouseController::class)->prefix('warehouses')->group(function () {
+            Route::get('/', 'index')->middleware('hasPermission:view warehouse');
+            Route::get('/item-type-list', 'getItemTypeList')->middleware('hasPermission:view warehouse');
+            Route::get('/category-list', 'getCategoryList')->middleware('hasPermission:view warehouse');
+            Route::post('/', 'store')->middleware('hasPermission:add warehouse');
+            Route::get('{id}', 'show')->middleware('hasPermission:view warehouse');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit warehouse');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete warehouse');
+        });
+
         Route::controller(StudentFeedController::class)->prefix('student-feeds')->group(function () {
             Route::get('/', 'index');
         });
@@ -421,7 +480,5 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StudentFeeTransactionImportController::class)->prefix('student-fee-transaction-imports')->group(function () {
             Route::post('', 'store');
         });
-
-        
     });
 });

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\FeeTypeEnum;
+use App\Enums\StatusEnum;
 use App\Helpers\UtilityHelper;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicContext;
@@ -192,10 +193,13 @@ class StudentFeeTransactionImportController extends Controller
             }
         }
 
-        $student = Student::query()->where('student_code', $studentCode)->first();
+        $student = Student::query()
+            ->where('status_id', StatusEnum::ACTIVE->value)
+            ->where('student_code', $studentCode)
+            ->first();
 
         if (!$student) {
-            throw new Exception("There isn`t student with student code $studentCode");
+            throw new Exception("There isn`t an active student with student code $studentCode");
         }
 
         $feeType = FeeType::query()->where('name', $feeType)->first();

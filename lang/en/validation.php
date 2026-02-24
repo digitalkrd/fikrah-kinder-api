@@ -306,6 +306,10 @@ return [
         'total_hour' => 'Total Hour',
         'category' => 'Category',
         'module_code' => 'Module Code',
+        'item_type' => 'Item Type',
+        'location' => 'Location',
+        'purchase_date' => 'Purchase Date',
+        'available_quantity' => 'Available Quantity',
     ],
 
     'values' => [

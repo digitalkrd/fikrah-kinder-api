@@ -26,6 +26,9 @@ return [
         'suspended' => 'Suspended',
         'transfered' => 'Transfered',
         'graduated' => 'Graduated',
+        'broken' => 'Broken',
+        'working' => 'Working',
+        'maintenance' => 'Maintenance',
     ],
     'subject_types' => [
         'theory' => 'Theory',
@@ -90,5 +93,29 @@ return [
         'exam' => 'Exam',
     ],
     'invalid_timetable_type_for_user_role' => 'The selected timetable type is not authorized for your account.',
+
+    'warehouses' => [
+        'item_types' => [
+            'it_equipment' => 'IT Equipment',
+            'electrical_equipment' => 'Electrical Equipment',
+            'classroom_equipment' => 'Classroom Equipment',
+            'laboratory_equipment' => 'Laboratory Equipment',
+            'furniture' => 'Furniture',
+            'office_equipment' => 'Office Equipment',
+            'networking_equipment' => 'Networking Equipment',
+            'others' => 'Others',
+        ],
+        'category' => [
+            'computer' => 'Computer',
+            'board' => 'Board',
+            'projector' => 'Projector',
+            'printer' => 'Printer',
+            'router' => 'Router',
+            'cable' => 'Cable',
+            'electrical_item' => 'Electrical Item',
+            'furniture_item' => 'Furniture Item',
+            'others' => 'Others',
+        ],
+    ],
 
 ];

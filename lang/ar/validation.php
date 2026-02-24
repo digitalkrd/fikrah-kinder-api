@@ -299,9 +299,13 @@ return [
         'total_hour' => 'عدد الساعات',
         'category' => 'فئة',
         'module_code' => 'رمز المادة الدراسية',
+        'item_type' => 'نوع المادة',
+        'location' => 'الموقع',
+        'purchase_date' => 'تاريخ الشراء',
+        'available_quantity' => 'الكمية المتوفرة',
     ],
 
-     'values' => [
+    'values' => [
         'type' => [
             'hour' => 'ساعة',
             'day'  => 'يوم',

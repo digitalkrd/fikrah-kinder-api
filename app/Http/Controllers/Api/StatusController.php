@@ -24,6 +24,7 @@ class StatusController extends Controller
                     'approval'    => in_array($status, [StatusEnum::PENDING, StatusEnum::APPROVED, StatusEnum::REJECTED]),
                     'final'      => $status === StatusEnum::FINAL,
                     'student'    => in_array($status, [StatusEnum::ACTIVE, StatusEnum::INACTIVE, StatusEnum::SUSPENDED, StatusEnum::TRANSFERED, StatusEnum::GRADUATED]),
+                    'warehouse'    => in_array($status, [StatusEnum::BROKEN, StatusEnum::WORKING, StatusEnum::MAINTENANCE]),
                     default      => true, // Return all if no type or unknown
                 };
             })

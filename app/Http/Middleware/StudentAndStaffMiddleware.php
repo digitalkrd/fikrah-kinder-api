@@ -35,7 +35,7 @@ class StudentAndStaffMiddleware
         if ($isStudent) {
             $userDetail = Student::query()
                 ->where('user_id', $user->id)
-                ->where('status_id', StatusEnum::ACTIVE)
+                ->where('status_id', StatusEnum::ACTIVE->value)
                 ->first();
 
             if (!$userDetail) {
@@ -69,7 +69,7 @@ class StudentAndStaffMiddleware
             $userDetail = Staff::query()
                 ->excludeSuperAdmin()
                 ->where('user_id', $user->id)
-                ->where('status_id', StatusEnum::ACTIVE)
+                ->where('status_id', StatusEnum::ACTIVE->value)
                 ->first();
 
             if (!$userDetail) {

@@ -3,17 +3,20 @@
 namespace App\Http\Controllers\Api;
 
 use App\Enums\RoleEnum;
+use App\Enums\SubjectTypeEnum;
+use App\Helpers\FileUploadHelper;
+use App\Helpers\UtilityHelper;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicContext;
+use App\Models\Department;
+use App\Models\StudentClassSubject;
 use App\Models\Subject;
 use App\Rules\UniqueRule;
-use Illuminate\Support\Arr;
-use Illuminate\Http\Request;
-use App\Enums\SubjectTypeEnum;
-use App\Helpers\UtilityHelper;
-use Illuminate\Validation\Rule;
-use App\Helpers\FileUploadHelper;
-use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
@@ -94,6 +97,8 @@ class SubjectController extends Controller
         $validator = Validator::make($request->all(), [
             'department_id' => 'nullable|exists:departments,id',
             'semester_id' => 'nullable|exists:semesters,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
         ]);
 
         if ($validator->fails()) {
@@ -101,14 +106,18 @@ class SubjectController extends Controller
         }
 
         $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
         $isTeacher = UtilityHelper::isTeacher($user);
         $classSubjects = [];
         $subjectIds = [];
         $filters = $validator->validated();
+        $semesterId = $filters['semester_id'] ?? null;
+        $schoolClassId = $filters['school_class_id'] ?? null;
+        $sectionId = $filters['section_id'] ?? null;
+        $classSubjects = null;
+        $subjectIds = [];
 
         if ($isTeacher) {
-
-            $semesterId = $filters['semester_id'] ?? null;
 
             $classSubjects = $user->staff?->classSubjects;
 
@@ -119,18 +128,60 @@ class SubjectController extends Controller
                 });
             }
 
+            if ($schoolClassId) {
+                // Filter only classSubjects whose academicContext has the matching school_class_id
+                $classSubjects = $classSubjects->filter(function ($cs) use ($schoolClassId) {
+                    return $cs->academicContext?->school_class_id == $schoolClassId;
+                });
+            }
+
+            if ($sectionId) {
+                // Filter only classSubjects whose academicContext has the matching section_id
+                $classSubjects = $classSubjects->filter(function ($cs) use ($sectionId) {
+                    return $cs->academicContext?->section_id == $sectionId;
+                });
+            }
+
             $subjectIds = $classSubjects
                 ?->pluck('academicContext.subject_id')
                 ->filter()
                 ->unique()
                 ->toArray() ?? [];
-        }
+                
+        } else if (!$isTeacher && $schoolClassId && $sectionId) {
 
-        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+            $currentDepartmentId = $filters['department_id']
+                ?? ($isStudent ? $departmentId : ($departmentId[0] ?? $departmentId));
+
+            $academicYearId = Department::query()->where('id', $currentDepartmentId)->value('academic_year_id');
+
+            $classSubjects = AcademicContext::query()
+                ->where('academic_year_id', $academicYearId)
+                ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $query->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $query->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                })
+                ->where('school_class_id', $schoolClassId)
+                ->where('section_id', $sectionId)
+                ->when(!empty($semesterId), fn($query) => $query->where('semester_id', $semesterId))
+                ->when(isset($filters['department_id']), fn($q) => $q->where('department_id', $filters['department_id']))
+                ->get();
+
+            $subjectIds = $classSubjects
+                ?->pluck('subject_id')
+                ->filter()
+                ->unique()
+                ->toArray() ?? [];
+        }
 
         $subjects = Subject::query()
             ->select('id', 'name')
-            ->when($isTeacher, fn($q) => $q->whereIn('id', $subjectIds))
+            ->when($isTeacher || (!$isTeacher && $schoolClassId && $sectionId), fn($q) => $q->whereIn('id', $subjectIds))
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)

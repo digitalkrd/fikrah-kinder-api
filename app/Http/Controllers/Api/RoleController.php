@@ -30,7 +30,7 @@ class RoleController extends Controller
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
-                        ->orWhere('name', 'like', "%$search%");
+                        ->orWhereRaw('LOWER(name) LIKE LOWER(?)', ["%$search%"]);
                 });
             })
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {

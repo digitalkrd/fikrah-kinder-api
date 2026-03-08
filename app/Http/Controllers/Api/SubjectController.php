@@ -55,7 +55,7 @@ class SubjectController extends Controller
                 fn($q) =>
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
-                        ->orWhere('name', 'like', "%$search%");
+                        ->orWhereRaw('LOWER(name) LIKE LOWER(?)', ["%$search%"]);
                 })
             )
             ->when(

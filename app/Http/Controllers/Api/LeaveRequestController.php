@@ -70,7 +70,7 @@ class LeaveRequestController extends Controller
                 fn($q) =>
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
-                        ->orWhere('title', 'like', "%$search%");
+                        ->orWhereRaw('LOWER(title) LIKE LOWER(?)', ["%$search%"]);
                 })
             )
             ->when(!$isStaffAdmin, fn($q) => $q->where('staff_id', $staff->id))

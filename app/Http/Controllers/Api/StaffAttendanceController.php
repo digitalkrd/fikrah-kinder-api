@@ -54,7 +54,7 @@ class StaffAttendanceController extends Controller
                 fn($q) =>
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
-                        ->orWhere('title', 'like', "%$search%");
+                        ->orWhereRaw('LOWER(title) LIKE LOWER(?)', ["%$search%"]);
                 })
             )
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {

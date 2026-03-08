@@ -38,8 +38,8 @@ class DepartmentSchoolClassPriceController extends Controller
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($inner) use ($search) {
                     $inner->where('id', 'like', "%$search%")
-                        ->orWhereHas('department', fn($q) => $q->where('name', 'like', "%$search%"))
-                        ->orWhereHas('schoolClass', fn($q) => $q->where('name', 'like', "%$search%"));
+                        ->orWhereHas('department', fn($q) => $q->whereRaw('LOWER(name) LIKE LOWER(?)', ["%$search%"]))
+                        ->orWhereHas('schoolClass', fn($q) => $q->whereRaw('LOWER(name) LIKE LOWER(?)', ["%$search%"]));
                 });
             })
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {

@@ -41,7 +41,7 @@ class QualityAssuranceController extends Controller
                 fn($q) =>
                 $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
-                        ->orWhere('full_name', 'like', "%$search%")
+                        ->orWhereRaw('LOWER(full_name) LIKE LOWER(?)', ["%$search%"])
                         ->orWhere('type', 'like', "%$search%");
                 })
             )

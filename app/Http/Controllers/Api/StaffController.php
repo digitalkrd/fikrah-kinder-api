@@ -585,7 +585,7 @@ class StaffController extends Controller
         $staff = Staff::query()
             ->excludeSuperAdmin()
             ->with([
-                'user:id,name,phone_number,email,role_id','plain_password',
+                'user:id,name,phone_number,email,role_id,plain_password',
                 'schools:id,name',
                 'departments:id,name',
                 'status:id,name',

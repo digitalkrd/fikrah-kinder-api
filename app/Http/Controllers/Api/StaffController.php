@@ -585,7 +585,7 @@ class StaffController extends Controller
         $staff = Staff::query()
             ->excludeSuperAdmin()
             ->with([
-                'user:id,name,phone_number,email,role_id',
+                'user:id,name,phone_number,email,role_id','plain_password',
                 'schools:id,name',
                 'departments:id,name',
                 'status:id,name',
@@ -602,7 +602,7 @@ class StaffController extends Controller
                 'classSubjects.academicContext.academicYear:id,title',
                 'classSubjects.academicContext.department:id,name',
                 'classSubjects.academicContext.semester:id,name',
-                'attachments','plain_password'
+                'attachments',
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -622,6 +622,10 @@ class StaffController extends Controller
                 }
             })
             ->findOrFail($id);
+
+        if ($staff->user) {
+            $staff->user->makeVisible('plain_password');
+        }
 
         $isBolognaStaff = UtilityHelper::isBolognaStaff($staff);
         $certificate = strtolower($staff->certificate ?? '');

@@ -265,6 +265,7 @@ class StaffController extends Controller
             'phone_number' => $data['phone_number'],
             'role_id' => $data['role_id'],
             'password' => Hash::make($data['password']),
+            'plain_password' => $data['password'],
         ]);
 
         $attachments = $data['attachments'] ?? [];
@@ -601,7 +602,7 @@ class StaffController extends Controller
                 'classSubjects.academicContext.academicYear:id,title',
                 'classSubjects.academicContext.department:id,name',
                 'classSubjects.academicContext.semester:id,name',
-                'attachments',
+                'attachments','plain_password'
             ])
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
@@ -776,6 +777,7 @@ class StaffController extends Controller
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
+            $userData['plain_password'] =$data['password'];
         }
 
         if (!empty($userData)) {

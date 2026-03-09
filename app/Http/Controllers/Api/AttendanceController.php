@@ -176,14 +176,14 @@ class AttendanceController extends Controller
             return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
 
-        $existingAttendances = Attendance::where('academic_context_id', $academicContext->id)
-            ->whereDate('date', $data['date'])
-            ->where('subject_type', $data['subject_type'])
-            ->pluck('student_id')
-            ->toArray();
+        // $existingAttendances = Attendance::where('academic_context_id', $academicContext->id)
+        //     ->whereDate('date', $data['date'])
+        //     ->where('subject_type', $data['subject_type'])
+        //     ->pluck('student_id')
+        //     ->toArray();
 
         $records = collect($data['students'])
-            ->reject(fn($item) => in_array($item['student_id'], $existingAttendances))
+            //->reject(fn($item) => in_array($item['student_id'], $existingAttendances))
             ->map(function ($item) use ($data, $request, $academicContext) {
                 return [
                     'student_id' => $item['student_id'],

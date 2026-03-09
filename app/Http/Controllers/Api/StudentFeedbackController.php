@@ -43,7 +43,16 @@ class StudentFeedbackController extends Controller
         $query = StudentFeedback::query()
             ->selectRaw('MIN(id) as id, student_id, academic_context_id, staff_id')
             //->selectRaw('MIN(id) as id, student_id, MIN(academic_context_id) as academic_context_id, MIN(staff_id) as staff_id')
-            ->with(['student:id,full_name,student_code', 'academicContext', 'staff:id,full_name,type'])
+            ->with([
+                'student:id,full_name,student_code',
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.subject:id,name',
+                'academicContext.academicYear:id,title',
+                'staff:id,full_name,type'
+            ])
             ->when($search, function ($q) use ($search) {
                 $q->where(function ($inner) use ($search) {
                     $inner->whereHas('student', function ($q2) use ($search) {

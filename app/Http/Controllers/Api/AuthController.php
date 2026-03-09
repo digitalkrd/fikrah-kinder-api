@@ -204,7 +204,6 @@ class AuthController extends Controller
         } else {
             [$isStudent,  $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
             $userDetail = Staff::query()
-            ->excludeSuperAdmin()
             ->with([
                 // 'user:id,name,phone_number,email,role_id',
                 'schools:id,name',

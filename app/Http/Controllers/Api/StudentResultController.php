@@ -84,7 +84,7 @@ class StudentResultController extends Controller
         // Filter the subjects: only keep those where activity_details is NOT empty
         $filteredSubjects = collect($calculatedResults['subjects'] ?? [])
             ->filter(function ($subject) {
-                return !empty($subject['activity_details']);
+                return count($subject['activity_details']) > 0;
             })
             ->values() // Reset array keys to 0, 1, 2...
             ->all();

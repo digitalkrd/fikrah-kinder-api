@@ -258,6 +258,11 @@ class StudentService
         foreach ($subjects as $subject) {
             $subjectActivities = $activities->where('subject_id', $subject->id);
 
+            // If there are no activities for this subject, skip it entirely!
+            if ($subjectActivities->isEmpty()) {
+                continue; 
+            }
+
             if (empty($filters['semester_id'])) {
                 // Group by semester ID and calculate average over semesters
                 $groupedBySemester = $subjectActivities

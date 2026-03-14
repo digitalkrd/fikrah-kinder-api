@@ -218,7 +218,7 @@ class StudentService
 
         // Fetch student activities matching filters
         $activities = StudentActivity::query()
-            ->with(['activity:id,name,mark,academic_context_id', 'subject:id,name', 'activity.academicContext'])
+            ->with(['activity:id,name,mark,academic_context_id', 'subject:id,name', 'activity.academicContext', 'activity.academicContext.semester:id,name'])
             ->where('student_id', $student->id)
             ->where('school_class_id', $currentSchoolClassId)
             ->whereIn('subject_id', $subjectIds)
@@ -256,7 +256,7 @@ class StudentService
         $earnedCredit = 0;
 
         foreach ($subjects as $subject) {
-            $subjectActivities = $activities->where('subject_id', $subject->id);;
+            $subjectActivities = $activities->where('subject_id', $subject->id);
 
             if (empty($filters['semester_id'])) {
                 // Group by semester ID and calculate average over semesters
@@ -295,6 +295,8 @@ class StudentService
                         'activity_id' => $act->activity_id,
                         'activity_name' => $act->activity->name ?? null,
                         'activity_mark' => $act->activity->mark,
+                        'semester_id' => $act->activity?->academicContext?->semester_id,
+                        'semester_name' => $act->activity?->academicContext?->semester?->name,
                         'student_mark' => $act->mark,
                     ];
                 })->values(),

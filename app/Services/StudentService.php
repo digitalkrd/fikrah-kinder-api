@@ -340,6 +340,7 @@ class StudentService
             'total_credit' => $isBologna ? $totalCredit : null,
             'earned_credit' => $isBologna ? $earnedCredit : null,
             'subjects' => $result,
+            'is_bologna' => $isBologna,
         ];
     }
 

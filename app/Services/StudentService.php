@@ -313,7 +313,7 @@ class StudentService
                         return [
                             'semester_id'   => $first->activity?->academicContext?->semester_id,
                             'semester_name' => $first->activity?->academicContext?->semester?->name,
-                            'semester_total_mark' => round($group->sum('mark'), 2),
+                            'student_semester_total_mark' => round($group->sum('mark'), 2),
                             'activities'    => $group->map(fn($act) => [
                                 'activity_id'   => $act->activity_id,
                                 'activity_name' => $act->activity->name ?? null,

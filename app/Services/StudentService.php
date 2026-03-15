@@ -260,31 +260,68 @@ class StudentService
 
             // If there are no activities for this subject, skip it entirely!
             if ($subjectActivities->isEmpty()) {
-                continue; 
+                continue;
             }
 
-            if (empty($filters['semester_id'])) {
-                // Group by semester ID and calculate average over semesters
-                $groupedBySemester = $subjectActivities
-                    ->groupBy(fn($activity) => $activity->activity?->academicContext?->semester_id)
-                    ->filter(); // remove null keys if any
-
-                $semesterMarks = $groupedBySemester->map(function ($group) {
-                    return $group->sum('mark');
-                });
-
-                $totalMark = $semesterMarks->avg(); // average over all semesters
-            } else {
-                // Use the total mark for the filtered semester
-                $totalMark = $subjectActivities->sum('mark');
-            }
             $subjectCredit = $subject->credit ?? 0;
-            $totalCredit += $subjectCredit;
 
-            $isPassed = $totalMark >= 50;
+            if ($isBologna) {
 
-            if ($isPassed) {
-                $earnedCredit += $subjectCredit;
+                if (empty($filters['semester_id'])) {
+                    // Group by semester ID and calculate average over semesters
+                    $groupedBySemester = $subjectActivities
+                        ->groupBy(fn($activity) => $activity->activity?->academicContext?->semester_id)
+                        ->filter(); // remove null keys if any
+
+                    $semesterMarks = $groupedBySemester->map(function ($group) {
+                        return $group->sum('mark');
+                    });
+
+                    $totalMark = $semesterMarks->avg(); // average over all semesters
+                } else {
+                    // Use the total mark for the filtered semester
+                    $totalMark = $subjectActivities->sum('mark');
+                }
+
+                $totalCredit += $subjectCredit;
+
+                $isPassed = $totalMark >= ($subjectActivities->sum(fn($a) => $a->activity->mark ?? 0) / 2);
+
+                if ($isPassed) {
+                    $earnedCredit += $subjectCredit;
+                }
+
+                $activityDetails = $subjectActivities->map(function ($act) {
+                    return [
+                        'activity_id'   => $act->activity_id,
+                        'activity_name' => $act->activity->name ?? null,
+                        'activity_mark' => $act->activity->mark,
+                        'semester_id'   => $act->activity?->academicContext?->semester_id,
+                        'semester_name' => $act->activity?->academicContext?->semester?->name,
+                        'student_mark'  => $act->mark,
+                    ];
+                })->values()->all();
+
+            } else {
+                $totalMark = $subjectActivities->sum('mark');
+                $isPassed = $totalMark >= ($subjectActivities->sum(fn($a) => $a->activity->mark ?? 0) / 2);
+
+                $activityDetails = $subjectActivities
+                    ->groupBy(fn($act) => $act->activity?->academicContext?->semester_id)
+                    ->map(function ($group) {
+                        $first = $group->first();
+                        return [
+                            'semester_id'   => $first->activity?->academicContext?->semester_id,
+                            'semester_name' => $first->activity?->academicContext?->semester?->name,
+                            'semester_total_mark' => round($group->sum('mark'), 2),
+                            'activities'    => $group->map(fn($act) => [
+                                'activity_id'   => $act->activity_id,
+                                'activity_name' => $act->activity->name ?? null,
+                                'activity_mark' => $act->activity->mark,
+                                'student_mark'  => $act->mark,
+                            ])->values()->all()
+                        ];
+                    })->values()->all();
             }
 
             $result[] = [
@@ -295,16 +332,7 @@ class StudentService
                 'activities_total_mark' => round($subjectActivities->sum(fn($a) => $a->activity->mark ?? 0), 2),
                 'mark_text' => $totalMark ? $this->getMarkText($totalMark) : null,
                 'status' => $isPassed ? 'Passed' : 'Failed',
-                'activity_details' => $subjectActivities->map(function ($act) {
-                    return [
-                        'activity_id' => $act->activity_id,
-                        'activity_name' => $act->activity->name ?? null,
-                        'activity_mark' => $act->activity->mark,
-                        'semester_id' => $act->activity?->academicContext?->semester_id,
-                        'semester_name' => $act->activity?->academicContext?->semester?->name,
-                        'student_mark' => $act->mark,
-                    ];
-                })->values(),
+                'activity_details' => $activityDetails,
             ];
         }
 

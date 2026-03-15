@@ -81,24 +81,24 @@ class StudentResultController extends Controller
         $user = $request->user();
         $calculatedResults = $studentService->calculateStudentSubjectsMark($studentId, $filters);
 
-        // // Filter the subjects: only keep those where activity_details is NOT empty
-        // $filteredSubjects = collect($calculatedResults['subjects'] ?? [])
-        //     ->filter(function ($subject) {
-        //         return count($subject['activity_details']) > 0;
-        //     })
-        //     ->values() // Reset array keys to 0, 1, 2...
-        //     ->all();
+        // Filter the subjects: only keep those where activity_details is NOT empty
+        $filteredSubjects = collect($calculatedResults['subjects'] ?? [])
+            ->filter(function ($subject) {
+                return count($subject['activity_details']) > 0;
+            })
+            ->values() // Reset array keys to 0, 1, 2...
+            ->all();
 
-        // // Update the original array with filtered subjects
-        // $calculatedResults['subjects'] = $filteredSubjects;
+        // Update the original array with filtered subjects
+        $calculatedResults['subjects'] = $filteredSubjects;
 
-        // // Check passing status based on the NEW filtered list
-        // $allSubjectsPassed = collect($filteredSubjects)->every(function ($subject) {
-        //     return $subject['status'] === 'Passed';
-        // });
-        $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
+        // Check passing status based on the NEW filtered list
+        $allSubjectsPassed = collect($filteredSubjects)->every(function ($subject) {
             return $subject['status'] === 'Passed';
         });
+        // $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
+        //     return $subject['status'] === 'Passed';
+        // });
 
         return ApiResponseService::success([
             'results' => $calculatedResults,

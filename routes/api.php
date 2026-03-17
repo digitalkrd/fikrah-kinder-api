@@ -413,6 +413,8 @@ Route::middleware(['locale'])->group(function () {
         Route::controller(StudentFeedbackController::class)->prefix('student-feedbacks')->group(function () {
             Route::get('/', 'index')->middleware('hasPermission:view student feedback');
             Route::get('/student/{studentId}', 'getPerStudentData')->middleware('hasPermission:view student feedback');
+            Route::get('/get-staff-statistics', 'getStaffStatistics')->middleware('hasPermission:view student feedback');
+            Route::get('/get-staff-statistics/{staffId}', 'getPerStaffData')->middleware('hasPermission:view student feedback');
             Route::post('/', 'store')->middleware('hasPermission:add student feedback');
             Route::get('{id}', 'show')->middleware('hasPermission:view student feedback');
             // Route::post('{id}', 'update')->middleware('hasPermission:edit student feedbacks');

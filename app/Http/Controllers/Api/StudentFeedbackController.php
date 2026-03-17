@@ -283,6 +283,193 @@ class StudentFeedbackController extends Controller
         return ApiResponseService::success($result, 'Student feedback retrieved successfully');
     }
 
+    public function getStaffStatistics(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+            'staff_id' => 'nullable|exists:staffs,id',
+            'subject_id' => 'nullable|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $filters = $validator->validated();
+        $perPage = $request->get('per_page', 10);
+        $search  = $request->get('search');
+        $user = $request->user();
+
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+
+        $query = StudentFeedback::query()
+            ->selectRaw('
+                staff_id,
+                MIN(academic_context_id) as academic_context_id,
+                ROUND(AVG(feedback_answer::numeric), 2) as avg_score, 
+                COUNT(id) as total_submissions
+            ')
+            ->with([
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.subject:id,name',
+                'academicContext.academicYear:id,title',
+                'staff:id,full_name,type'
+            ])
+             ->when($search, function ($q) use ($search) {
+                $q->where(function ($inner) use ($search) {
+                    $inner->whereHas('staff', function ($q2) use ($search) {
+                        $searchTerm = strtolower($search);
+
+                        $q2->where(function ($inner) use ($searchTerm) {
+                            $inner->where('id', 'like', "%$searchTerm%")
+                                ->orWhereRaw('LOWER(full_name) LIKE ?', ["%$searchTerm%"])
+                                ->orWhereRaw('LOWER(type) LIKE ?', ["%$searchTerm%"]);
+                        });
+                    });
+                });
+            })
+            ->when($filters['staff_id'] ?? null, fn($q, $staffId) => $q->where('staff_id', $staffId))
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when($filters['department_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('department_id', $val));
+            })
+            ->when($filters['school_class_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('school_class_id', $val));
+            })
+            ->when($filters['section_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('section_id', $val));
+            })
+            ->when($filters['academic_year_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('academic_year_id', $val));
+            })
+            ->when($filters['subject_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
+            })
+            ->groupBy('staff_id')
+            ->orderBy('avg_score', 'desc');
+
+        $staffStats = $query->paginate($perPage);
+
+        return ApiResponseService::success($staffStats, 'Staff feedback statistics fetched successfully');
+    }
+
+    public function getPerStaffData(Request $request, string $staffId)
+    {
+        $validator = Validator::make($request->all(), [
+            'department_id' => 'nullable|exists:departments,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
+            'school_class_id' => 'nullable|exists:school_classes,id',
+            'section_id' => 'nullable|exists:sections,id',
+            'subject_id' => 'nullable|exists:subjects,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $user = $request->user();
+        [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        $filters = $validator->validated();
+
+        $studentFeedbacks = StudentFeedback::query()
+            ->selectRaw('
+                staff_id,
+                MIN(academic_context_id) as academic_context_id,
+                feedback_question_id, 
+                ROUND(AVG(feedback_answer::numeric), 2) as question_avg, 
+                COUNT(id) as total_submissions
+            ')
+            ->with([
+                'academicContext.department:id,name',
+                'academicContext.semester:id,name',
+                'academicContext.school:id,name',
+                'academicContext.subject:id,name',
+                'academicContext.academicYear:id,title',
+                'staff:id,full_name,type',
+                'feedbackQuestion:id,question,type',
+            ])
+            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
+                    if ($isStudent) {
+                        $q->where('department_id', $departmentId)
+                            ->where('school_id', $schoolId);
+                    } else {
+                        $q->whereIn('department_id', $departmentId)
+                            ->whereIn('school_id', $schoolId);
+                    }
+                });
+            })
+            ->when($filters['department_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('department_id', $val));
+            })
+            ->when($filters['school_class_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('school_class_id', $val));
+            })
+            ->when($filters['section_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('section_id', $val));
+            })
+            ->when($filters['academic_year_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('academic_year_id', $val));
+            })
+            ->when($filters['subject_id'] ?? null, function ($q, $val) {
+                $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
+            })
+            ->where('staff_id', $staffId)
+            ->groupBy('staff_id', 'feedback_question_id')
+            ->get();
+
+        if ($studentFeedbacks->isEmpty()) {
+            return ApiResponseService::error([], 'No feedback found for this staff.', 404);
+        }
+
+        $overallAvg = round($studentFeedbacks->avg('question_avg'), 2);
+        /* use max instead of sum because likely the same student answered q1 will be the same to asnwer q2 and q3 
+        if it was sum it will give a high nubmber of answers not the actual students did the feedback form */
+        $maxTotalSubmissions = $studentFeedbacks->max('total_submissions');
+
+        // Group answers under a single staff object
+        $result = [
+            'staff' => $studentFeedbacks->first()->staff,
+            'academicContext' => $studentFeedbacks->first()->academicContext,
+            'summary' => [
+                'overall_avg_score' => $overallAvg,
+                'overall_percentage' => round(($overallAvg / 5) * 100, 2),
+                'total_submissions' => $maxTotalSubmissions,
+            ],
+            'feedback' => $studentFeedbacks->map(function ($feedback) {
+                $avg = (float) $feedback->question_avg;
+                return [
+                    'question_id' => $feedback->feedbackQuestion->id,
+                    'question'    => $feedback->feedbackQuestion->question,
+                    'type'        => $feedback->feedbackQuestion->type,
+                    'avg_score'     => $avg,
+                    'percentage' => round(($avg / 5) * 100, 2),
+                    'total_submissions' => $feedback->total_submissions,
+                    // 'staff'       => $feedback->staff,
+                    // 'academicContext'       => $feedback->academicContext,
+                ];
+            })->values(),
+        ];
+
+        return ApiResponseService::success($result, 'Staff feedback retrieved successfully');
+    }
+
 
     public function update(Request $request, string $id)
     {

@@ -63,7 +63,7 @@ class SemesterController extends Controller
         $filters = $validator->validated();
 
         $semesters = Semester::query()
-            ->select('id', 'name')
+            ->select('id', 'name', 'is_second_trial')
             ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
                 if ($isStudent) {
                     $query->where('department_id', $departmentId)
@@ -98,6 +98,7 @@ class SemesterController extends Controller
             ],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
+            'is_second_trial' => 'required|boolean',
             'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())],
         ]);
 
@@ -173,6 +174,7 @@ class SemesterController extends Controller
             ],
             'status_id' => 'required|exists:statuses,id',
             'department_id' => 'required|exists:departments,id',
+            'is_second_trial' => 'required|boolean',
             'sort' => ['required', 'integer', UniqueRule::for('semesters', 'sort', $request->user())->ignore($semester->id)],
         ]);
 

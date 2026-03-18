@@ -18,6 +18,7 @@ class Semester extends BaseModel
         'sort',
         'added_by',
         'school_id',
+        'is_second_trial',
     ];
 
     protected $hidden = [

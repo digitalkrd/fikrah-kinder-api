@@ -218,7 +218,12 @@ class StudentService
 
         // Fetch student activities matching filters
         $activities = StudentActivity::query()
-            ->with(['activity:id,name,mark,academic_context_id', 'subject:id,name', 'activity.academicContext', 'activity.academicContext.semester:id,name'])
+            ->with([
+                'activity:id,name,mark,academic_context_id',
+                'subject:id,name',
+                'activity.academicContext',
+                'activity.academicContext.semester:id,name,is_second_trial'
+            ])
             ->where('student_id', $student->id)
             ->where('school_class_id', $currentSchoolClassId)
             ->whereIn('subject_id', $subjectIds)
@@ -298,10 +303,10 @@ class StudentService
                         'activity_mark' => $act->activity->mark,
                         'semester_id'   => $act->activity?->academicContext?->semester_id,
                         'semester_name' => $act->activity?->academicContext?->semester?->name,
+                        'is_semester_second_trial' => $act->activity?->academicContext?->semester?->is_second_trial,
                         'student_mark'  => $act->mark,
                     ];
                 })->values()->all();
-
             } else {
                 $totalMark = $subjectActivities->sum('mark');
                 $isPassed = $totalMark >= ($subjectActivities->sum(fn($a) => $a->activity->mark ?? 0) / 2);
@@ -313,6 +318,7 @@ class StudentService
                         return [
                             'semester_id'   => $first->activity?->academicContext?->semester_id,
                             'semester_name' => $first->activity?->academicContext?->semester?->name,
+                            'is_semester_second_trial' => $first->activity?->academicContext?->semester?->is_second_trial,
                             'student_semester_total_mark' => round($group->sum('mark'), 2),
                             'activities'    => $group->map(fn($act) => [
                                 'activity_id'   => $act->activity_id,

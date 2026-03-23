@@ -48,7 +48,7 @@ class UtilityHelper
 
     public static function getSchoolAndDepartmentFilter(User $user): array
     {
-        $isStudent = UtilityHelper::isStudent($user);
+        $isStudent = self::isStudent($user);
 
         if ($isStudent) {
             $departmentId = $user->student?->department_id;

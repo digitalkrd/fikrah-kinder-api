@@ -388,7 +388,7 @@ class StudentFeedbackController extends Controller
             ->when($filters['subject_id'] ?? null, function ($q, $val) {
                 $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
             })
-            ->groupBy('staff_id')
+            ->groupBy('student_feedbacks.staff_id', 'academic_contexts.department_id')
             ->orderBy('avg_score', 'desc');
 
         $staffStats = $query->paginate($perPage);

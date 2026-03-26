@@ -355,15 +355,25 @@ class StudentFeedbackController extends Controller
             // ->when($filters['department_id'] ?? null, function ($q, $val) {
             //     $q->whereHas('staff', fn($ctx) => $ctx->whereHas('departments', fn($dep) => $dep->where('id', $val)));
             // })
-            ->when($filteredDepartment, function ($q) use ($filteredDepartment, $isStudent) {
-                $q->whereHas('staff', function ($staffQuery) use ($filteredDepartment, $isStudent) {
-                    $staffQuery->whereHas('departments', function ($depQuery) use ($filteredDepartment, $isStudent) {
-                        if (is_array($filteredDepartment)) {
-                            $depQuery->whereIn('departments.id', $filteredDepartment);
-                        } else {
-                            $depQuery->where('departments.id', $filteredDepartment);
-                        }
-                    });
+            // ->when($filteredDepartment, function ($q) use ($filteredDepartment, $isStudent) {
+            //     $q->whereHas('staff', function ($staffQuery) use ($filteredDepartment, $isStudent) {
+            //         $staffQuery->whereHas('departments', function ($depQuery) use ($filteredDepartment, $isStudent) {
+            //             if (is_array($filteredDepartment)) {
+            //                 $depQuery->whereIn('departments.id', $filteredDepartment);
+            //             } else {
+            //                 $depQuery->where('departments.id', $filteredDepartment);
+            //             }
+            //         });
+            //     });
+            // })
+            ->when($filteredDepartment, function ($q) use ($filteredDepartment) {
+                // This filters the RAW ROWS before they are averaged or counted
+                $q->whereHas('academicContext', function ($ctx) use ($filteredDepartment) {
+                    if (is_array($filteredDepartment)) {
+                        $ctx->whereIn('department_id', $filteredDepartment);
+                    } else {
+                        $ctx->where('department_id', $filteredDepartment);
+                    }
                 });
             })
             ->when($filters['school_class_id'] ?? null, function ($q, $val) {

@@ -359,9 +359,9 @@ class StudentFeedbackController extends Controller
                 $q->whereHas('staff', function ($staffQuery) use ($filteredDepartment, $isStudent) {
                     $staffQuery->whereHas('departments', function ($depQuery) use ($filteredDepartment, $isStudent) {
                         if (is_array($filteredDepartment)) {
-                            $depQuery->whereIn('id', $filteredDepartment);
+                            $depQuery->whereIn('departments.id', $filteredDepartment);
                         } else {
-                            $depQuery->where('id', $filteredDepartment);
+                            $depQuery->where('departments.id', $filteredDepartment);
                         }
                     });
                 });
@@ -442,9 +442,9 @@ class StudentFeedbackController extends Controller
                 $q->whereHas('staff', function ($staffQuery) use ($filteredDepartment, $isStudent) {
                     $staffQuery->whereHas('departments', function ($depQuery) use ($filteredDepartment, $isStudent) {
                         if (is_array($filteredDepartment)) {
-                            $depQuery->whereIn('id', $filteredDepartment);
+                            $depQuery->whereIn('deparments.id', $filteredDepartment);
                         } else {
-                            $depQuery->where('id', $filteredDepartment);
+                            $depQuery->where('departments.id', $filteredDepartment);
                         }
                     });
                 });

@@ -308,12 +308,14 @@ class StudentFeedbackController extends Controller
         $filteredDepartment = $filters['department_id'] ?? $departmentId;
 
         $query = StudentFeedback::query()
+            ->join('academic_contexts', 'student_feedbacks.academic_context_id', '=', 'academic_contexts.id')
             ->selectRaw('
-                staff_id,
-                MIN(academic_context_id) as academic_context_id,
-                ROUND(AVG(feedback_answer::numeric), 2) as avg_score, 
-                COUNT(DISTINCT student_id) as total_submissions
-            ')
+            student_feedbacks.staff_id,
+            academic_contexts.department_id,
+            MIN(student_feedbacks.academic_context_id) as academic_context_id,
+            ROUND(AVG(student_feedbacks.feedback_answer::numeric), 2) as avg_score, 
+            COUNT(DISTINCT student_feedbacks.student_id) as total_submissions
+        ')
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
@@ -324,7 +326,7 @@ class StudentFeedbackController extends Controller
                 'staff:id,full_name,type',
                 'staff.departments:id,name'
             ])
-             ->when($search, function ($q) use ($search) {
+            ->when($search, function ($q) use ($search) {
                 $q->where(function ($inner) use ($search) {
                     $inner->whereHas('staff', function ($q2) use ($search) {
                         $searchTerm = strtolower($search);
@@ -366,15 +368,13 @@ class StudentFeedbackController extends Controller
             //         });
             //     });
             // })
+
             ->when($filteredDepartment, function ($q) use ($filteredDepartment) {
-                // This filters the RAW ROWS before they are averaged or counted
-                $q->whereHas('academicContext', function ($ctx) use ($filteredDepartment) {
-                    if (is_array($filteredDepartment)) {
-                        $ctx->whereIn('department_id', $filteredDepartment);
-                    } else {
-                        $ctx->where('department_id', $filteredDepartment);
-                    }
-                });
+                if (is_array($filteredDepartment)) {
+                    $q->whereIn('academic_contexts.department_id', $filteredDepartment);
+                } else {
+                    $q->where('academic_contexts.department_id', $filteredDepartment);
+                }
             })
             ->when($filters['school_class_id'] ?? null, function ($q, $val) {
                 $q->whereHas('academicContext', fn($ctx) => $ctx->where('school_class_id', $val));

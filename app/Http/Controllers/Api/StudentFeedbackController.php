@@ -308,10 +308,9 @@ class StudentFeedbackController extends Controller
         $query = StudentFeedback::query()
             ->selectRaw('
                 staff_id,
-                feedback_question_id,
                 MIN(academic_context_id) as academic_context_id,
                 ROUND(AVG(feedback_answer::numeric), 2) as avg_score, 
-                COUNT(id) as total_submissions
+                COUNT(DISTINCT student_id) as total_submissions
             ')
             ->with([
                 'academicContext.department:id,name',
@@ -362,7 +361,7 @@ class StudentFeedbackController extends Controller
             ->when($filters['subject_id'] ?? null, function ($q, $val) {
                 $q->whereHas('academicContext', fn($ctx) => $ctx->where('subject_id', $val));
             })
-            ->groupBy('staff_id', 'feedback_question_id')
+            ->groupBy('staff_id')
             ->orderBy('avg_score', 'desc');
 
         $staffStats = $query->paginate($perPage);
@@ -394,7 +393,7 @@ class StudentFeedbackController extends Controller
                 MIN(academic_context_id) as academic_context_id,
                 feedback_question_id, 
                 ROUND(AVG(feedback_answer::numeric), 2) as question_avg, 
-                COUNT(id) as total_submissions
+                COUNT(DISTINCT student_id) as total_submissions
             ')
             ->with([
                 'academicContext.department:id,name',

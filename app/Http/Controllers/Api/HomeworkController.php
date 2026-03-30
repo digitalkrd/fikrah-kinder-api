@@ -92,7 +92,7 @@ class HomeworkController extends Controller
             'end_date' => 'nullable|date|after:start_date',
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
-            'link' => 'nullable|url',
+            'link' => 'nullable|string',
             'study_liaison' => 'nullable|string|max:255',
         ]);
 
@@ -235,7 +235,7 @@ class HomeworkController extends Controller
             'end_date' => 'nullable|date|after:start_date',
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
-            'link' => 'nullable|url',
+            'link' => 'nullable|string',
             'study_liaison' => 'nullable|string|max:255',
         ]);
 

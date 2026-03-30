@@ -193,7 +193,14 @@ class StudentFeedController extends Controller
             ->get();
 
         $homeworks->each(function ($homework) {
-            unset($$homework->academicContext);
+            if (!empty($homework->description)) {
+                $homework->description = preg_replace(
+                    '/(https?:\/\/[^\s]+)/',
+                    '<a href="$1" target="_blank">$1</a>',
+                    $homework->description
+                );
+            }
+            unset($homework->academicContext);
         });
 
         return $homeworks;
@@ -233,7 +240,7 @@ class StudentFeedController extends Controller
             ->get();
 
         $timetables->each(function ($timetable) {
-            unset($$timetable->academicContext);
+            unset($timetable->academicContext);
         });
 
         return $timetables;

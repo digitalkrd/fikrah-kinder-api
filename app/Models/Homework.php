@@ -24,6 +24,7 @@ class Homework extends BaseModel
         'end_date',
         'mark',
         'description',
+        'link',
         'status_id',
         'study_liaison',
         'added_by'

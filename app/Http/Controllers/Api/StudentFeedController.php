@@ -193,13 +193,6 @@ class StudentFeedController extends Controller
             ->get();
 
         $homeworks->each(function ($homework) {
-            if (!empty($homework->description)) {
-                $homework->description = preg_replace(
-                    '/(https?:\/\/[^\s]+)/',
-                    '<a href="$1" target="_blank">$1</a>',
-                    $homework->description
-                );
-            }
             unset($homework->academicContext);
         });
 

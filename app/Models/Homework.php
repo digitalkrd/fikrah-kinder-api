@@ -25,14 +25,9 @@ class Homework extends BaseModel
         'mark',
         'description',
         'link',
-        'has_link',
         'status_id',
         'study_liaison',
         'added_by'
-    ];
-
-    protected $casts = [
-        'has_link' => 'boolean',
     ];
 
     protected $hidden = [

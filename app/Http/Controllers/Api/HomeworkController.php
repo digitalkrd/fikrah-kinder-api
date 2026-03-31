@@ -93,6 +93,7 @@ class HomeworkController extends Controller
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
             'link' => 'nullable|string',
+            'has_link' => 'nullable|boolean',
             'study_liaison' => 'nullable|string|max:255',
         ]);
 
@@ -236,6 +237,7 @@ class HomeworkController extends Controller
             'mark' => 'required|numeric',
             'description' => 'nullable|string',
             'link' => 'nullable|string',
+            'has_link' => 'nullable|boolean',
             'study_liaison' => 'nullable|string|max:255',
         ]);
 

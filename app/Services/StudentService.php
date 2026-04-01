@@ -219,7 +219,7 @@ class StudentService
         // Fetch student activities matching filters
         $activities = StudentActivity::query()
             ->with([
-                'activity:id,name,mark,academic_context_id',
+                'activity:id,name,mark,is_main_mark,academic_context_id',
                 'subject:id,name',
                 'activity.academicContext',
                 'activity.academicContext.semester:id,name,is_second_trial'
@@ -301,6 +301,7 @@ class StudentService
                         'activity_id'   => $act->activity_id,
                         'activity_name' => $act->activity->name ?? null,
                         'activity_mark' => $act->activity->mark,
+                        'is_main_mark'  => $act->activity->is_main_mark ?? false,
                         'semester_id'   => $act->activity?->academicContext?->semester_id,
                         'semester_name' => $act->activity?->academicContext?->semester?->name,
                         'is_semester_second_trial' => $act->activity?->academicContext?->semester?->is_second_trial,
@@ -324,6 +325,7 @@ class StudentService
                                 'activity_id'   => $act->activity_id,
                                 'activity_name' => $act->activity->name ?? null,
                                 'activity_mark' => $act->activity->mark,
+                                'is_main_mark'  => $act->activity->is_main_mark ?? false,
                                 'student_mark'  => $act->mark,
                             ])->values()->all()
                         ];

@@ -18,7 +18,12 @@ class Activity extends BaseModel
         //'semester_id',
         'academic_context_id',
         'is_hidden',
+        'is_main_mark',
         'added_by',
+    ];
+
+    protected $casts = [
+        'is_main_mark' => 'boolean',
     ];
 
     protected $hidden = [

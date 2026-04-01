@@ -133,6 +133,7 @@ class ActivityController extends Controller
             'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())],
             'mark' => 'required|numeric',
             'is_hidden' => 'nullable|boolean',
+            'is_main_mark' => 'nullable|boolean',
             'semester_id' => 'required|exists:semesters,id',
             'department_id' => 'required|exists:departments,id',
         ]);
@@ -231,6 +232,7 @@ class ActivityController extends Controller
             'sort' => ['required', 'integer', UniqueRule::for('activities', 'sort', $request->user())->ignore($activity->id)],
             'mark' => 'required|numeric',
             'is_hidden' => 'nullable|boolean',
+            'is_main_mark' => 'nullable|boolean',
             // 'semester_id' => 'required|exists:semesters,id',
             // 'department_id' => 'required|exists:departments,id',
         ]);

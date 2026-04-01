@@ -193,7 +193,7 @@ class StudentFeedController extends Controller
             ->get();
 
         $homeworks->each(function ($homework) {
-            unset($$homework->academicContext);
+            unset($homework->academicContext);
         });
 
         return $homeworks;
@@ -233,7 +233,7 @@ class StudentFeedController extends Controller
             ->get();
 
         $timetables->each(function ($timetable) {
-            unset($$timetable->academicContext);
+            unset($timetable->academicContext);
         });
 
         return $timetables;

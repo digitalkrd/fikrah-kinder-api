@@ -1009,6 +1009,8 @@ class StudentController extends Controller
             'old_semester_id' => 'required|exists:semesters,id',
             'new_semester_id' => 'required|exists:semesters,id',
             'department_id' => 'nullable|exists:departments,id',
+            'only_failed_subjects' => 'nullable|boolean',
+            'passing_mark' => 'nullable|numeric',
         ]);
 
         if ($validator->fails()) {
@@ -1023,7 +1025,9 @@ class StudentController extends Controller
                 $data['old_semester_id'],
                 $data['new_semester_id'],
                 $request->user()->id,
-                $data['department_id'] ?? null
+                $data['department_id'] ?? null,
+                $data['only_failed_subjects'] ?? false,
+                $data['passing_mark'] ?? 50.0
             );
             DB::commit();
 

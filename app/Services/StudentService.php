@@ -11,6 +11,7 @@ use App\Models\StudentActivity;
 use App\Models\StudentClassSubject;
 use App\Models\StudentFeeTransaction;
 use App\Models\StaffClassSubject;
+use App\Models\Activity;
 use Illuminate\Validation\ValidationException;
 
 class StudentService
@@ -575,8 +576,14 @@ class StudentService
         }
     }
 
-    public function duplicateSemesterSubjects(int $oldSemesterId, int $newSemesterId, int $addedBy, ?int $departmentId = null): void
-    {
+    public function duplicateSemesterSubjects(
+        int $oldSemesterId,
+        int $newSemesterId,
+        int $addedBy,
+        ?int $departmentId = null,
+        bool $onlyFailedSubjects = false,
+        float $passingMark = 50.0
+    ): void {
         $oldAcademicContexts = AcademicContext::query()
             ->where('semester_id', $oldSemesterId)
             ->when($departmentId, fn($q) => $q->where('department_id', $departmentId))
@@ -596,7 +603,31 @@ class StudentService
 
             // 2. Duplicate Student Assignments
             $studentAssignments = StudentClassSubject::where('academic_context_id', $oldContext->id)->get();
+
+            // Pre-fetch all activities for this context once
+            $activities = Activity::where('academic_context_id', $oldContext->id)->get();
+
             foreach ($studentAssignments as $assignment) {
+                if ($onlyFailedSubjects) {
+                    $studentMarks = StudentActivity::where('student_id', $assignment->student_id)
+                        ->whereIn('activity_id', $activities->pluck('id'))
+                        ->get();
+
+                    $totalMark = $studentMarks->sum('mark');
+
+                    // Check if any main mark activity is missing or null for this student
+                    $hasMissingMainMark = $activities->where('is_main_mark', true)
+                        ->filter(function ($activity) use ($studentMarks) {
+                            $markRecord = $studentMarks->firstWhere('activity_id', $activity->id);
+                            return $markRecord && is_null($markRecord->mark);
+                        })
+                        ->count() > 0;
+
+                    if ($totalMark >= $passingMark && !$hasMissingMainMark) {
+                        continue; // Student passed, skip this subject duplication
+                    }
+                }
+
                 StudentClassSubject::updateOrCreate(
                     [
                         'student_id' => $assignment->student_id,

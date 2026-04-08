@@ -607,7 +607,18 @@ class StudentService
 
             // 2. Duplicate Student Assignments
             $studentAssignments = StudentClassSubject::where('academic_context_id', $oldContext->id)->get();
-            $activities = Activity::where('academic_context_id', $oldContext->id)->get();
+
+            // Discover which activities were used for this subject and class in the old semester
+            // because Activity records might be shared across contexts.
+            $activityIds = StudentActivity::where('subject_id', $oldContext->subject_id)
+                ->where('school_class_id', $oldContext->school_class_id)
+                ->whereHas('activity.academicContext', function ($q) use ($oldSemesterId) {
+                    $q->where('semester_id', $oldSemesterId);
+                })
+                ->distinct()
+                ->pluck('activity_id');
+
+            $activities = Activity::whereIn('id', $activityIds)->get();
 
             \Log::info("Processing Context {$oldContext->id} (Sub: {$oldContext->subject_id}). Students Found: " . $studentAssignments->count() . ". Activities Found: " . $activities->count());
 

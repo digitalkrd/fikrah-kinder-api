@@ -1003,6 +1003,37 @@ class StudentController extends Controller
         return Excel::download(new StudentsExport($students), $fileName);
     }
 
+    public function duplicateSemesterSubjects(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'old_semester_id' => 'required|exists:semesters,id',
+            'new_semester_id' => 'required|exists:semesters,id',
+            'department_id' => 'nullable|exists:departments,id',
+        ]);
+
+        if ($validator->fails()) {
+            return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
+        }
+
+        $data = $validator->validated();
+
+        try {
+            DB::beginTransaction();
+            $this->studentService->duplicateSemesterSubjects(
+                $data['old_semester_id'],
+                $data['new_semester_id'],
+                $request->user()->id,
+                $data['department_id'] ?? null
+            );
+            DB::commit();
+
+            return ApiResponseService::success([], 'Semester subjects and staff duplicated successfully.');
+        } catch (Throwable $e) {
+            DB::rollBack();
+            return ApiResponseService::error([], 'Something went wrong: ' . $e->getMessage(), 400);
+        }
+    }
+
     private function getStudentFilters(User $user): array
     {
         $isStudent = UtilityHelper::isStudent($user);

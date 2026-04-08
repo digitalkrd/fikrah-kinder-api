@@ -10,6 +10,7 @@ use App\Models\AcademicContext;
 use App\Models\StudentActivity;
 use App\Models\StudentClassSubject;
 use App\Models\StudentFeeTransaction;
+use App\Models\StaffClassSubject;
 use Illuminate\Validation\ValidationException;
 
 class StudentService
@@ -570,6 +571,55 @@ class StudentService
                     $record->school_class_id = null;
                     $record->save();
                 }
+            }
+        }
+    }
+
+    public function duplicateSemesterSubjects(int $oldSemesterId, int $newSemesterId, int $addedBy, ?int $departmentId = null): void
+    {
+        $oldAcademicContexts = AcademicContext::query()
+            ->where('semester_id', $oldSemesterId)
+            ->when($departmentId, fn($q) => $q->where('department_id', $departmentId))
+            ->get();
+
+        foreach ($oldAcademicContexts as $oldContext) {
+            // 1. Find or create new AcademicContext
+            $newContext = AcademicContext::firstOrCreate([
+                'school_id' => $oldContext->school_id,
+                'academic_year_id' => $oldContext->academic_year_id,
+                'department_id' => $oldContext->department_id,
+                'semester_id' => $newSemesterId,
+                'school_class_id' => $oldContext->school_class_id,
+                'section_id' => $oldContext->section_id,
+                'subject_id' => $oldContext->subject_id,
+            ]);
+
+            // 2. Duplicate Student Assignments
+            $studentAssignments = StudentClassSubject::where('academic_context_id', $oldContext->id)->get();
+            foreach ($studentAssignments as $assignment) {
+                StudentClassSubject::updateOrCreate(
+                    [
+                        'student_id' => $assignment->student_id,
+                        'academic_context_id' => $newContext->id,
+                    ],
+                    [
+                        'added_by' => $addedBy,
+                    ]
+                );
+            }
+
+            // 3. Duplicate Staff Assignments
+            $staffAssignments = StaffClassSubject::where('academic_context_id', $oldContext->id)->get();
+            foreach ($staffAssignments as $assignment) {
+                StaffClassSubject::updateOrCreate(
+                    [
+                        'staff_id' => $assignment->staff_id,
+                        'academic_context_id' => $newContext->id,
+                    ],
+                    [
+                        'added_by' => $addedBy,
+                    ]
+                );
             }
         }
     }

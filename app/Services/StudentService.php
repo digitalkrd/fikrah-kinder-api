@@ -584,10 +584,14 @@ class StudentService
         bool $onlyFailedSubjects = false,
         float $passingMark = 50.0
     ): void {
+        \Log::info("DUPLICATION START: Old Sem: {$oldSemesterId}, New Sem: {$newSemesterId}, Dept: {$departmentId}, Only Failed: " . ($onlyFailedSubjects ? 'YES' : 'NO') . ", Pass Mark: {$passingMark}");
+
         $oldAcademicContexts = AcademicContext::query()
             ->where('semester_id', $oldSemesterId)
             ->when($departmentId, fn($q) => $q->where('department_id', $departmentId))
             ->get();
+
+        \Log::info("TOTAL CONTEXTS FOUND: " . $oldAcademicContexts->count());
 
         foreach ($oldAcademicContexts as $oldContext) {
             // 1. Find or create new AcademicContext
@@ -603,14 +607,14 @@ class StudentService
 
             // 2. Duplicate Student Assignments
             $studentAssignments = StudentClassSubject::where('academic_context_id', $oldContext->id)->get();
-
-            // Pre-fetch all activities for this context once
             $activities = Activity::where('academic_context_id', $oldContext->id)->get();
+
+            \Log::info("Processing Context {$oldContext->id} (Sub: {$oldContext->subject_id}). Students Found: " . $studentAssignments->count() . ". Activities Found: " . $activities->count());
 
             foreach ($studentAssignments as $assignment) {
                 if ($onlyFailedSubjects) {
-                    // If no activities are defined, we cannot determine failure, so skip duplication
                     if ($activities->isEmpty()) {
+                        \Log::info("--- Skipping Student {$assignment->student_id}: No activities defined for context {$oldContext->id}");
                         continue;
                     }
 
@@ -622,7 +626,6 @@ class StudentService
 
                     $totalMark = $studentMarks->sum('mark');
 
-                    // Check if any main mark activity is missing or null for this student
                     $hasMissingMainMark = $activities->where('is_main_mark', true)
                         ->filter(function ($activity) use ($studentMarks) {
                             $markRecord = $studentMarks->firstWhere('activity_id', $activity->id);
@@ -630,11 +633,15 @@ class StudentService
                         })
                         ->count() > 0;
 
+                    \Log::info("--- Evaluate Student {$assignment->student_id}: Total Mark: {$totalMark}, Min Mark: {$passingMark}, Has Null Main: " . ($hasMissingMainMark ? 'YES' : 'NO'));
+
                     if ($totalMark >= $passingMark && !$hasMissingMainMark) {
-                        continue; // Student passed, skip this subject duplication
+                        \Log::info("--- SKIPPING Student {$assignment->student_id}: Pass condition met.");
+                        continue;
                     }
                 }
 
+                \Log::info("+++ ASSIGNING Student {$assignment->student_id} to New Context {$newContext->id}");
                 StudentClassSubject::updateOrCreate(
                     [
                         'student_id' => $assignment->student_id,
@@ -660,5 +667,6 @@ class StudentService
                 );
             }
         }
+        \Log::info("DUPLICATION END");
     }
 }

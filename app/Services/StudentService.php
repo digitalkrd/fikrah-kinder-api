@@ -609,7 +609,14 @@ class StudentService
 
             foreach ($studentAssignments as $assignment) {
                 if ($onlyFailedSubjects) {
+                    // If no activities are defined, we cannot determine failure, so skip duplication
+                    if ($activities->isEmpty()) {
+                        continue;
+                    }
+
                     $studentMarks = StudentActivity::where('student_id', $assignment->student_id)
+                        ->where('subject_id', $oldContext->subject_id)
+                        ->where('school_class_id', $oldContext->school_class_id)
                         ->whereIn('activity_id', $activities->pluck('id'))
                         ->get();
 

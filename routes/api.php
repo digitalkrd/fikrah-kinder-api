@@ -263,8 +263,8 @@ Route::middleware(['locale'])->group(function () {
             Route::post('/', 'store')->middleware('hasPermission:add student');
             Route::get('{id}', 'show')->middleware('hasPermission:view student');
             Route::post('update-status', 'updateStatus')->middleware('hasPermission:edit student');
-            Route::post('{id}', 'update')->middleware('hasPermission:edit student');
             Route::post('duplicate-semester-subjects', 'duplicateSemesterSubjects')->middleware('hasPermission:assign student subject');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit student');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete student');
         });
 

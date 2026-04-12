@@ -196,16 +196,23 @@ class StudentActivityController extends Controller
                     });
                 },
             ])
+            ->whereHas('classSubjects', function ($query) use ($userSchoolId, $data) {
+                $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                    $q->where('school_id', $userSchoolId)
+                        ->where('subject_id', $data['subject_id'])
+                        ->where('semester_id', $data['semester_id']);
+                });
+            })
             ->where('current_school_class_id', $data['school_class_id'])
             ->where('current_section_id', $data['section_id'])
             ->where('department_id', $data['department_id'])
             ->orderBy('full_name->ckb', 'asc')
             ->get();
 
-        return ApiResponseService::success([
-            'student' => $students,
-            'data' => $data
-        ], 'Student with activities fetched successfully!');
+        // return ApiResponseService::success([
+        //     'student' => $students,
+        //     'data' => $data
+        // ], 'Student with activities fetched successfully!');
 
 
         $activities = Activity::whereIn('id', $data['activity_ids'])->get();

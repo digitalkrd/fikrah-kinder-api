@@ -173,6 +173,7 @@ class StudentActivityController extends Controller
             'school_class_id' => 'required|exists:school_classes,id',
             'section_id' => 'required|exists:sections,id',
             'department_id' => 'required|exists:departments,id',
+            'semester_id' => 'required|exists:semesters,id',
         ]);
 
         if ($validator->fails()) {
@@ -190,7 +191,8 @@ class StudentActivityController extends Controller
                 'classSubjects' => function ($query) use ($userSchoolId, $data) {
                     $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
                         $q->where('school_id', $userSchoolId)
-                            ->where('subject_id', $data['subject_id']);
+                            ->where('subject_id', $data['subject_id'])
+                            ->where('semester_id', $data['semester_id']);
                     });
                 },
             ])

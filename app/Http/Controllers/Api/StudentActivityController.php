@@ -233,7 +233,7 @@ class StudentActivityController extends Controller
             ];
         });
 
-        return ApiResponseService::success($result, 'Student with activities fetched successfully');
+        return ApiResponseService::success($result, 'Student with activities fetched successfully!');
     }
 
     public function bulkUpsertStudentActivities(Request $request)

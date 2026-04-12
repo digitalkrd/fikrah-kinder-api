@@ -202,6 +202,12 @@ class StudentActivityController extends Controller
             ->orderBy('full_name->ckb', 'asc')
             ->get();
 
+        return ApiResponseService::success([
+            'student' => $students,
+            'data' => $data
+        ], 'Student with activities fetched successfully!');
+
+
         $activities = Activity::whereIn('id', $data['activity_ids'])->get();
 
         $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))

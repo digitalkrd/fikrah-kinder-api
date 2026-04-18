@@ -493,7 +493,7 @@ class StudentController extends Controller
             if (!empty($data['password'])) {
                 $userData['password'] = Hash::make($data['password']);
                 $userData['plain_password'] = $data['password'];
-                $userData['code'] = $data['student_code'];
+                //$userData['code'] = $data['student_code'];
             }
 
             $user->update($userData);

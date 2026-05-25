@@ -498,6 +498,9 @@ class StudentController extends Controller
 
             $user->update($userData);
 
+            // Capture whether it changed inside the transaction block
+            $passwordWasChanged = $user->wasChanged('password');
+
             $attachments = $data['attachments'] ?? [];
             $existingFiles = $student?->attachments->pluck('file_path')->toArray();
             $certificateAttachment = $data['certificate_attachment'] ?? null;
@@ -686,6 +689,11 @@ class StudentController extends Controller
             }
 
             DB::commit();
+
+            // ONLY delete the tokens out here after a successful DB commit!
+            if ($passwordWasChanged) {
+                $user->tokens()->delete();
+            }
 
             $newData = $updatedStudent->toArray();
             $newData['tuition_fee'] = $tuitionFee;

@@ -781,11 +781,15 @@ class StaffController extends Controller
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
-            $userData['plain_password'] =$data['password'];
+            $userData['plain_password'] = $data['password'];
         }
 
         if (!empty($userData)) {
             $user->update($userData);
+        }
+
+        if ($user->wasChanged('password')) {
+            $user->tokens()->delete();
         }
 
         $attachments = $data['attachments'] ?? [];

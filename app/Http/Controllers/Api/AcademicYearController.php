@@ -2,20 +2,17 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Models\Staff;
-use App\Models\Setting;
 use App\Enums\StatusEnum;
-use App\Rules\UniqueRule;
-use App\Models\Department;
-use App\Models\AcademicYear;
-use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
-use Illuminate\Validation\Rule;
-use Illuminate\Support\Facades\DB;
-use App\Jobs\updateAcademicYearJob;
 use App\Http\Controllers\Controller;
-use App\Jobs\updateAcademicYearData;
+use App\Models\AcademicYear;
+use App\Models\Department;
+use App\Models\Setting;
+use App\Models\Staff;
+use App\Rules\UniqueRule;
 use App\Services\ApiResponseService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 
 class AcademicYearController extends Controller
@@ -34,8 +31,7 @@ class AcademicYearController extends Controller
         $academicYears = AcademicYear::query()
             ->when(
                 $search,
-                fn($q) =>
-                $q->where(function ($query) use ($search) {
+                fn ($q) => $q->where(function ($query) use ($search) {
                     $query->where('id', 'like', "%$search%")
                         ->orWhere('title', 'like', "%$search%");
                 })
@@ -59,7 +55,7 @@ class AcademicYearController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $academicYears = AcademicYear::query()
-            //->with(['status:id,name'])
+            // ->with(['status:id,name'])
             ->select('id', 'title', 'start_date', 'end_date', 'status_id')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
@@ -68,11 +64,12 @@ class AcademicYearController extends Controller
                     $query->whereIn('school_id', $schoolId);
                 }
             })
-            //->where('status_id', StatusEnum::ACTIVE->value)
+            // ->where('status_id', StatusEnum::ACTIVE->value)
             ->orderBy('sort')
             ->get()
             ->map(function ($academicYear) {
                 $academicYear->is_active = $academicYear->status_id == StatusEnum::ACTIVE->value;
+
                 return $academicYear;
             });
 
@@ -174,68 +171,48 @@ class AcademicYearController extends Controller
         }
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
-        [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
+        $allowedSchoolIds = $isStudent ? [$schoolId] : (array) $schoolId;
 
-        $statusId = $request->status_id;
-        $academicYearId = $request->academic_year_id;
+        return DB::transaction(function () use ($request, $allowedSchoolIds) {
+            // Resolve the authorized year before changing any records.
+            $academicYear = AcademicYear::query()
+                ->whereIn('school_id', $allowedSchoolIds)
+                ->whereKey($request->academic_year_id)
+                ->lockForUpdate()->first();
 
-        if ($statusId == StatusEnum::ACTIVE->value) {
-            AcademicYear::query()
-                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
-                    if ($isStudent) {
-                        $query->where('school_id', $schoolId);
-                    } else {
-                        $query->whereIn('school_id', $schoolId);
-                    }
-                })
-                ->where('id', '!=', $academicYearId)
-                ->update(['status_id' => StatusEnum::INACTIVE->value]);
+            if (! $academicYear) {
+                return ApiResponseService::error(null, 'Academic year not found for your school', 404);
+            }
 
-            Department::query()
-                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
-                    if ($isStudent) {
-                        $query->where('school_id', $schoolId);
-                    } else {
-                        $query->whereIn('school_id', $schoolId);
-                    }
-                })
-                ->update(['academic_year_id' => $academicYearId]);
+            $statusId = (int) $request->status_id;
+            $schoolId = $academicYear->school_id;
+            if ($statusId === StatusEnum::ACTIVE->value
+                && $academicYear->status_id != StatusEnum::ACTIVE->value) {
+                AcademicYear::where('school_id', $schoolId)
+                    ->where('id', '!=', $academicYear->id)
+                    ->update(['status_id' => StatusEnum::INACTIVE->value]);
 
-            $leaveBalance = Setting::where('key', 'leave_request_balance')
-                ->where('school_id', $currentSchoolId)
-                ->value('value') ?? 0;
+                Department::where('school_id', $schoolId)
+                    ->update(['academic_year_id' => $academicYear->id]);
 
-            Staff::query()
-                ->excludeSuperAdmin()
-                ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
-                    if ($isStudent) {
-                        $query->whereHas('schools', fn($q) => $q->where('schools.id', $schoolId));
-                    } else {
-                        $query->whereHas('schools', fn($q) => $q->whereIn('schools.id', $schoolId));
-                    }
-                })
-                ->update([
-                    'leave_request_balance' => $leaveBalance,
-                    'remaining_leave_request_balance' => DB::raw("remaining_leave_request_balance + {$leaveBalance}"),
-                ]);
+                $leaveBalance = Setting::where('key', 'leave_request_balance')
+                    ->where('school_id', $schoolId)->value('value') ?? 0;
 
-            //updateAcademicYearJob::dispatch($user);
-        }
+                Staff::query()->excludeSuperAdmin()
+                    ->whereHas('schools', fn ($query) => $query->where('schools.id', $schoolId))
+                    ->update([
+                        'leave_request_balance' => $leaveBalance,
+                        'remaining_leave_request_balance' => DB::raw('remaining_leave_request_balance + '.(float) $leaveBalance),
+                    ]);
 
-        $academicYear = AcademicYear::query()
-            ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
-                if ($isStudent) {
-                    $query->where('school_id', $schoolId);
-                } else {
-                    $query->whereIn('school_id', $schoolId);
-                }
-            })
-            ->find($academicYearId);
-        $academicYear->update(['status_id' => $statusId]);
+                // Rollover is dispatched separately after activation is verified.
+            }
 
-        return ApiResponseService::success($academicYear, 'Academic year status updated successfully');
+            $academicYear->update(['status_id' => $statusId]);
+
+            return ApiResponseService::success($academicYear, 'Academic year status updated successfully');
+        });
     }
-
 
     /**
      * Remove the specified resource from storage.

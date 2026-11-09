@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\StudentHistoryScope;
+
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
@@ -29,6 +31,7 @@ class StudentActivityController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
             'department_id'    => 'nullable|exists:departments,id',
             'student_ids'      => 'nullable|array',
             'student_ids.*'    => 'integer|exists:students,id',
@@ -76,17 +79,8 @@ class StudentActivityController extends Controller
                         ->orWhere('mark', 'like', "%$search%");
                 });
             })
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user, 'activity.academicContext'))
+            ->when(!empty($filters['academic_year_id']), fn ($query) => $query->whereHas('activity.academicContext', fn ($context) => $context->where('academic_year_id', $filters['academic_year_id'])))
             ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
                 $query->whereHas('activity.academicContext', function ($q) use ($filters) {
                     $q->where('semester_id', $filters['semester_id']);
@@ -449,17 +443,7 @@ class StudentActivityController extends Controller
                 'schoolClass:id,name',
                 'addedBy:id,name'
             ])
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('activity.academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user, 'activity.academicContext'))
             ->findOrFail($id);
 
         return ApiResponseService::success($activity, 'Student Activity retrieved successfully');
@@ -502,9 +486,8 @@ class StudentActivityController extends Controller
 
         $data = $validator->validated();
 
-        // Automatically fetch updated school_class_id from student.current_school_class_id
-        $student = Student::findOrFail($data['student_id']);
-        $data['school_class_id'] = $student->current_school_class_id;
+        // Editing an old mark must preserve the class in which it was earned.
+        $data['school_class_id'] = $studentActivity->school_class_id;
 
         if (!is_null($data['mark'])) {
             $activity = Activity::find($data['activity_id']);

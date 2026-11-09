@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\StudentHistoryScope;
+
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Student;
@@ -23,6 +25,7 @@ class StudentAssessmentController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
@@ -59,17 +62,8 @@ class StudentAssessmentController extends Controller
                     //->orWhereHas('assessmentDetails.subject', fn($q3) => $q3->where('name', 'like', "%$search%"));
                 });
             })
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user))
+            ->when(!empty($filters['academic_year_id']), fn ($query) => $query->whereHas('academicContext', fn ($context) => $context->where('academic_year_id', $filters['academic_year_id'])))
             ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
                 $query->whereHas('academicContext', function ($q) use ($filters) {
                     $q->where('semester_id', $filters['semester_id']);
@@ -94,6 +88,7 @@ class StudentAssessmentController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
             'start_date' => 'nullable|date',
             'end_date' => 'nullable|date|after_or_equal:start_date',
         ]);
@@ -108,17 +103,16 @@ class StudentAssessmentController extends Controller
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
 
-        $student = Student::query()
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
+        $visibleHistory = StudentHistoryScope::apply(StudentAssessment::query(), $user)->select('student_id');
+        $student = Student::whereIn('school_id', (array) $schoolId)
+            ->where(function ($query) use ($isStudent, $departmentId, $user, $visibleHistory) {
                 if ($isStudent) {
-                    $query->where('department_id', $departmentId)
-                        ->where('school_id', $schoolId);
+                    $query->whereKey($user->student?->id ?? 0);
                 } else {
-                    $query->whereIn('department_id', $departmentId)
-                        ->whereIn('school_id', $schoolId);
+                    $query->whereIn('department_id', (array) $departmentId)
+                        ->orWhereIn('id', $visibleHistory);
                 }
-            })
-            ->findOrFail($id);
+            })->findOrFail($id);
 
         $assessments = StudentAssessment::query()
             ->with([
@@ -131,17 +125,8 @@ class StudentAssessmentController extends Controller
                 'addedBy:id,name',
                 'assessmentDetails.subject:id,name'
             ])
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user))
+            ->when(!empty($filters['academic_year_id']), fn ($query) => $query->whereHas('academicContext', fn ($context) => $context->where('academic_year_id', $filters['academic_year_id'])))
             ->when(!empty($filters['semester_id']), function ($query) use ($filters) {
                 $query->whereHas('academicContext', function ($q) use ($filters) {
                     $q->where('semester_id', $filters['semester_id']);

@@ -200,20 +200,26 @@ class StudentService
             'classSubjects.academicContext.subject:id,name,credit',
         ])->findOrFail($studentId);
 
-        $departmentId = $student->department_id;
         $schoolId = $student->school_id;
         $academicYearId = !empty($filters['academic_year_id']) ? $filters['academic_year_id'] : $student->department?->academic_year_id;
-        $currentSchoolClassId = $student->current_school_class_id;
-        $currentSectionId = $student->current_section_id;
 
-        // Get subject IDs from academic context
-        $subjects = $student->classSubjects
-            ->pluck('academicContext.subject')
-            ->filter()
-            ->unique('id')
-            ->values();
-
+        // Use the selected year's saved enrollment, not the student's current class/department.
+        $contexts = $student->classSubjects->pluck('academicContext')->filter()
+            ->filter(function ($context) use ($academicYearId, $schoolId, $filters) {
+                if ($context->academic_year_id != $academicYearId || $context->school_id != $schoolId) {
+                    return false;
+                }
+                foreach (['department_id', 'school_class_id', 'section_id', 'semester_id'] as $filter) {
+                    if (!empty($filters[$filter]) && $context->{$filter} != $filters[$filter]) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        $subjects = $contexts->pluck('subject')->filter()->unique('id')->values();
         $subjectIds = $subjects->pluck('id');
+        $departmentIds = $contexts->pluck('department_id')->unique();
+        $classIds = $contexts->pluck('school_class_id')->filter()->unique();
 
         $schoolTypeId = School::where('id', $schoolId)->value('school_type_id');
         $isBologna = $schoolTypeId === SchoolTypeEnum::BOLOGNA->value;
@@ -227,35 +233,18 @@ class StudentService
                 'activity.academicContext.semester:id,name,is_second_trial'
             ])
             ->where('student_id', $student->id)
-            ->where('school_class_id', $currentSchoolClassId)
+            ->whereIn('school_class_id', $classIds)
             ->whereIn('subject_id', $subjectIds)
             ->whereHas('activity', function ($q) {
                 $q->where('is_hidden', 0);
             })
-            ->when($departmentId, fn($q) => $q->whereHas(
-                'activity.academicContext',
-                fn($q) =>
-                $q->where('department_id', $departmentId)
-                    ->where('school_id', $schoolId)
-                    ->where('academic_year_id', $academicYearId)
-                    // ->where('school_class_id', $currentSchoolClassId)
-                    //->where('section_id', $currentSectionId)
-                    // ->whereIn('subject_id', $subjectIds)
-                    ->when(
-                        !empty($filters['semester_id']),
-                        fn($q) =>
-                        $q->where('semester_id', $filters['semester_id'])
-                    )
-            ))
-            // ->when(
-            //     !empty($filters['semester_id']),
-            //     fn($q) =>
-            //     $q->whereHas(
-            //         'activity.academicContext',
-            //         fn($q) =>
-            //         $q->where('semester_id', $filters['semester_id'])
-            //     )
-            // )
+            // Activity definitions may be shared across classes/subjects. The student's
+            // mark row carries the actual class and subject; use its saved enrollment.
+            ->whereHas('activity.academicContext', fn ($query) => $query
+                ->where('school_id', $schoolId)
+                ->where('academic_year_id', $academicYearId)
+                ->whereIn('department_id', $departmentIds)
+                ->when(!empty($filters['semester_id']), fn ($q) => $q->where('semester_id', $filters['semester_id'])))
             ->get();
 
         $result = [];
@@ -372,70 +361,65 @@ class StudentService
     }
 
 
-    public function getDebtAndCreditBalance(Student $student)
+    public function getDebtAndCreditBalance(Student $student, bool $includePreviousYears = false)
     {
-        $departmentId = $student->department_id;
-        $schoolId = $student->school_id;
-        $academicYearId = $student?->department?->academic_year_id;
-
-        $transactions = StudentFeeTransaction::with([
-            'student:id,full_name,current_school_class_id,current_section_id',
-            'student.schoolClass:id,name',
-            'student.section:id,name',
-            'discount:id,amount,type',
-            'academicContext:id,department_id,semester_id',
-        ])
+        $transactions = StudentFeeTransaction::with(['discount:id,amount,type', 'academicContext:id,academic_year_id'])
             ->where('student_id', $student->id)
-            ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId, $academicYearId) {
-                $query->whereHas('academicContext', function ($q) use ($departmentId, $schoolId, $academicYearId) {
-                    $q->where('department_id', $departmentId)
-                        ->where('school_id', $schoolId)
-                        ->where('academic_year_id', $academicYearId);
-                });
-            })
-            ->get();
-
-        $totalDebt = $transactions->sum('debt_amount');
-        $totalCredit = $transactions->sum('credit_amount');
-
-        $totalGovDiscount = 0;
-        $totalRegularDiscount = 0;
-        $totalPersonalAmountDiscount = 0;
-        $studyFeeDebt = optional($transactions->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
-
-        foreach ($transactions as $item) {
-            //$debt = $item->debt_amount;
-            $debt = $studyFeeDebt;
-
-            if (!empty($item->zindany_syase_discount_percentage)) {
-                $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);
-                continue;
-            }
-
-            if (!empty($item->shahidana_discount_percentage)) {
-                $totalGovDiscount += $debt * ($item->shahidana_discount_percentage / 100);
-                continue;
-            }
-
-            if (!empty($item->government_discount_percentage)) {
-                $totalGovDiscount += $debt * ($item->government_discount_percentage / 100);
-            }
-
-            if ($item->discount) {
-                $discount = $item->discount;
-                $totalRegularDiscount += $discount->type === 'fixed'
-                    ? $discount->amount
-                    : ($debt * ($discount->amount / 100));
-            }
-
-            $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
-        }
-
-        $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+            ->whereHas('academicContext', function ($query) use ($student, $includePreviousYears) {
+                $query->where('school_id', $student->school_id);
+                if (!$includePreviousYears) {
+                    $query->where('department_id', $student->department_id)
+                        ->where('academic_year_id', $student->department?->academic_year_id);
+                }
+            })->get();
+        $summary = $this->summarizeFeeTransactions($transactions);
 
         return [
-            'debt_after_all_discounts' => $debtAfterAllDiscounts,
+            'debt_after_all_discounts' => $summary['total_debt_after_all_discounts'],
+            'total_credit' => $summary['total_credit'],
+        ];
+    }
+
+    public function summarizeFeeTransactions(\Illuminate\Support\Collection $transactions): array
+    {
+        $totalDebt = $transactions->sum('debt_amount');
+        $totalCredit = $transactions->sum('credit_amount');
+        $governmentDiscount = $regularDiscount = $personalDiscount = 0;
+
+        // Never apply one student's/year's tuition to another student's/year's discount.
+        foreach ($transactions->groupBy(fn ($item) => $item->student_id.'-'.$item->academicContext?->academic_year_id) as $yearItems) {
+            $tuition = $yearItems->where('fee_type_id', FeeTypeEnum::STUDYFEE->value)->sum('debt_amount');
+            foreach ($yearItems as $item) {
+                if (!empty($item->zindany_syase_discount_percentage)) {
+                    $governmentDiscount += $tuition * $item->zindany_syase_discount_percentage / 100;
+                    continue;
+                }
+                if (!empty($item->shahidana_discount_percentage)) {
+                    $governmentDiscount += $tuition * $item->shahidana_discount_percentage / 100;
+                    continue;
+                }
+                $governmentDiscount += $tuition * ($item->government_discount_percentage ?? 0) / 100;
+                if ($item->discount) {
+                    $regularDiscount += $item->discount->type === 'fixed'
+                        ? $item->discount->amount
+                        : $tuition * $item->discount->amount / 100;
+                }
+                $personalDiscount += $item->personal_discount_amount ?? 0;
+            }
+        }
+        $netDebt = $totalDebt - $governmentDiscount - $regularDiscount - $personalDiscount;
+
+        return [
+            'total_debt_before_any_discount' => $totalDebt,
+            'total_regular_discount' => $regularDiscount,
+            'government_discount' => $governmentDiscount,
+            'personal_amount_discount' => $personalDiscount,
+            'total_debt_after_regular_discount' => $totalDebt - $regularDiscount,
+            'total_debt_after_gov_discount' => $totalDebt - $governmentDiscount,
+            'total_debt_after_personal_amount_discount' => $totalDebt - $personalDiscount,
+            'total_debt_after_all_discounts' => $netDebt,
             'total_credit' => $totalCredit,
+            'remaining_balance' => $totalCredit - $netDebt,
         ];
     }
 

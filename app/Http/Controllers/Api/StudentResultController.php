@@ -32,11 +32,15 @@ class StudentResultController extends Controller
         $filters = $validator->validated();
         $filteredStudentIds = $filters['student_ids'] ?? null;
         $department = Department::findOrFail($filters['department_id']);
+        $filters['academic_year_id'] = $filters['academic_year_id'] ?? $department->academic_year_id;
 
         $students = Student::query()
-            ->where('current_school_class_id', $filters['school_class_id'])
-            ->where('current_section_id', $filters['section_id'])
-            ->where('department_id', $filters['department_id'])
+            ->whereHas('classSubjects.academicContext', fn ($query) => $query
+                ->where('school_id', $department->school_id)
+                ->where('academic_year_id', $filters['academic_year_id'])
+                ->where('department_id', $filters['department_id'])
+                ->where('school_class_id', $filters['school_class_id'])
+                ->where('section_id', $filters['section_id']))
             ->where('school_id', $department->school_id)
             ->when(!empty($filteredStudentIds), fn($q) => $q->whereIn('id', $filteredStudentIds))
             ->select('id', 'full_name')

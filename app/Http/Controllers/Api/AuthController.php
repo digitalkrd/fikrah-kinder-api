@@ -114,84 +114,9 @@ class AuthController extends Controller
             $schoolId = $userDetail?->school_id;
             $isBologna = UtilityHelper::isBolognaStudent($userDetail);
 
-            $transactions = StudentFeeTransaction::query()
-                ->with([
-                    'student:id,full_name,current_school_class_id,current_section_id',
-                    'student.schoolClass:id,name',
-                    'student.section:id,name',
-                    'discount:id,amount,type',
-                    'academicContext:id,department_id,semester_id',
-                    // 'addedBy:id,name',
-                ])
-                ->where('student_id', $userDetail->id)
-                ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                    $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                        if ($isStudent) {
-                            $q->where('department_id', $departmentId)
-                                ->where('school_id', $schoolId);
-                        } else {
-                            $q->whereIn('department_id', $departmentId)
-                                ->whereIn('school_id', $schoolId);
-                        }
-                    });
-                })
-                ->get();
-
-            $totalDebt = $transactions->sum('debt_amount');
-            $totalCredit = $transactions->sum('credit_amount');
-
-            // $totalGovDiscount = $transactions->sum(function ($item) {
-            //     if (!$item->government_discount_percentage) return 0;
-            //     return $item->debt_amount * ($item->government_discount_percentage / 100);
-            // });
-
-            // $totalRegularDiscount = $transactions->sum(function ($item) {
-            //     if (!$item->discount) return 0;
-
-            //     $discount = $item->discount;
-            //     return $discount->type === 'fixed'
-            //         ? $discount->amount
-            //         : ($item->debt_amount * ($discount->amount / 100));
-            // });
-            $totalGovDiscount = 0;
-            $totalRegularDiscount = 0;
-            $totalPersonalAmountDiscount = 0;
-            $studyFeeDebt = optional($transactions->firstWhere('fee_type_id', FeeTypeEnum::STUDYFEE->value))->debt_amount ?? 0;
-
-            foreach ($transactions as $item) {
-                //$debt = $item->debt_amount;
-                $debt = $studyFeeDebt;
-
-                // Zindany Syase discount takes full priority
-                if (!empty($item->zindany_syase_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->zindany_syase_discount_percentage / 100);
-                    continue; // skip regular discount
-                }
-
-                // Shahidana discount has priority over regular and government
-                if (!empty($item->shahidana_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->shahidana_discount_percentage / 100);
-                    continue; // skip regular discount
-                }
-
-                // Fallback to government discount if available
-                if (!empty($item->government_discount_percentage)) {
-                    $totalGovDiscount += $debt * ($item->government_discount_percentage / 100);
-                }
-
-                // Include regular discount
-                if ($item->discount) {
-                    $discount = $item->discount;
-                    $totalRegularDiscount += $discount->type === 'fixed'
-                        ? $discount->amount
-                        : ($debt * ($discount->amount / 100));
-                }
-
-                // Personal fixed amount discount (nullable)
-                $totalPersonalAmountDiscount += $item->personal_discount_amount ?? 0;
-            }
-
-            $debtAfterAllDiscounts = $totalDebt - $totalGovDiscount - $totalRegularDiscount - $totalPersonalAmountDiscount;
+            $balance = app(StudentService::class)->getDebtAndCreditBalance($userDetail, true);
+            $totalCredit = $balance['total_credit'];
+            $debtAfterAllDiscounts = $balance['debt_after_all_discounts'];
             $remainingBalance = $totalCredit - $debtAfterAllDiscounts;
 
             $actualPaidPercentage = $debtAfterAllDiscounts > 0

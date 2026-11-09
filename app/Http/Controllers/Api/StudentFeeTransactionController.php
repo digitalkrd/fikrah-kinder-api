@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\StudentHistoryScope;
+
 use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\RoleEnum;
@@ -25,6 +27,7 @@ class StudentFeeTransactionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'semester_id' => 'nullable|exists:semesters,id',
+            'academic_year_id' => 'nullable|exists:academic_years,id',
             'department_id' => 'nullable|exists:departments,id',
             'start_date' => 'required|date',
             'end_date' => 'required|date|after_or_equal:start_date',
@@ -49,6 +52,9 @@ class StudentFeeTransactionController extends Controller
                 'student:id,full_name,current_school_class_id,current_section_id',
                 'student.schoolClass:id,name',
                 'student.section:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.academicYear:id,title',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',
@@ -63,17 +69,8 @@ class StudentFeeTransactionController extends Controller
                         ->orWhere('id', 'like', "%$search%");
                 })
             )
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user))
+            ->when(!empty($filters['academic_year_id']), fn ($query) => $query->whereHas('academicContext', fn ($context) => $context->where('academic_year_id', $filters['academic_year_id'])))
             ->whereBetween('date', [
                 Carbon::parse($filters['start_date'])->startOfDay(),
                 Carbon::parse($filters['end_date'])->endOfDay(),
@@ -248,23 +245,16 @@ class StudentFeeTransactionController extends Controller
                 'student:id,full_name,is_zindany_syase,is_shahidana,has_clothing,has_student_identity,has_first_semester_food,has_second_semester_food,has_book,current_school_class_id,current_section_id',
                 'student.schoolClass:id,name',
                 'student.section:id,name',
+                'academicContext.schoolClass:id,name',
+                'academicContext.section:id,name',
+                'academicContext.academicYear:id,title',
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
                 'addedBy:id,name',
                 'feeType:id,name',
                 'discount:id,title'
             ])
-            ->when($departmentId && $schoolId, function ($query) use ($isStudent, $departmentId, $schoolId) {
-                $query->whereHas('academicContext', function ($q) use ($isStudent, $departmentId, $schoolId) {
-                    if ($isStudent) {
-                        $q->where('department_id', $departmentId)
-                            ->where('school_id', $schoolId);
-                    } else {
-                        $q->whereIn('department_id', $departmentId)
-                            ->whereIn('school_id', $schoolId);
-                    }
-                });
-            })
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $user))
             ->findOrFail($id);
 
         return ApiResponseService::success($transaction, 'Student fee transaction retrieved successfully');

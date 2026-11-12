@@ -21,7 +21,7 @@ class HistoricalStudentResultsTest extends TestCase
             'sections (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT)',
             'schools (id INTEGER PRIMARY KEY, name TEXT, school_type_id INTEGER, deleted_at TEXT)',
             'departments (id INTEGER PRIMARY KEY, name TEXT, school_id INTEGER, academic_year_id INTEGER, deleted_at TEXT)',
-            'academic_years (id INTEGER PRIMARY KEY, title TEXT, deleted_at TEXT)',
+            'academic_years (id INTEGER PRIMARY KEY, title TEXT, school_id INTEGER, status_id INTEGER, deleted_at TEXT)',
             'academic_contexts (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, academic_year_id INTEGER, school_class_id INTEGER, section_id INTEGER, semester_id INTEGER, subject_id INTEGER)',
             'student_class_subjects (id INTEGER PRIMARY KEY, student_id INTEGER, academic_context_id INTEGER, deleted_at TEXT)',
             'subjects (id INTEGER PRIMARY KEY, name TEXT, credit INTEGER, deleted_at TEXT)',
@@ -32,7 +32,7 @@ class HistoricalStudentResultsTest extends TestCase
             DB::statement('CREATE TABLE '.$table);
         }
         DB::table('schools')->insert(['id' => 4, 'name' => 'School', 'school_type_id' => 2]);
-        DB::table('academic_years')->insert([['id' => 10], ['id' => 11]]);
+        DB::table('academic_years')->insert([['id' => 10, 'school_id' => 4, 'status_id' => 2], ['id' => 11, 'school_id' => 4, 'status_id' => 1]]);
         foreach ([2, 3] as $id) {
             DB::table('school_classes')->insert(['id' => $id, 'name' => 'Class '.$id]);
             DB::table('sections')->insert(['id' => $id, 'name' => 'Section '.$id]);
@@ -211,6 +211,14 @@ class HistoricalStudentResultsTest extends TestCase
         $this->assertEquals(1, $result[0]['academic_context_id']);
     }
 
+    public function test_per_student_assessment_list_defaults_to_active_year(): void
+    {
+        $user = $this->setupHistoryWorkflows();
+        $result = (new \App\Http\Controllers\Api\StudentAssessmentController)->getPerStudentData($this->historyRequest([], $user), '1')->getData(true)['data'];
+        $this->assertCount(1, $result);
+        $this->assertEquals(2, $result[0]['academic_context_id']);
+    }
+
     public function test_staff_history_scope_keeps_department_permissions_and_old_student_lookup(): void
     {
         $this->setupHistoryWorkflows();
@@ -221,7 +229,7 @@ class HistoricalStudentResultsTest extends TestCase
         $records = \App\Helpers\StudentHistoryScope::apply(\App\Models\StudentAssessment::query(), $user)->get();
         $this->assertCount(2, $records);
         $this->assertEquals([1], $records->pluck('academic_context_id')->unique()->values()->all());
-        $result = (new \App\Http\Controllers\Api\StudentAssessmentController)->getPerStudentData($this->historyRequest([], $user), '1')->getData(true)['data'];
+        $result = (new \App\Http\Controllers\Api\StudentAssessmentController)->getPerStudentData($this->historyRequest(['academic_year_id' => 10], $user), '1')->getData(true)['data'];
         $this->assertCount(1, $result);
         $this->assertEquals(1, $result[0]['academic_context_id']);
     }

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\Staff;
 use App\Enums\RoleEnum;
 use App\Models\Student;
@@ -23,6 +25,8 @@ class NotificationController extends Controller
      */
     public function index(Request $request)
     {
+        $filters = $request->validate(['academic_year_id' => 'nullable|integer|exists:academic_years,id']);
+
         $perPage = $request->get('per_page', 10);
         $search = $request->get('search');
         $user = $request->user();
@@ -30,6 +34,7 @@ class NotificationController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $notifications = Notification::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', true, (array) $schoolId))
             ->with(['addedBy:id,name', 'academicContext:id,school_id,department_id'])
             ->when($search, function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
@@ -61,6 +66,8 @@ class NotificationController extends Controller
 
     public function getNotificationList(Request $request)
     {
+        $filters = $request->validate(['academic_year_id' => 'nullable|integer|exists:academic_years,id']);
+
         $user = $request->user();
         $isStudent = UtilityHelper::isStudent($user);
         $isTeacher = UtilityHelper::isTeacher($user);
@@ -68,14 +75,18 @@ class NotificationController extends Controller
         if ($isStudent) {
             $schoolId = (int) $user->student?->school_id;
             $departmentId = (int) $user->student?->department_id;
-            $classSubjects = $user->student?->classSubjects;
+            $classSubjects = $user->student?->classSubjects()
+                ->whereHas('academicContext', fn ($context) => AcademicYearScope::context($context, $filters['academic_year_id'] ?? null))
+                ->with('academicContext')->get();
             $studentId = (int) $user->student?->id;
             $schoolClassId = (int) $user->student?->current_school_class_id;
             $sectionId = (int) $user->student?->current_section_id;
         } else {
             $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
             $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $classSubjects = $user->staff?->classSubjects;
+            $classSubjects = $user->staff?->classSubjects()
+                ->whereHas('academicContext', fn ($context) => AcademicYearScope::context($context, $filters['academic_year_id'] ?? null))
+                ->with('academicContext')->get();
             $studentId = null;
             $schoolClassId = $classSubjects?->pluck('academicContext.school_class_id')->filter()->unique()->toArray() ?? [];
             $sectionId = $classSubjects?->pluck('academicContext.section_id')->filter()->unique()->toArray() ?? [];
@@ -84,6 +95,7 @@ class NotificationController extends Controller
         $subjectIds = $classSubjects?->pluck('academicContext.subject_id')->filter()->unique()->toArray() ?? [];
 
         $allNotifications = Notification::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', true, (array) $schoolId))
             ->with(['academicContext', 'addedBy:id,name'])
             ->when($isStudent, fn($q) => $q->where('is_for_staff', 0))
             ->when(!$isStudent, fn($q) => $q->where('is_for_student', 0))

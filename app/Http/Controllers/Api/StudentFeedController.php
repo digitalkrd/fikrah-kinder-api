@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use Carbon\Carbon;
 use App\Models\User;
 use App\Enums\RoleEnum;
@@ -69,6 +71,7 @@ class StudentFeedController extends Controller
             'status:id,name',
             'attachments',
             'classSubjects.academicContext' => function ($q) use ($isStudent, $departmentId, $schoolId, $filters, $user) {
+                AcademicYearScope::context($q);
                 $q->with([
                     'subject:id,name',
                     'schoolClass:id,name',
@@ -161,6 +164,7 @@ class StudentFeedController extends Controller
     private function getHomework($filters, $isStudent, $departmentId, $schoolId, $student, $subjectIds)
     {
         $homeworks = Homework::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
             ->with([
                 'academicContext.semester:id,name',
                 'academicContext.department:id,name',
@@ -243,6 +247,7 @@ class StudentFeedController extends Controller
     private function getAttendance($filters, $isStudent, $departmentId, $schoolId, $student, $subjectIds)
     {
         $attendances = Attendance::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
             ->with([
                 'academicContext.semester:id,name',
                 'academicContext.department:id,name',

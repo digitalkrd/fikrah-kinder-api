@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Enums\DiscountEnum;
 use App\Enums\FeeTypeEnum;
 use App\Enums\RoleEnum;
@@ -399,6 +401,8 @@ class StudentController extends Controller
      */
     public function show(Request $request, string $id)
     {
+        $yearFilters = $request->validate(['academic_year_id' => 'nullable|integer|exists:academic_years,id']);
+
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = $this->getStudentFilters($user);
         $isStaffAdmin = false;
@@ -417,7 +421,8 @@ class StudentController extends Controller
                 'department:id,name',
                 'addedBy:id,name',
                 'status:id,name',
-                'classSubjects' => function ($query) use ($schoolId) {
+                'classSubjects' => function ($query) use ($schoolId, $yearFilters) {
+                    AcademicYearScope::apply($query, $yearFilters['academic_year_id'] ?? null);
                     $query->whereHas('academicContext', function ($q) use ($schoolId) {
                         $q->where('school_id', $schoolId);
                     });

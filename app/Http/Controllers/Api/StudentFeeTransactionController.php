@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Helpers\StudentHistoryScope;
 
 use Carbon\Carbon;
@@ -157,6 +159,7 @@ class StudentFeeTransactionController extends Controller
 
         if ($data['fee_type_id'] == FeeTypeEnum::STUDYFEE->value) {
             $discounts = Discount::query()
+                ->tap(fn ($query) => AcademicYearScope::apply($query, $academicContext->academic_year_id))
                 ->with([
                     'academicContext',
                 ])

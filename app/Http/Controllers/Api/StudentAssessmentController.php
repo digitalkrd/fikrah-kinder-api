@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Helpers\StudentHistoryScope;
 
 use App\Models\User;
@@ -44,6 +46,7 @@ class StudentAssessmentController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
 
         $assessments = StudentAssessment::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.school:id,name',
                 'academicContext.department:id,name',
@@ -103,7 +106,8 @@ class StudentAssessmentController extends Controller
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentAssessmentFilters($user);
 
-        $visibleHistory = StudentHistoryScope::apply(StudentAssessment::query(), $user)->select('student_id');
+        $visibleHistory = StudentHistoryScope::apply(StudentAssessment::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId)), $user)->select('student_id');
         $student = Student::whereIn('school_id', (array) $schoolId)
             ->where(function ($query) use ($isStudent, $departmentId, $user, $visibleHistory) {
                 if ($isStudent) {
@@ -115,6 +119,7 @@ class StudentAssessmentController extends Controller
             })->findOrFail($id);
 
         $assessments = StudentAssessment::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.school:id,name',
                 'academicContext.department:id,name',

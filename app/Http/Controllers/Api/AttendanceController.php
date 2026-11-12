@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Helpers\StudentHistoryScope;
 
 use Carbon\Carbon;
@@ -280,6 +282,7 @@ class AttendanceController extends Controller
 
 
         $attendanceQuery = Attendance::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $data['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'student:id,full_name',
                 'academicContext.academicYear:id,title',

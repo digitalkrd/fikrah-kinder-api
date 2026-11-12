@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Models\Staff;
 use App\Models\School;
@@ -136,6 +138,7 @@ class AuthController extends Controller
                 'status:id,name',
                 // 'addedBy:id,name',
                 'classSubjects' => function ($query) use ($schoolId) {
+                    AcademicYearScope::apply($query);
                     $query->whereHas('academicContext', function ($q) use ($schoolId) {
                         $q->whereIn('school_id', $schoolId);
                     });

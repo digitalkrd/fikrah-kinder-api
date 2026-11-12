@@ -21,7 +21,6 @@ use App\Http\Controllers\Controller;
 use App\Services\ApiResponseService;
 use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
-use App\Models\ExpectedPaymentPercentage;
 use Illuminate\Support\Facades\Validator;
 
 class AuthController extends Controller
@@ -70,11 +69,7 @@ class AuthController extends Controller
             $totalCredit = $balanceData['total_credit'];
             $debtAfterAllDiscounts = $balanceData['debt_after_all_discounts'];
 
-            $expectedPercentage = ExpectedPaymentPercentage::query()
-                ->where('school_id', $schoolId)
-                ->where('date', '<=', now()->toDateString())
-                ->orderByDesc('date')
-                ->value('percentage');
+            $expectedPercentage = $studentService->getExpectedPaymentPercentage($userDetail);
 
             $actualPaidPercentage = $debtAfterAllDiscounts > 0
                 ? round(($totalCredit / $debtAfterAllDiscounts) * 100, 2)

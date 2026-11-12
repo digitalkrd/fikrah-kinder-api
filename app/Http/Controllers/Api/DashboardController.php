@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use Carbon\Carbon;
 use App\Models\User;
 use App\Models\Staff;
@@ -34,21 +36,15 @@ class DashboardController extends Controller
 
         $filters = $validator->validated();
         $user = $request->user();
-        [$academicYearId, $departmentId, $schoolId] = $this->getDashboardFilters($user);
+        [$departmentId, $schoolId] = $this->getDashboardFilters($user);
 
         // Shared filter closure
-        $academicFilter = function ($query) use ($departmentId, $schoolId, $academicYearId) {
+        $academicFilter = function ($query) use ($departmentId, $schoolId) {
+            $query->whereIn('school_id', $schoolId);
             if ($departmentId) {
                 $query->whereIn('department_id', $departmentId);
             }
-
-            if ($schoolId) {
-                $query->whereIn('school_id', $schoolId);
-            }
-
-            if ($academicYearId) {
-                $query->whereIn('academic_year_id', $academicYearId);
-            }
+            AcademicYearScope::context($query);
         };
 
         $data = [];
@@ -56,9 +52,7 @@ class DashboardController extends Controller
         if (PermissionHelper::hasPermission($user, ['view homework'])) {
             $data['homework_count'] = Homework::query()
                 ->where('status_id', StatusEnum::APPROVED->value)
-                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                    $query->whereHas('academicContext', $academicFilter);
-                })
+                ->whereHas('academicContext', $academicFilter)
                 ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
                 ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
                 ->count();
@@ -66,9 +60,7 @@ class DashboardController extends Controller
 
         if (PermissionHelper::hasPermission($user, ['view activity'])) {
             $data['activity_count'] = Activity::query()
-                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                    $query->whereHas('academicContext', $academicFilter);
-                })
+                ->whereHas('academicContext', $academicFilter)
                 ->count();
         }
 
@@ -89,9 +81,7 @@ class DashboardController extends Controller
 
         if (PermissionHelper::hasPermission($user, ['view expense'])) {
             $data['total_expenses'] = Expense::query()
-                ->when($departmentId && $schoolId, function ($query) use ($academicFilter) {
-                    $query->whereHas('academicContext', $academicFilter);
-                })
+                ->whereHas('academicContext', $academicFilter)
                 ->when(!empty($filters['start_date']), fn($q) => $q->where('created_at', '>=', $filters['start_date']))
                 ->when(!empty($filters['end_date']), fn($q) => $q->where('created_at', '<=', $filters['end_date']))
                 ->sum('amount');
@@ -100,7 +90,8 @@ class DashboardController extends Controller
         if (PermissionHelper::hasPermission($user, ['view staff'])) {
             $data['staff_count'] = Staff::query()
                 ->excludeSuperAdmin()
-                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
+                ->whereHas('schools', fn ($query) => $query->whereIn('schools.id', $schoolId))
+                ->when($departmentId, function ($query) use ($departmentId, $schoolId) {
                     $query->whereHas('departments', function ($q) use ($departmentId) {
                         $q->whereIn('department_id', $departmentId);
                     });
@@ -115,7 +106,8 @@ class DashboardController extends Controller
 
         if (PermissionHelper::hasPermission($user, ['view student'])) {
             $data['student_count'] = Student::query()
-                ->when($departmentId && $schoolId, function ($query) use ($departmentId, $schoolId) {
+                ->whereIn('school_id', $schoolId)
+                ->when($departmentId, function ($query) use ($departmentId, $schoolId) {
                     $query->whereIn('department_id', $departmentId)
                         ->whereIn('school_id', $schoolId);
                 })
@@ -129,22 +121,9 @@ class DashboardController extends Controller
 
     private function getDashboardFilters(User $user): array
     {
-        // if ($user->role_id !== RoleEnum::ADMIN->value) {
-        $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-        $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+        $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray() ?? [];
+        $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray() ?? [];
 
-        $academicYearId = Department::whereIn('id', $departmentId)
-            ->pluck('academic_year_id')
-            ->filter()
-            ->unique()
-            ->values()
-            ->toArray();
-        // } else {
-        //     $departmentId = false;
-        //     $schoolId = false;
-        //     $academicYearId = false;
-        // }
-
-        return [$academicYearId, $departmentId, $schoolId];
+        return [$departmentId, $schoolId];
     }
 }

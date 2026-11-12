@@ -10,6 +10,17 @@ use App\Models\StudentFeeTransaction;
 
 class AcademicYearTuitionService
 {
+    public function findFeeForYear(Student $student, int $yearId, int $feeTypeId): ?StudentFeeTransaction
+    {
+        // A fee belongs to the student/year, not to whichever section context is found first.
+        return StudentFeeTransaction::where('student_id', $student->id)
+            ->where('fee_type_id', $feeTypeId)
+            ->where('credit_amount', 0)
+            ->whereHas('academicContext', fn ($context) => $context
+                ->where('school_id', $student->school_id)->where('academic_year_id', $yearId))
+            ->orderByDesc('debt_amount')->orderBy('id')->first();
+    }
+
     public function createDebt(Student $student, AcademicYear $year, int $addedBy): void
     {
         // Serialize fee creation for this student, including concurrent job attempts.

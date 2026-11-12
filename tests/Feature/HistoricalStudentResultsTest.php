@@ -82,6 +82,11 @@ class HistoricalStudentResultsTest extends TestCase
     {
         $this->promote();
         $request = Request::create('/api/student-results', 'GET', ['academic_year_id' => 10, 'department_id' => 2, 'school_class_id' => 2, 'section_id' => 2]);
+        $user = new \App\Models\User;
+        $user->id = 1;
+        $user->setRelation('role', new \App\Models\Role(['type' => 'student']));
+        $user->setRelation('student', \App\Models\Student::findOrFail(1));
+        $request->setUserResolver(fn () => $user);
         $response = (new StudentResultController)->index($request, new StudentService);
         $data = $response->getData(true);
         $this->assertSame(200, $response->getStatusCode());
@@ -277,6 +282,103 @@ class HistoricalStudentResultsTest extends TestCase
         foreach ($data['data'] as $transaction) {
             $this->assertEquals(1, $transaction['student_id']);
             $this->assertEquals(2, $transaction['academic_context']['school_class']['id']);
+        }
+    }
+
+    public function test_empty_results_are_not_reported_as_passed_in_detail_or_class_list(): void
+    {
+        $user = $this->setupHistoryWorkflows();
+        DB::table('student_activities')->delete();
+        $controller = new StudentResultController;
+        $detail = $controller->show($this->historyRequest(['academic_year_id' => 11], $user), 1, new StudentService)->getData(true)['data'];
+        $this->assertEmpty($detail['results']['subjects']);
+        $this->assertFalse($detail['is_passed']);
+        $this->assertFalse($detail['is_evaluated']);
+        $list = $controller->index($this->historyRequest(['academic_year_id' => 11, 'department_id' => 3, 'school_class_id' => 3, 'section_id' => 3], $user), new StudentService)->getData(true)['data'];
+        $this->assertCount(1, $list);
+        $this->assertFalse($list[0]['student']['is_passed']);
+        $this->assertFalse($list[0]['student']['is_evaluated']);
+    }
+
+    public function test_student_cannot_read_another_students_results(): void
+    {
+        $user = $this->setupHistoryWorkflows();
+        $service = $this->createMock(StudentService::class);
+        $service->expects($this->never())->method('calculateStudentSubjectsMark');
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        (new StudentResultController)->show($this->historyRequest(['academic_year_id' => 11], $user), 2, $service);
+    }
+
+    public function test_student_keeps_own_historical_results_and_current_result_status(): void
+    {
+        $user = $this->setupHistoryWorkflows();
+        $controller = new StudentResultController;
+        $old = $controller->show($this->historyRequest(['academic_year_id' => 10], $user), 1, new StudentService)->getData(true)['data'];
+        $current = $controller->show($this->historyRequest(['academic_year_id' => 11], $user), 1, new StudentService)->getData(true)['data'];
+        $this->assertTrue($old['is_passed']);
+        $this->assertEquals(75, $old['results']['subjects'][0]['student_total_mark']);
+        $this->assertFalse($current['is_passed']);
+        $this->assertTrue($current['is_evaluated']);
+        $this->assertEquals(25, $current['results']['subjects'][0]['student_total_mark']);
+    }
+
+    public function test_student_class_result_list_contains_only_own_results(): void
+    {
+        $user = $this->setupHistoryWorkflows();
+        DB::table('student_class_subjects')->insert(['student_id' => 2, 'academic_context_id' => 2]);
+        $list = (new StudentResultController)->index($this->historyRequest(['academic_year_id' => 11, 'department_id' => 3, 'school_class_id' => 3, 'section_id' => 3], $user), new StudentService)->getData(true)['data'];
+        $this->assertCount(1, $list);
+        $this->assertEquals(1, $list[0]['student']['id']);
+    }
+
+    private function oldDepartmentStaffUser(): \App\Models\User
+    {
+        $user = new \App\Models\User;
+        $user->id = 9;
+        $user->setRelation('role', new \App\Models\Role(['type' => 'staff']));
+        $user->setRelation('staff', \App\Models\Staff::findOrFail(9));
+
+        return $user;
+    }
+
+    public function test_staff_can_read_authorized_old_department_results_but_not_new_department_results(): void
+    {
+        $this->setupHistoryWorkflows();
+        $user = $this->oldDepartmentStaffUser();
+        $controller = new StudentResultController;
+        $old = $controller->show($this->historyRequest(['academic_year_id' => 10], $user), 1, new StudentService)->getData(true)['data'];
+        $this->assertEquals(75, $old['results']['subjects'][0]['student_total_mark']);
+        $this->assertTrue($old['is_passed']);
+        $this->assertTrue($old['is_evaluated']);
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        $controller->show($this->historyRequest(['academic_year_id' => 11], $user), 1, new StudentService);
+    }
+
+    public function test_staff_cannot_read_results_from_another_school(): void
+    {
+        $this->setupHistoryWorkflows();
+        DB::table('students')->insert(['id' => 3, 'school_id' => 99, 'department_id' => 2, 'current_school_class_id' => 2, 'current_section_id' => 2]);
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        (new StudentResultController)->show($this->historyRequest(['academic_year_id' => 10], $this->oldDepartmentStaffUser()), 3, new StudentService);
+    }
+
+    public function test_staff_result_calculation_does_not_include_another_departments_marks_in_same_year(): void
+    {
+        $this->setupHistoryWorkflows();
+        DB::table('academic_contexts')->where('id', 1)->update(['academic_year_id' => 11]);
+        $result = (new StudentResultController)->show($this->historyRequest(['academic_year_id' => 11], $this->oldDepartmentStaffUser()), 1, new StudentService)->getData(true)['data'];
+        $this->assertSame([100], array_column($result['results']['subjects'], 'subject_id'));
+        $this->assertEquals(75, $result['results']['subjects'][0]['student_total_mark']);
+    }
+
+    public function test_staff_cannot_request_another_departments_class_result_list(): void
+    {
+        $this->setupHistoryWorkflows();
+        try {
+            (new StudentResultController)->index($this->historyRequest(['academic_year_id' => 11, 'department_id' => 3, 'school_class_id' => 3, 'section_id' => 3], $this->oldDepartmentStaffUser()), new StudentService);
+            $this->fail('Expected the unauthorized department to be rejected.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(404, $exception->getStatusCode());
         }
     }
 }

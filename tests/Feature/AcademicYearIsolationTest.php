@@ -225,4 +225,70 @@ class AcademicYearIsolationTest extends TestCase
         $student = Student::with(['classSubjects.academicContext' => fn ($relation) => AcademicYearScope::context($relation)])->findOrFail(100);
         $this->assertSame([2], $student->classSubjects->pluck('academicContext.id')->filter()->values()->all());
     }
+
+    private function dashboardRequest(): Request
+    {
+        DB::statement('CREATE TABLE staffs (id INTEGER PRIMARY KEY, user_id INTEGER, deleted_at TEXT)');
+        DB::statement('CREATE TABLE schools (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        DB::statement('CREATE TABLE school_staff (staff_id INTEGER, school_id INTEGER)');
+        DB::statement('CREATE TABLE department_staff (staff_id INTEGER, department_id INTEGER)');
+        DB::statement('CREATE TABLE roles (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT)');
+        DB::statement('ALTER TABLE users ADD COLUMN role_id INTEGER');
+        DB::statement('CREATE TABLE expenses (id INTEGER PRIMARY KEY, academic_context_id INTEGER, amount NUMERIC, created_at TEXT, deleted_at TEXT)');
+        DB::table('roles')->insert(['id' => 1, 'name' => 'teacher']);
+        DB::table('users')->where('id', 1)->update(['role_id' => 1]);
+        DB::table('users')->insert(['id' => 2, 'name' => 'Other school staff', 'role_id' => 1]);
+        DB::table('staffs')->insert([['id' => 1, 'user_id' => 1], ['id' => 2, 'user_id' => 2]]);
+        DB::table('schools')->insert([['id' => 4], ['id' => 1]]);
+        DB::table('school_staff')->insert([['staff_id' => 1, 'school_id' => 4], ['staff_id' => 2, 'school_id' => 1]]);
+        DB::table('students')->insert(['id' => 200, 'school_id' => 1, 'department_id' => 7]);
+        DB::table('homeworks')->update(['status_id' => 7]);
+        foreach ([1 => 10, 2 => 20, 3 => 30] as $contextId => $amount) {
+            DB::table('expenses')->insert(['academic_context_id' => $contextId, 'amount' => $amount]);
+        }
+        $permissions = array_map(fn ($name) => new \App\Models\Permission(['name' => $name]), ['view activity', 'view homework', 'view class', 'view subject', 'view expense', 'view staff', 'view student']);
+        $role = new Role(['type' => 'staff']);
+        $role->setRelation('permissions', collect($permissions));
+        $user = new User;
+        $user->id = 1;
+        $user->setRelation('role', $role);
+        $user->setRelation('staff', \App\Models\Staff::findOrFail(1));
+        $request = Request::create('/api/dashboards', 'GET');
+        $request->setUserResolver(fn () => $user);
+
+        return $request;
+    }
+
+    public function test_dashboard_without_departments_counts_only_assigned_school_and_active_year(): void
+    {
+        $request = $this->dashboardRequest();
+        $data = (new \App\Http\Controllers\Api\DashboardController)->index($request)->getData(true)['data'];
+        $this->assertEquals([
+            'homework_count' => 1, 'activity_count' => 1, 'school_class_count' => 1,
+            'subject_count' => 1, 'total_expenses' => 20, 'staff_count' => 1, 'student_count' => 1,
+        ], $data);
+    }
+
+    public function test_dashboard_without_school_assignment_returns_zero_counts(): void
+    {
+        $request = $this->dashboardRequest();
+        DB::table('school_staff')->where('staff_id', 1)->delete();
+        $data = (new \App\Http\Controllers\Api\DashboardController)->index($request)->getData(true)['data'];
+        foreach ($data as $count) {
+            $this->assertEquals(0, $count);
+        }
+    }
+
+    public function test_dashboard_retains_department_restrictions(): void
+    {
+        $request = $this->dashboardRequest();
+        DB::table('department_staff')->insert(['staff_id' => 1, 'department_id' => 7]);
+        DB::table('academic_contexts')->insert(['id' => 6, 'school_id' => 4, 'academic_year_id' => 11, 'department_id' => 8, 'school_class_id' => 99, 'subject_id' => 99]);
+        DB::table('activities')->insert(['id' => 6, 'academic_context_id' => 6]);
+        DB::table('students')->insert(['id' => 300, 'school_id' => 4, 'department_id' => 8]);
+        $data = (new \App\Http\Controllers\Api\DashboardController)->index($request)->getData(true)['data'];
+        $this->assertEquals(1, $data['activity_count']);
+        $this->assertEquals(1, $data['student_count']);
+        $this->assertEquals(1, $data['school_class_count']);
+    }
 }

@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\StudentResultScope;
+use App\Helpers\UtilityHelper;
+
 use App\Models\Student;
 use Illuminate\Http\Request;
 use App\Services\StudentService;
@@ -34,7 +37,13 @@ class StudentResultController extends Controller
         $department = Department::findOrFail($filters['department_id']);
         $filters['academic_year_id'] = $filters['academic_year_id'] ?? $department->academic_year_id;
 
-        $students = Student::query()
+        $user = $request->user();
+        abort_unless($user, 401);
+        [$isStudent, $departmentIds, $schoolIds] = UtilityHelper::getSchoolAndDepartmentFilter($user);
+        abort_unless(in_array($department->school_id, (array) $schoolIds), 404);
+        abort_if(!$isStudent && $departmentIds && !in_array($department->id, (array) $departmentIds), 404);
+        $filters = StudentResultScope::filters($filters, $user);
+        $students = StudentResultScope::apply(Student::query(), $user, $filters['academic_year_id'])
             ->whereHas('classSubjects.academicContext', fn ($query) => $query
                 ->where('school_id', $department->school_id)
                 ->where('academic_year_id', $filters['academic_year_id'])
@@ -52,7 +61,8 @@ class StudentResultController extends Controller
         foreach ($students as $student) {
             $calculatedResults = $studentService->calculateStudentSubjectsMark($student->id, $filters);
 
-            $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
+            $subjects = collect($calculatedResults['subjects'] ?? []);
+            $allSubjectsPassed = $subjects->isNotEmpty() && $subjects->every(function ($subject) {
                 return $subject['status'] === 'Passed';
             });
 
@@ -61,6 +71,7 @@ class StudentResultController extends Controller
                     'id' => $student->id,
                     'full_name' => $student->full_name,
                     'is_passed' => $allSubjectsPassed,
+                    'is_evaluated' => $subjects->isNotEmpty(),
                 ],
                 'results' => $calculatedResults,
             ];
@@ -83,7 +94,11 @@ class StudentResultController extends Controller
 
         $filters = $validator->validated();
         $user = $request->user();
-        $calculatedResults = $studentService->calculateStudentSubjectsMark($studentId, $filters);
+        abort_unless($user, 401);
+        $filters = StudentResultScope::filters($filters, $user);
+        $student = StudentResultScope::apply(Student::query(), $user, $filters['academic_year_id'] ?? null)
+            ->findOrFail($studentId);
+        $calculatedResults = $studentService->calculateStudentSubjectsMark($student->id, $filters);
 
         // Filter the subjects: only keep those where activity_details is NOT empty
         $filteredSubjects = collect($calculatedResults['subjects'] ?? [])
@@ -97,7 +112,7 @@ class StudentResultController extends Controller
         $calculatedResults['subjects'] = $filteredSubjects;
 
         // Check passing status based on the NEW filtered list
-        $allSubjectsPassed = collect($filteredSubjects)->every(function ($subject) {
+        $allSubjectsPassed = !empty($filteredSubjects) && collect($filteredSubjects)->every(function ($subject) {
             return $subject['status'] === 'Passed';
         });
         // $allSubjectsPassed = collect($calculatedResults['subjects'] ?? [])->every(function ($subject) {
@@ -107,6 +122,7 @@ class StudentResultController extends Controller
         return ApiResponseService::success([
             'results' => $calculatedResults,
             'is_passed' => $allSubjectsPassed,
+            'is_evaluated' => !empty($filteredSubjects),
         ], 'Student Results fetched successfully.');
     }
 }

@@ -10,7 +10,6 @@ use Illuminate\Http\Request;
 use App\Helpers\UtilityHelper;
 use App\Services\StudentService;
 use App\Services\ApiResponseService;
-use App\Models\ExpectedPaymentPercentage;
 use Symfony\Component\HttpFoundation\Response;
 
 class StudentAndStaffMiddleware
@@ -48,11 +47,7 @@ class StudentAndStaffMiddleware
             $totalCredit = $balanceData['total_credit'];
             $debtAfterAllDiscounts = $balanceData['debt_after_all_discounts'];
 
-            $expectedPercentage = ExpectedPaymentPercentage::query()
-                ->where('school_id', $schoolId)
-                ->where('date', '<=', now()->toDateString())
-                ->orderByDesc('date')
-                ->value('percentage');
+            $expectedPercentage = $this->studentService->getExpectedPaymentPercentage($userDetail);
 
             $actualPaidPercentage = $debtAfterAllDiscounts > 0
                 ? round(($totalCredit / $debtAfterAllDiscounts) * 100, 2)

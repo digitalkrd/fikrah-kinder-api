@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\School;
+use App\Enums\StatusEnum;
+use App\Models\ExpectedPaymentPercentage;
 use App\Models\Student;
 use App\Enums\FeeTypeEnum;
 use App\Enums\SchoolTypeEnum;
@@ -209,6 +211,9 @@ class StudentService
                 if ($context->academic_year_id != $academicYearId || $context->school_id != $schoolId) {
                     return false;
                 }
+                if (isset($filters['allowed_department_ids']) && !in_array($context->department_id, $filters['allowed_department_ids'])) {
+                    return false;
+                }
                 foreach (['department_id', 'school_class_id', 'section_id', 'semester_id'] as $filter) {
                     if (!empty($filters[$filter]) && $context->{$filter} != $filters[$filter]) {
                         return false;
@@ -360,6 +365,24 @@ class StudentService
         }
     }
 
+
+    public function getExpectedPaymentPercentage(Student $student): ?float
+    {
+        $year = $student->department?->academicYear;
+        if (!$year || $year->school_id != $student->school_id
+            || (int) $year->status_id !== StatusEnum::ACTIVE->value || !$year->start_date) {
+            return null;
+        }
+
+        // Schedules use effective dates: an old year's last threshold must not carry over.
+        $percentage = ExpectedPaymentPercentage::where('school_id', $student->school_id)
+            ->whereDate('date', '>=', $year->start_date)
+            ->when($year->end_date, fn ($query) => $query->whereDate('date', '<=', $year->end_date))
+            ->whereDate('date', '<=', now()->toDateString())
+            ->orderByDesc('date')->orderByDesc('id')->value('percentage');
+
+        return $percentage === null ? null : (float) $percentage;
+    }
 
     public function getDebtAndCreditBalance(Student $student, bool $includePreviousYears = false)
     {

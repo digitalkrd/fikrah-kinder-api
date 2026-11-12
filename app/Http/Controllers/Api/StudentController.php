@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Services\ActionLogService;
 use App\Services\ApiResponseService;
 use App\Services\StudentService;
+use App\Services\AcademicYearTuitionService;
 use App\Validators\StudentValidator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -479,8 +480,11 @@ class StudentController extends Controller
 
         $user = $student->user;
 
+        $feeService = app(AcademicYearTuitionService::class);
+        $oldYearId = $student->department?->academic_year_id;
+        $oldTuition = $oldYearId ? $feeService->findFeeForYear($student, $oldYearId, FeeTypeEnum::STUDYFEE->value) : null;
         $oldData = $student->toArray();
-        $oldData['tuition_fee'] = $this->getTuitionFee($student);
+        $oldData['tuition_fee'] = $oldTuition?->debt_amount ?? $this->getTuitionFee($student);
 
         $validator = Validator::make($request->all(), StudentValidator::updateStudentRules($user, $student));
 
@@ -573,13 +577,30 @@ class StudentController extends Controller
                 ->where('section_id', $updatedStudent->current_section_id)
                 ->first();
 
-            if ($previousAcademicContext && $newAcademicContext) {
-                $userId = $request->user()->id;
-                $now = now()->toDateTimeString();
-                $tuitionFee = $this->getTuitionFee($updatedStudent);
+            $userId = $request->user()->id;
+            $now = now()->toDateTimeString();
+            $currentSchoolId = $updatedStudent->school_id;
+            $existingTuition = $feeService->findFeeForYear($updatedStudent, $newDepartment->academic_year_id, FeeTypeEnum::STUDYFEE->value);
+            $tuitionFee = $existingTuition?->debt_amount ?? $this->getTuitionFee($updatedStudent);
 
+            $placementChanged = false;
+            foreach (['school_id', 'department_id', 'current_school_class_id', 'current_section_id'] as $field) {
+                $placementChanged = $placementChanged || (int) $previousStudent->{$field} !== (int) $updatedStudent->{$field};
+            }
+            $tuitionChanged = $placementChanged
+                || (bool) $previousStudent->is_zindany_syase !== (bool) $updatedStudent->is_zindany_syase
+                || (bool) $previousStudent->is_shahidana !== (bool) $updatedStudent->is_shahidana;
+            $feesChanged = $placementChanged;
+            foreach (['is_zindany_syase', 'is_shahidana', 'has_first_semester_food', 'has_second_semester_food', 'has_book', 'has_clothing', 'has_student_identity'] as $field) {
+                $feesChanged = $feesChanged || (bool) $previousStudent->{$field} !== (bool) $updatedStudent->{$field};
+            }
+
+            if ($feesChanged && (!$previousAcademicContext || !$newAcademicContext)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['academic_context' => [__('trans.academic_structure_not_setup')]]);
+            }
+            if ($feesChanged) {
                 if (is_null($tuitionFee)) {
-                    return ApiResponseService::error([], __('trans.departmnet_school_class_price_not_available'), 400);
+                    throw \Illuminate\Validation\ValidationException::withMessages(['tuition_fee' => [__('trans.departmnet_school_class_price_not_available')]]);
                 }
                 $feeTypes = [
                     FeeTypeEnum::STUDYFEE->value => $tuitionFee,
@@ -592,15 +613,25 @@ class StudentController extends Controller
 
                 foreach ($feeTypes as $id => $amount) {
 
-                    $existingTransaction = StudentFeeTransaction::where([
-                        'student_id' => $previousStudent->id,
-                        'academic_context_id' => $previousAcademicContext->id,
-                        'fee_type_id' => $id,
-                    ])->first();
+                    $existingTransaction = $feeService->findFeeForYear($updatedStudent, $newDepartment->academic_year_id, $id);
 
                     $academicContext = $previousAcademicContext->id === $newAcademicContext->id ? $previousAcademicContext : $newAcademicContext;
 
                     if ($id === FeeTypeEnum::STUDYFEE->value) {
+                        if ($existingTransaction && !$tuitionChanged) {
+                            continue;
+                        }
+                        if ($existingTransaction && !$placementChanged) {
+                            $academicContext = $existingTransaction->academicContext;
+                        } else {
+                            $academicContext = AcademicContext::firstOrCreate([
+                                'school_id' => $updatedStudent->school_id,
+                                'academic_year_id' => $newDepartment->academic_year_id,
+                                'department_id' => $updatedStudent->department_id,
+                                'school_class_id' => $updatedStudent->current_school_class_id,
+                                'section_id' => null, 'semester_id' => null, 'subject_id' => null,
+                            ]);
+                        }
 
                         if ($updatedStudent->is_zindany_syase == 1) {
                             $discountId = null;
@@ -689,8 +720,6 @@ class StudentController extends Controller
                     }
                     // $existingTransaction = null;
                 }
-            } else {
-                return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
             }
 
             DB::commit();

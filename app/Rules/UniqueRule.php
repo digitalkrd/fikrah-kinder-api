@@ -3,6 +3,7 @@
 namespace App\Rules;
 
 use App\Models\User;
+use App\Helpers\AcademicYearScope;
 use App\Helpers\UtilityHelper;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -71,6 +72,13 @@ class UniqueRule implements ValidationRule
             } else {
                 $query->whereIn('school_id', $schoolId);
             }
+        }
+
+        if ($modelClass && in_array($this->table, ['activities', 'homeworks', 'timetables', 'discounts'])) {
+            $yearId = $this->ignoreId !== null
+                ? $modelClass::with('academicContext')->find($this->ignoreId)?->academicContext?->academic_year_id
+                : null;
+            AcademicYearScope::apply($query, $yearId);
         }
 
         if ($this->ignoreId !== null) {

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Helpers\StudentHistoryScope;
 
 use App\Models\User;
@@ -64,6 +66,7 @@ class StudentActivityController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStudentActivityFilters($user);
 
         $activities = StudentActivity::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'activity.academicContext', false, (array) $schoolId))
             ->with([
                 'student:id,full_name,current_school_class_id,department_id',
                 'activity:id,name,mark',
@@ -134,6 +137,16 @@ class StudentActivityController extends Controller
         // Automatically fetch school_class_id from student.current_school_class_id
         $student = Student::findOrFail($data['student_id']);
         $data['school_class_id'] = $student->current_school_class_id;
+        $activity = Activity::query()->whereKey($data['activity_id'])
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
+            ->whereHas('academicContext', fn ($context) => $context
+                ->where('school_id', $student->school_id)
+                ->where('department_id', $student->department_id))
+            ->first();
+        if (!$activity) {
+            return ApiResponseService::validation(['activity_id' => ['Select an activity from the active academic year and student department.']], __('trans.validation_failed'));
+        }
+
 
         $exists = StudentActivity::where('student_id', $data['student_id'])
             ->where('activity_id', $data['activity_id'])
@@ -145,8 +158,7 @@ class StudentActivityController extends Controller
             return ApiResponseService::error([], 'You already added a mark for this student and activity', 400);
         }
 
-        if (!is_null($data['mark'])) {
-            $activity = Activity::find($data['activity_id']);
+        if (!is_null($data['mark'] ?? null)) {
 
             if ($data['mark'] > $activity->mark) {
                 return ApiResponseService::error([], "Mark cannot exceed the activity's maximum value of {$activity->mark}", 400);
@@ -184,6 +196,7 @@ class StudentActivityController extends Controller
                 'department:id,name',
                 'classSubjects' => function ($query) use ($userSchoolId, $data) {
                     $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        AcademicYearScope::context($q);
                         $q->where('school_id', $userSchoolId)
                             ->where('subject_id', $data['subject_id'])
                             ->where('semester_id', $data['semester_id']);
@@ -192,6 +205,7 @@ class StudentActivityController extends Controller
             ])
             ->whereHas('classSubjects', function ($query) use ($userSchoolId, $data) {
                 $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                    AcademicYearScope::context($q);
                     $q->where('school_id', $userSchoolId)
                         ->where('subject_id', $data['subject_id'])
                         ->where('semester_id', $data['semester_id']);
@@ -204,7 +218,15 @@ class StudentActivityController extends Controller
             ->get();
 
 
-        $activities = Activity::whereIn('id', $data['activity_ids'])->get();
+        $activities = Activity::whereIn('id', $data['activity_ids'])
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
+            ->whereHas('academicContext', fn ($context) => $context
+                ->where('school_id', $userSchoolId)
+                ->where('department_id', $data['department_id']))
+            ->get();
+        if ($activities->count() !== count(array_unique($data['activity_ids']))) {
+            return ApiResponseService::validation(['activity_ids' => ['Select activities from the active academic year and selected department.']], __('trans.validation_failed'));
+        }
 
         $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))
             ->whereIn('activity_id', $activities->pluck('id'))
@@ -262,9 +284,18 @@ class StudentActivityController extends Controller
         [$userDepartmentId, $userSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
 
         $validStudentIds = Student::query()
+            ->whereHas('classSubjects.academicContext', function ($context) use ($userSchoolId, $data) {
+                AcademicYearScope::context($context);
+                $context->where('school_id', $userSchoolId)
+                    ->where('department_id', $data['department_id'])
+                    ->where('school_class_id', $data['school_class_id'])
+                    ->where('section_id', $data['section_id'])
+                    ->where('subject_id', $data['subject_id']);
+            })
             ->with([
                 'classSubjects' => function ($query) use ($userSchoolId, $data) {
                     $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        AcademicYearScope::context($q);
                         $q->where('school_id', $userSchoolId)
                             ->where('subject_id', $data['subject_id']);
                     });
@@ -290,7 +321,14 @@ class StudentActivityController extends Controller
             ->values();
 
         $activityMaxMarks = Activity::whereIn('id', $activityIds)
-            ->pluck('mark', 'id'); // [activity_id => mark]
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
+            ->whereHas('academicContext', fn ($context) => $context
+                ->where('school_id', $userSchoolId)
+                ->where('department_id', $data['department_id']))
+            ->pluck('mark', 'id');
+        if ($activityMaxMarks->count() !== $activityIds->count()) {
+            return ApiResponseService::validation(['activity_ids' => ['Select activities from the active academic year and selected department.']], __('trans.validation_failed'));
+        }
 
         // Check if any submitted mark exceeds the activity's mark
         $markErrors = [];
@@ -381,6 +419,7 @@ class StudentActivityController extends Controller
                 'department:id,name',
                 'classSubjects' => function ($query) use ($userSchoolId, $data) {
                     $query->whereHas('academicContext', function ($q) use ($userSchoolId, $data) {
+                        AcademicYearScope::context($q);
                         $q->where('school_id', $userSchoolId)
                             ->where('subject_id', $data['subject_id']);
                     });
@@ -392,7 +431,15 @@ class StudentActivityController extends Controller
             ->orderBy('full_name->ckb', 'asc')
             ->get();
 
-        $activities = Activity::whereIn('id', $data['activity_ids'])->get();
+        $activities = Activity::whereIn('id', $data['activity_ids'])
+            ->tap(fn ($query) => AcademicYearScope::apply($query))
+            ->whereHas('academicContext', fn ($context) => $context
+                ->where('school_id', $userSchoolId)
+                ->where('department_id', $data['department_id']))
+            ->get();
+        if ($activities->count() !== count(array_unique($data['activity_ids']))) {
+            return ApiResponseService::validation(['activity_ids' => ['Select activities from the active academic year and selected department.']], __('trans.validation_failed'));
+        }
 
         $studentActivities = StudentActivity::whereIn('student_id', $students->pluck('id'))
             ->whereIn('activity_id', $activities->pluck('id'))

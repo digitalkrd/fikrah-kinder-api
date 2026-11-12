@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Rules\UniqueRule;
@@ -29,6 +31,7 @@ class StaffAttendanceController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
         ]);
 
@@ -43,6 +46,7 @@ class StaffAttendanceController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffAttendanceFilters($user);
 
         $staffAttendances = StaffAttendance::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',

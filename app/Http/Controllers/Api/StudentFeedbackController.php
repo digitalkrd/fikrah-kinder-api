@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\Setting;
 use App\Models\Student;
 use App\Models\Department;
@@ -41,6 +43,7 @@ class StudentFeedbackController extends Controller
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $query = StudentFeedback::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->selectRaw('MIN(id) as id, student_id, academic_context_id, staff_id')
             //->selectRaw('MIN(id) as id, student_id, MIN(academic_context_id) as academic_context_id, MIN(staff_id) as staff_id')
             ->with([
@@ -220,6 +223,7 @@ class StudentFeedbackController extends Controller
         $filters = $validator->validated();
 
         $studentFeedbacks = StudentFeedback::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'student:id,full_name,student_code',
                 'academicContext.department:id,name',
@@ -308,6 +312,7 @@ class StudentFeedbackController extends Controller
         $filteredDepartment = $filters['department_id'] ?? $departmentId;
 
         $query = StudentFeedback::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->join('academic_contexts', 'student_feedbacks.academic_context_id', '=', 'academic_contexts.id')
             ->selectRaw('
             student_feedbacks.staff_id,
@@ -417,6 +422,7 @@ class StudentFeedbackController extends Controller
         $filteredDepartment = $filters['department_id'] ?? $departmentId;
 
         $studentFeedbacks = StudentFeedback::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->selectRaw('
                 staff_id,
                 MIN(academic_context_id) as academic_context_id,

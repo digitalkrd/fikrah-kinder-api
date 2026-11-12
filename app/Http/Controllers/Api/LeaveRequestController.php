@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use Carbon\Carbon;
 use App\Models\User;
 use App\Models\Staff;
@@ -36,6 +38,7 @@ class LeaveRequestController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
             'category' => ['nullable', new Enum(LeaveRequestCategoryEnum::class)],
             'type' => 'nullable|string:in:day,hour',
@@ -57,6 +60,7 @@ class LeaveRequestController extends Controller
         }
 
         $leaveRequests = LeaveRequest::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.semester:id,name',
                 'academicContext.department:id,name',

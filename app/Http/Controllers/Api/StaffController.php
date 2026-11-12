@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
@@ -578,6 +580,8 @@ class StaffController extends Controller
      */
     public function show(Request $request, string $id)
     {
+        $yearFilters = $request->validate(['academic_year_id' => 'nullable|integer|exists:academic_years,id']);
+
         $user = $request->user();
         [$isStudent,  $departmentId, $schoolId] = $this->getStaffFilters($user);
         [$currentDepartmentId, $currentSchoolId] = UtilityHelper::getDepartmentAndSchoolId($user);
@@ -590,7 +594,8 @@ class StaffController extends Controller
                 'departments:id,name',
                 'status:id,name',
                 'addedBy:id,name',
-                'classSubjects' => function ($query) use ($schoolId) {
+                'classSubjects' => function ($query) use ($schoolId, $yearFilters) {
+                    AcademicYearScope::apply($query, $yearFilters['academic_year_id'] ?? null);
                     $query->whereHas('academicContext', function ($q) use ($schoolId) {
                         $q->whereIn('school_id', $schoolId);
                     });
@@ -651,6 +656,7 @@ class StaffController extends Controller
     public function getStaffFeedbackList(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'subject_id' => 'required|exists:subjects,id',
         ]);
 
@@ -669,6 +675,7 @@ class StaffController extends Controller
             ->select('id', 'full_name')
             ->with([
                 'classSubjects' => function ($query) use ($userSchoolId, $filters) {
+                    AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null);
                     $query->whereHas('academicContext', function ($q) use ($userSchoolId, $filters) {
                         $q->where('school_id', $userSchoolId)
                             ->where('subject_id', $filters['subject_id']);
@@ -694,6 +701,7 @@ class StaffController extends Controller
                 }
             })
             ->whereHas('classSubjects', function ($query) use ($userSchoolId, $filters) {
+                    AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null);
                 $query->whereHas('academicContext', function ($q) use ($userSchoolId, $filters) {
                     $q->where('school_id', $userSchoolId)
                         ->where('subject_id', $filters['subject_id']);

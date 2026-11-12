@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Activity;
@@ -25,6 +27,7 @@ class ActivityController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
         ]);
 
@@ -39,6 +42,7 @@ class ActivityController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
 
         $activities = Activity::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',
@@ -78,6 +82,7 @@ class ActivityController extends Controller
     public function getActivityList(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
             'department_id' => 'nullable|exists:departments,id',
         ]);
@@ -91,6 +96,7 @@ class ActivityController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getActivityFilters($user);
 
         $activities = Activity::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext:id,school_id,academic_year_id,department_id,semester_id',
             ])

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Enums\RoleEnum;
 use App\Models\Homework;
@@ -27,6 +29,7 @@ class HomeworkController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
         ]);
 
@@ -41,6 +44,7 @@ class HomeworkController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
 
         $homeworks = Homework::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name', 'status:id,name', 'addedBy:id,name'])
             ->when(
                 $search,

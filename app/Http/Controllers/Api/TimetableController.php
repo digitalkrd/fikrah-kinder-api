@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Helpers\AcademicYearScope;
+
 use App\Models\User;
 use App\Models\Staff;
 use App\Enums\RoleEnum;
@@ -29,6 +31,7 @@ class TimetableController extends Controller
     public function index(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
             'semester_id' => 'nullable|exists:semesters,id',
             'type' => ['nullable', new Enum(TimetableTypeEnum::class)],
         ]);
@@ -59,6 +62,7 @@ class TimetableController extends Controller
 
 
         $timetables = Timetable::query()
+            ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with([
                 'academicContext.department:id,name',
                 'academicContext.semester:id,name',

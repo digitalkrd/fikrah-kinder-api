@@ -21,7 +21,11 @@ list and detail responses expose `is_locked` so the frontend can disable editing
 
 For school 4, verify year 12 is the old inactive year and year 14 is the active new
 year before locking year 12. Creating a new year or activating it does not
-automatically lock another year. Do not rerun rollover to apply this feature.
+automatically lock another year. A successful rollover job locks the previous
+year inside the same database transaction and records an audit log. A failed job
+rolls back the lock along with the rollover. The target year stays unlocked, and
+retries preserve an existing historical lock without duplicate lock logs. For an
+already completed rollover, use the lock API; do not rerun rollover just to lock history.
 
 Locked records remain readable through existing authorized historical queries.
 Database triggers reject insert/update/delete (including soft deletes, restores,

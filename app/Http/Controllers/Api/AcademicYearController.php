@@ -56,7 +56,7 @@ class AcademicYearController extends Controller
 
         $academicYears = AcademicYear::query()
             // ->with(['status:id,name'])
-            ->select('id', 'title', 'start_date', 'end_date', 'status_id')
+            ->select('id', 'title', 'start_date', 'end_date', 'status_id', 'is_locked')
             ->when($schoolId, function ($query) use ($isStudent, $schoolId) {
                 if ($isStudent) {
                     $query->where('school_id', $schoolId);
@@ -159,6 +159,38 @@ class AcademicYearController extends Controller
         return ApiResponseService::success($academicYear, 'Academic year updated successfully');
     }
 
+    public function updateLock(Request $request, string $id)
+    {
+        if (! in_array($request->user()?->role?->name, ['admin', 'super_admin'], true)) {
+            return ApiResponseService::error(null, 'Only a school administrator can lock or unlock an academic year.', 403);
+        }
+
+        $data = $request->validate(['is_locked' => 'required|boolean']);
+        [, , $schoolIds] = UtilityHelper::getSchoolAndDepartmentFilter($request->user());
+
+        return DB::transaction(function () use ($request, $id, $data, $schoolIds) {
+            $year = AcademicYear::whereIn('school_id', (array) $schoolIds)
+                ->lockForUpdate()->findOrFail($id);
+            if ($data['is_locked'] && $year->status_id == StatusEnum::ACTIVE->value) {
+                return ApiResponseService::error(null, 'Deactivate the academic year before locking it.', 409);
+            }
+            $oldLock = (bool) $year->is_locked;
+            $year->is_locked = (bool) $data['is_locked'];
+            $year->save();
+            if ($oldLock !== $year->is_locked) {
+                \App\Models\ActionLog::create([
+                    'user_id' => $request->user()->id,
+                    'added_by' => $request->user()->id,
+                    'action' => $year->is_locked ? 'academic_year_locked' : 'academic_year_unlocked',
+                    'old_data' => ['academic_year_id' => $year->id, 'is_locked' => $oldLock],
+                    'new_data' => ['academic_year_id' => $year->id, 'is_locked' => $year->is_locked],
+                ]);
+            }
+
+            return ApiResponseService::success($year, 'Academic year lock updated successfully');
+        });
+    }
+
     public function updateStatus(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -184,12 +216,17 @@ class AcademicYearController extends Controller
                 return ApiResponseService::error(null, 'Academic year not found for your school', 404);
             }
 
+            if ($academicYear->is_locked) {
+                return ApiResponseService::error(null, 'Unlock the academic year before changing its status.', 409);
+            }
+
             $statusId = (int) $request->status_id;
             $schoolId = $academicYear->school_id;
             if ($statusId === StatusEnum::ACTIVE->value
                 && $academicYear->status_id != StatusEnum::ACTIVE->value) {
                 AcademicYear::where('school_id', $schoolId)
                     ->where('id', '!=', $academicYear->id)
+                    ->where('status_id', '!=', StatusEnum::INACTIVE->value)
                     ->update(['status_id' => StatusEnum::INACTIVE->value]);
 
                 Department::where('school_id', $schoolId)

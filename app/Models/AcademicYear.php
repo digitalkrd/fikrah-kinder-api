@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class AcademicYear extends BaseModel
 {
@@ -18,6 +18,8 @@ class AcademicYear extends BaseModel
         'sort',
         'school_id',
     ];
+
+    protected $casts = ['is_locked' => 'boolean'];
 
     protected $hidden = [
         'deleted_at',

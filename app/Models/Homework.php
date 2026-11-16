@@ -3,9 +3,9 @@
 namespace App\Models;
 
 use Carbon\Carbon;
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Homework extends BaseModel
 {
@@ -27,12 +27,20 @@ class Homework extends BaseModel
         'link',
         'status_id',
         'study_liaison',
-        'added_by'
+        'added_by',
     ];
 
     protected $hidden = [
         'deleted_at',
     ];
+
+    public function scopeNotPastDue(Builder $query): Builder
+    {
+        // end_date is a DATE: students can view homework throughout its due day.
+        return $query->where(fn ($due) => $due
+            ->whereNull('end_date')
+            ->orWhereDate('end_date', '>=', Carbon::today(config('app.timezone'))->toDateString()));
+    }
 
     // public function schoolClass()
     // {

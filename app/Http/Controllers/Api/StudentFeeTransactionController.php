@@ -108,8 +108,9 @@ class StudentFeeTransactionController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'student_id' => 'required|exists:students,id',
-            //'semester_id' => 'required|exists:semesters,id',
-            //'department_id' => 'required|exists:departments,id',
+            'academic_year_id' => 'nullable|integer|exists:academic_years,id',
+            // 'semester_id' => 'required|exists:semesters,id',
+            // 'department_id' => 'required|exists:departments,id',
             'fee_type_id' => 'required|exists:fee_types,id',
             // 'discount_id' => 'nullable|exists:discounts,id',
             'personal_discount_amount' => 'nullable|numeric|min:0',
@@ -127,7 +128,7 @@ class StudentFeeTransactionController extends Controller
 
         if ($data['debt_amount'] > 0 && $data['credit_amount'] > 0) {
             return ApiResponseService::validation([
-                'debt_amount' => [__('trans.debt_and_credit_are_passed_together')]
+                'debt_amount' => [__('trans.debt_and_credit_are_passed_together')],
             ], __('trans.validation_failed'));
         }
 
@@ -141,23 +142,42 @@ class StudentFeeTransactionController extends Controller
             ->where('department_id', $student->department_id)
             ->where('school_class_id', $student->current_school_class_id)
             ->where('section_id', $student->current_section_id)
-            //->where('semester_id', $data['semester_id'])
+            // ->where('semester_id', $data['semester_id'])
             ->first();
 
-        if (!$academicContext) {
+        if (! empty($data['academic_year_id']) && (int) $data['academic_year_id'] !== (int) $department->academic_year_id) {
+            if ((float) $data['debt_amount'] !== 0.0 || (float) $data['credit_amount'] <= 0.0
+                || (float) ($data['personal_discount_amount'] ?? 0) !== 0.0) {
+                return ApiResponseService::error(null, 'Only a payment can be added to a previous academic year.', 422);
+            }
+            $previousCharge = StudentFeeTransaction::where('student_id', $student->id)
+                ->tap(fn ($query) => StudentHistoryScope::apply($query, $request->user()))
+                ->where('fee_type_id', $data['fee_type_id'])->where('debt_amount', '>', 0)
+                ->whereHas('academicContext', fn ($query) => $query
+                    ->where('school_id', $student->school_id)
+                    ->where('academic_year_id', $data['academic_year_id']))
+                ->first();
+            if (! $previousCharge) {
+                return ApiResponseService::error(null, 'No charge exists for this student, fee type and academic year.', 422);
+            }
+            $academicContext = $previousCharge->academicContext;
+        }
+        if (! $academicContext) {
             return ApiResponseService::error([], __('trans.academic_structure_not_setup'), 400);
         }
+
+        unset($data['academic_year_id']);
 
         $data['academic_context_id'] = $academicContext->id;
         $data['added_by'] = $request->user()->id;
 
-        //fetch all discounts for this school + academic year + department + (student/class specific)
+        // fetch all discounts for this school + academic year + department + (student/class specific)
         $user = $request->user();
         [$isStudent, $departmentId, $schoolId] = UtilityHelper::getSchoolAndDepartmentFilter($user);
 
         $discounts = collect();
 
-        if ($data['fee_type_id'] == FeeTypeEnum::STUDYFEE->value) {
+        if ($data['fee_type_id'] == FeeTypeEnum::STUDYFEE->value && (float) $data['debt_amount'] > 0) {
             $discounts = Discount::query()
                 ->tap(fn ($query) => AcademicYearScope::apply($query, $academicContext->academic_year_id))
                 ->with([
@@ -202,11 +222,11 @@ class StudentFeeTransactionController extends Controller
             $transactionData = $data;
             $transactionData['discount_id'] = $discount->id;
 
-            if (!$applied) {
+            if (! $applied) {
                 // first discount gets actual amounts
                 $applied = true;
             } else {
-                //all others zeroed out
+                // all others zeroed out
                 $transactionData['debt_amount'] = 0;
                 $transactionData['credit_amount'] = 0;
                 $transactionData['personal_discount_amount'] = 0;

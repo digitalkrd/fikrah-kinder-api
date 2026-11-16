@@ -164,6 +164,7 @@ class StudentFeedController extends Controller
     private function getHomework($filters, $isStudent, $departmentId, $schoolId, $student, $subjectIds)
     {
         $homeworks = Homework::query()
+            ->when($isStudent, fn ($query) => $query->notPastDue())
             ->tap(fn ($query) => AcademicYearScope::apply($query))
             ->with([
                 'academicContext.semester:id,name',

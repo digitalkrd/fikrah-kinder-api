@@ -27,7 +27,7 @@ class AcademicYearIsolationTest extends TestCase
             'academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, status_id INTEGER, deleted_at TEXT)',
             'academic_contexts (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, academic_year_id INTEGER, semester_id INTEGER, school_class_id INTEGER, section_id INTEGER, subject_id INTEGER)',
             'activities (id INTEGER PRIMARY KEY, academic_context_id INTEGER, name TEXT, mark NUMERIC, sort INTEGER, added_by INTEGER, is_hidden INTEGER, is_main_mark INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)',
-            'homeworks (id INTEGER PRIMARY KEY, academic_context_id INTEGER, title TEXT, status_id INTEGER, added_by INTEGER, deleted_at TEXT, created_at TEXT)',
+            'homeworks (id INTEGER PRIMARY KEY, academic_context_id INTEGER, title TEXT, status_id INTEGER, added_by INTEGER, end_date TEXT, deleted_at TEXT, created_at TEXT)',
             'users (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT)',
             'students (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, current_school_class_id INTEGER, current_section_id INTEGER, full_name TEXT, deleted_at TEXT)',
             'departments (id INTEGER PRIMARY KEY, school_id INTEGER, academic_year_id INTEGER, name TEXT, deleted_at TEXT)',
@@ -290,5 +290,62 @@ class AcademicYearIsolationTest extends TestCase
         $this->assertEquals(1, $data['activity_count']);
         $this->assertEquals(1, $data['student_count']);
         $this->assertEquals(1, $data['school_class_count']);
+    }
+
+    private function homeworkDueDates(): void
+    {
+        config(['app.timezone' => 'Asia/Baghdad']);
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-11-12 23:59:00', 'Asia/Baghdad'));
+        DB::table('homeworks')->where('id', 2)->update(['end_date' => '2026-11-11']);
+        foreach ([6 => '2026-11-12', 7 => '2026-11-13', 8 => null] as $id => $date) {
+            DB::table('homeworks')->insert(['id' => $id, 'academic_context_id' => 2, 'title' => 'Assignment '.$id, 'status_id' => 7, 'added_by' => 1, 'end_date' => $date]);
+        }
+        DB::statement('CREATE TABLE attachments (id INTEGER PRIMARY KEY, attachable_id INTEGER, attachable_type TEXT, file_path TEXT, deleted_at TEXT)');
+    }
+
+    protected function tearDown(): void
+    {
+        \Illuminate\Support\Carbon::setTestNow();
+        parent::tearDown();
+    }
+
+    public function test_student_homework_list_hides_expired_items_but_keeps_today_future_and_no_due_date(): void
+    {
+        $this->homeworkDueDates();
+        $data = (new HomeworkController)->index($this->request())->getData(true)['data']['data'];
+        $this->assertEqualsCanonicalizing([6, 7, 8], array_column($data, 'id'));
+    }
+
+    public function test_staff_can_still_view_expired_homework(): void
+    {
+        $this->homeworkDueDates();
+        $request = $this->dashboardRequest();
+        $data = (new HomeworkController)->index($request)->getData(true)['data']['data'];
+        $this->assertEqualsCanonicalizing([2, 6, 7, 8], array_column($data, 'id'));
+    }
+
+    public function test_student_cannot_open_expired_homework_by_id(): void
+    {
+        $this->homeworkDueDates();
+        $this->expectException(\Illuminate\Database\Eloquent\ModelNotFoundException::class);
+        (new HomeworkController)->show($this->request(), '2');
+    }
+
+    public function test_homework_expires_after_due_day_in_application_timezone(): void
+    {
+        $this->homeworkDueDates();
+        $this->assertSame(200, (new HomeworkController)->show($this->request(), '6')->getStatusCode());
+        \Illuminate\Support\Carbon::setTestNow(\Illuminate\Support\Carbon::parse('2026-11-13 00:00:00', 'Asia/Baghdad'));
+        $data = (new HomeworkController)->index($this->request())->getData(true)['data']['data'];
+        $this->assertEqualsCanonicalizing([7, 8], array_column($data, 'id'));
+    }
+
+    public function test_student_feed_homework_hides_expired_items(): void
+    {
+        $this->homeworkDueDates();
+        $controller = new \App\Http\Controllers\Api\StudentFeedController;
+        $method = new \ReflectionMethod($controller, 'getHomework');
+        $data = $method->invoke($controller, [], true, 7, 4, Student::findOrFail(100), collect([40]));
+        $this->assertEqualsCanonicalizing([6, 7, 8], $data->pluck('id')->all());
     }
 }

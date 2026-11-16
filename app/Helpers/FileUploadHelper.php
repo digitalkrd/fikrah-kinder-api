@@ -34,11 +34,12 @@ class FileUploadHelper
 
             // Extract relative path like students/attachment/foo.jpg
             $relativePath = str_replace(asset('storage') . '/', '', $existingFile);
+            // Let the year lock reject the deletion before touching the file.
+            Attachment::where('file_path', $existingFile)->delete();
+
             if (Storage::disk($disk)->exists($relativePath)) {
                 Storage::disk($disk)->delete($relativePath);
             }
-
-            Attachment::where('file_path', $existingFile)->delete();
         }
 
         // Determine attachment type
@@ -106,13 +107,13 @@ class FileUploadHelper
             // 1. Extract relative path for Storage::delete
             $relativePath = str_replace(asset('storage') . '/', '', $path);
             
-            // 2. Delete physical file
+            // Check database locks before deleting the physical file.
+            Attachment::where('file_path', $path)->delete();
+
             if (Storage::disk($disk)->exists($relativePath)) {
                 Storage::disk($disk)->delete($relativePath);
             }
 
-            // 3. Delete database record
-            Attachment::where('file_path', $path)->delete();
         }
     }
 }

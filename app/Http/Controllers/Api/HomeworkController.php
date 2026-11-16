@@ -44,6 +44,7 @@ class HomeworkController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
 
         $homeworks = Homework::query()
+            ->when($isStudent, fn ($query) => $query->notPastDue())
             ->tap(fn ($query) => AcademicYearScope::apply($query, $filters['academic_year_id'] ?? null, 'academicContext', false, (array) $schoolId))
             ->with(['academicContext.semester:id,name', 'academicContext.department:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'academicContext.subject:id,name', 'status:id,name', 'addedBy:id,name'])
             ->when(
@@ -175,6 +176,7 @@ class HomeworkController extends Controller
         [$isStudent,  $departmentId, $schoolId] = $this->getHomeworkFilters($user);
 
         $homework = Homework::query()
+            ->when($isStudent, fn ($query) => $query->notPastDue())
             ->with([
                 'academicContext.academicYear:id,title',
                 'academicContext.semester:id,name',

@@ -59,7 +59,7 @@ Route::middleware(['locale'])->group(function () {
 
     Route::post('/login', [AuthController::class, 'login']);
 
-    Route::middleware(['auth:sanctum', 'throttle:200,1', 'student-staff'])->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:200,1', 'student-staff', 'academic-year-write'])->group(function () {
         Route::get('/user', function (Request $request) {
             return $request->user();
         });
@@ -352,6 +352,7 @@ Route::middleware(['locale'])->group(function () {
             Route::get('/list', 'getAcademicYearList');
             Route::post('/', 'store')->middleware('hasPermission:add academic year');
             Route::post('/update-status', 'updateStatus')->middleware('hasPermission:edit academic year');
+            Route::post('{id}/lock', 'updateLock')->middleware('hasPermission:edit academic year');
             Route::get('{id}', 'show')->middleware('hasPermission:view academic year');
             Route::post('{id}', 'update')->middleware('hasPermission:edit academic year');
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete academic year');

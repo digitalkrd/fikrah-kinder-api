@@ -133,4 +133,63 @@ class StudentProfileFeeSafetyTest extends TestCase
         $this->assertSame(0, DB::transactionLevel());
         $this->assertSame(0, StudentFeeTransaction::count());
     }
+
+    private function prepareLockedYearPayment(): void
+    {
+        DB::statement('CREATE TABLE academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, title TEXT, start_date TEXT, end_date TEXT, status_id INTEGER, is_locked BOOLEAN DEFAULT FALSE, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE fee_types (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT)');
+        DB::statement('CREATE TABLE semesters (id INTEGER PRIMARY KEY, name TEXT, deleted_at TEXT)');
+        foreach (['school_classes', 'sections', 'departments'] as $table) {
+            DB::statement('ALTER TABLE '.$table.' ADD COLUMN name TEXT');
+        }
+        DB::statement('ALTER TABLE discounts ADD COLUMN title TEXT');
+        DB::table('academic_years')->insert([
+            ['id' => 10, 'school_id' => 4, 'title' => 'Old', 'status_id' => 2],
+            ['id' => 11, 'school_id' => 4, 'title' => 'Current', 'status_id' => 1],
+        ]);
+        DB::table('fee_types')->insert(['id' => 5]);
+        DB::table('academic_contexts')->insert(['id' => 100, 'school_id' => 4, 'department_id' => 7, 'academic_year_id' => 10, 'school_class_id' => 19, 'section_id' => 19]);
+        DB::table('student_fee_transactions')->insert(['student_id' => 100, 'academic_context_id' => 100, 'fee_type_id' => 5, 'debt_amount' => 2000000, 'credit_amount' => 0]);
+        \App\Database\AcademicYearLocks::install();
+        DB::table('academic_years')->where('id', 10)->update(['is_locked' => true]);
+    }
+
+    private function payPreviousYear(array $overrides = [])
+    {
+        $request = Request::create('/api/student-fee-transactions', 'POST', array_replace([
+            'student_id' => 100, 'academic_year_id' => 10, 'fee_type_id' => 5,
+            'debt_amount' => 0, 'credit_amount' => 500000, 'date' => '2026-11-16',
+        ], $overrides));
+        $request->setUserResolver(fn () => User::findOrFail(1));
+
+        return (new \App\Http\Controllers\Api\StudentFeeTransactionController)->store($request);
+    }
+
+    public function test_payment_api_can_pay_locked_previous_year_without_changing_original_charge(): void
+    {
+        $this->prepareLockedYearPayment();
+        // A previous-year payment does not require a current-year subject/section context.
+        DB::table('academic_contexts')->where('id', 1)->update(['section_id' => null]);
+        $response = $this->payPreviousYear();
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+        $this->assertEquals(500000, StudentFeeTransaction::where('academic_context_id', 100)->sum('credit_amount'));
+        $this->assertEquals(2000000, StudentFeeTransaction::where('academic_context_id', 100)->sum('debt_amount'));
+        $this->assertSame(1, StudentFeeTransaction::whereHas('academicContext', fn ($q) => $q->where('academic_year_id', 11))->count());
+    }
+
+    public function test_student_profile_edit_still_works_when_previous_year_is_locked(): void
+    {
+        $this->prepareLockedYearPayment();
+        $response = $this->updateProfile();
+        $this->assertSame(200, $response->getStatusCode(), $response->getContent());
+        $this->assertEquals(2000000, StudentFeeTransaction::where('academic_context_id', 100)->sum('debt_amount'));
+    }
+
+    public function test_payment_api_rejects_historical_new_charges_and_discounts(): void
+    {
+        $this->prepareLockedYearPayment();
+        $this->assertSame(422, $this->payPreviousYear(['credit_amount' => 0, 'debt_amount' => 100])->getStatusCode());
+        $this->assertSame(422, $this->payPreviousYear(['personal_discount_amount' => 10])->getStatusCode());
+        $this->assertSame(2, StudentFeeTransaction::count());
+    }
 }

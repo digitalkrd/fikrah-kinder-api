@@ -23,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->alias([
             'locale' => SetLocaleMiddleware::class,
+            'academic-year-write' => \App\Http\Middleware\AcademicYearWriteTransaction::class,
             'hasPermission' => CheckPermissionMiddleware::class,
             'student-staff' => StudentAndStaffMiddleware::class,
         ]);
@@ -45,6 +46,16 @@ return Application::configure(basePath: dirname(__DIR__))
                     $e->getMessage(),
                     'Model Not Found',
                     404
+                );
+            }
+        });
+
+        $exceptions->renderable(function (\Illuminate\Database\QueryException $exception, $request) {
+            if ($request->expectsJson() && str_contains($exception->getMessage(), \App\Database\AcademicYearLocks::MESSAGE)) {
+                return ApiResponseService::error(
+                    ['code' => \App\Database\AcademicYearLocks::MESSAGE],
+                    'This academic year is locked. Ask a school administrator to unlock it before making corrections.',
+                    409
                 );
             }
         });

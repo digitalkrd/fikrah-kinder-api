@@ -5,6 +5,7 @@ namespace App\Jobs;
 use App\Enums\StatusEnum;
 use App\Models\AcademicContext;
 use App\Models\AcademicYear;
+use App\Models\ActionLog;
 use App\Models\Activity;
 use App\Models\StaffClassSubject;
 use App\Models\Student;
@@ -50,10 +51,17 @@ class UpdateAcademicYearJob implements ShouldQueue
             $previousYear = AcademicYear::query()
                 ->where('sort', $previousSort)
                 ->where('school_id', $userSchoolId)
-                ->first();
+                ->lockForUpdate()->first();
 
             if (! $previousYear) {
                 throw new \RuntimeException('Previous academic year not found.');
+            }
+
+            if ($previousYear->status_id == StatusEnum::ACTIVE->value) {
+                throw new \RuntimeException('Deactivate the previous academic year before rollover.');
+            }
+            if ($newYear->is_locked) {
+                throw new \RuntimeException('The target academic year is locked.');
             }
 
             // Step 1: Clone Academic Contexts to new year
@@ -140,6 +148,20 @@ class UpdateAcademicYearJob implements ShouldQueue
                     'staff_id' => $assignment->staff_id,
                     'academic_context_id' => $contextMap[$key],
                 ], ['added_by' => $this->user->id]);
+            }
+
+            // Commit the rollover and its historical lock together. Retries never unlock history.
+            if (! $previousYear->is_locked) {
+                $previousYear->is_locked = true;
+                $previousYear->save();
+                ActionLog::create([
+                    'user_id' => $this->user->id,
+                    'added_by' => $this->user->id,
+                    'action' => 'academic_year_locked',
+                    'note' => 'Automatically locked after successful academic year rollover.',
+                    'old_data' => ['academic_year_id' => $previousYear->id, 'is_locked' => false],
+                    'new_data' => ['academic_year_id' => $previousYear->id, 'is_locked' => true],
+                ]);
             }
         });
     }

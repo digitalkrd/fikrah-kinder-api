@@ -19,11 +19,12 @@ class AcademicYearJobTargetTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:', 'queue.default' => 'database']);
         DB::purge('sqlite');
         foreach ([
+            'action_logs (id INTEGER PRIMARY KEY, user_id INTEGER, added_by INTEGER, action TEXT, note TEXT, old_data TEXT, new_data TEXT, created_at TEXT, updated_at TEXT)',
             'users (id INTEGER PRIMARY KEY, deleted_at TEXT)',
             'staffs (id INTEGER PRIMARY KEY, user_id INTEGER, deleted_at TEXT)',
             'schools (id INTEGER PRIMARY KEY, deleted_at TEXT)',
             'school_staff (school_id INTEGER, staff_id INTEGER)',
-            'academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, title TEXT, sort INTEGER, status_id INTEGER, deleted_at TEXT)',
+            'academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, title TEXT, sort INTEGER, status_id INTEGER, is_locked BOOLEAN DEFAULT FALSE, deleted_at TEXT, updated_at TEXT)',
             'academic_contexts (id INTEGER PRIMARY KEY, school_id INTEGER, academic_year_id INTEGER, department_id INTEGER, school_class_id INTEGER, section_id INTEGER, subject_id INTEGER, semester_id INTEGER, created_at TEXT, updated_at TEXT)',
             'activities (id INTEGER PRIMARY KEY, academic_context_id INTEGER, deleted_at TEXT)',
             'students (id INTEGER PRIMARY KEY, school_id INTEGER, deleted_at TEXT)',
@@ -58,6 +59,9 @@ class AcademicYearJobTargetTest extends TestCase
         $this->assertSame(1, AcademicContext::where('school_id', 4)->where('academic_year_id', 17)->count());
         $this->assertSame(0, AcademicContext::where('academic_year_id', 13)->count());
         $this->assertSame(0, AcademicContext::where('school_id', 1)->count());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 17)->value('is_locked'));
+        $this->assertSame(1, DB::table('action_logs')->count());
     }
 
     public function test_cannot_use_a_year_belonging_to_another_school(): void
@@ -96,5 +100,54 @@ class AcademicYearJobTargetTest extends TestCase
         Queue::fake();
         $this->artisan('academic-year:rollover', ['academic_year_id' => 5, '--school' => 4, '--user' => 1])->assertFailed();
         Queue::assertNothingPushed();
+    }
+
+    public function test_failed_rollover_does_not_lock_previous_year_or_keep_partial_work(): void
+    {
+        $service = $this->createMock(AcademicYearStudentService::class);
+        $service->method('enroll')->willThrowException(new \RuntimeException('Enrollment failed'));
+        try {
+            (new UpdateAcademicYearJob(User::findOrFail(1), 4, 17))->handle($service);
+            $this->fail('Expected rollover to fail.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Enrollment failed', $exception->getMessage());
+        }
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertSame(0, AcademicContext::where('academic_year_id', 17)->count());
+        $this->assertSame(0, DB::table('action_logs')->count());
+    }
+
+    public function test_failure_after_lock_update_rolls_back_both_lock_and_rollover(): void
+    {
+        DB::statement('DROP TABLE action_logs');
+        try {
+            (new UpdateAcademicYearJob(User::findOrFail(1), 4, 17))->handle($this->createMock(AcademicYearStudentService::class));
+            $this->fail('Expected audit failure to abort the transaction.');
+        } catch (\Illuminate\Database\QueryException $exception) {
+            $this->assertStringContainsString('action_logs', $exception->getMessage());
+        }
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertSame(0, AcademicContext::where('academic_year_id', 17)->count());
+    }
+
+    public function test_successful_retry_keeps_source_locked_without_duplicate_lock_log(): void
+    {
+        \App\Database\AcademicYearLocks::install();
+        $job = new UpdateAcademicYearJob(User::findOrFail(1), 4, 17);
+        $service = $this->createMock(AcademicYearStudentService::class);
+        $job->handle($service);
+        $job->handle($service);
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 17)->value('is_locked'));
+        $this->assertSame(1, DB::table('action_logs')->count());
+        $this->assertSame(1, AcademicContext::where('academic_year_id', 17)->count());
+    }
+
+    public function test_previous_active_year_is_not_locked_by_rollover(): void
+    {
+        DB::table('academic_years')->where('id', 12)->update(['status_id' => 1]);
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('Deactivate the previous academic year');
+        (new UpdateAcademicYearJob(User::findOrFail(1), 4, 17))->handle($this->createMock(AcademicYearStudentService::class));
     }
 }

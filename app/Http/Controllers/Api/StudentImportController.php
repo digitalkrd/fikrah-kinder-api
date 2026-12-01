@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use Exception;
 use Carbon\Carbon;
 use App\Models\User;
+use App\Models\Role;
+use App\Enums\RoleTypeEnum;
 use App\Models\Shift;
 use App\Models\School;
 use App\Models\Setting;
@@ -67,6 +69,7 @@ class StudentImportController extends Controller
             $errorCount = 0;
             $errors = [];
             $successfulStudents = [];
+            $credentials = [];
 
             // Process in batches to avoid memory issues
             $batchSize = 50; // Process 50 students at a time
@@ -92,11 +95,20 @@ class StudentImportController extends Controller
                                 continue;
                             }
 
+                            // Never trust school/department/role values from the file
+                            $this->assertRowIsAllowed($studentData, $authUser);
+
                             // Create the student
                             $student = $this->createStudentFromData($studentData, $request);
 
                             if ($student) {
                                 $successfulStudents[] = $student;
+                                // Generated passwords are not stored readable: return them once here
+                                $credentials[] = [
+                                    'student_code' => $studentData['code'],
+                                    'name' => $studentData['name'],
+                                    'password' => $studentData['password'],
+                                ];
                                 $processedCount++;
                             }
                         } catch (Exception $e) {
@@ -145,7 +157,8 @@ class StudentImportController extends Controller
                 'processed_successfully' => $processedCount,
                 'failed_rows' => $errorCount,
                 'errors' => $errors,
-                'students' => $successfulStudents
+                'students' => $successfulStudents,
+                'credentials' => $credentials,
             ], "Import completed. {$processedCount} students created successfully, {$errorCount} failed.");
         } catch (Exception $e) {
             DB::rollBack();
@@ -234,6 +247,37 @@ class StudentImportController extends Controller
         ];
     }
 
+    /**
+     * Rejects a row that targets a school/department the importer does not belong to,
+     * or that would give the new user a non-student (e.g. admin) role.
+     */
+    private function assertRowIsAllowed(array $studentData, User $authUser): void
+    {
+        $schoolId = (int) ($studentData['student_data']['school_id'] ?? 0);
+        $departmentId = (int) ($studentData['student_data']['department_id'] ?? 0);
+
+        if (! in_array($schoolId, UtilityHelper::getUserSchoolIds($authUser), true)) {
+            throw new Exception('You are not allowed to import students into this school.');
+        }
+
+        $department = Department::query()->select('id', 'school_id')->find($departmentId);
+        if (! $department || (int) $department->school_id !== $schoolId) {
+            throw new Exception('The department does not belong to the selected school.');
+        }
+
+        [, $userDepartmentIds] = UtilityHelper::getSchoolAndDepartmentFilter($authUser);
+        $userDepartmentIds = array_map('intval', (array) $userDepartmentIds);
+        if (! empty($userDepartmentIds) && ! in_array($departmentId, $userDepartmentIds, true)) {
+            throw new Exception('You are not allowed to import students into this department.');
+        }
+
+        $role = Role::query()->select('id', 'type', 'school_id')->find($studentData['role_id'] ?? null);
+        if (! $role || $role->type !== RoleTypeEnum::STUDENT->value
+            || ($role->school_id !== null && (int) $role->school_id !== $schoolId)) {
+            throw new Exception('The role must be a student role of the selected school.');
+        }
+    }
+
     private function createStudentFromData($studentData, $request)
     {
         DB::beginTransaction();
@@ -246,7 +290,6 @@ class StudentImportController extends Controller
                 'phone_number' => $studentData['phone_number'],
                 'role_id' => $studentData['role_id'],
                 'password' => Hash::make($studentData['password']),
-                'plain_password' => $studentData['password'],
                 'code' => $studentData['code'],
             ]);
 

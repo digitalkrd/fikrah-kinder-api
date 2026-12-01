@@ -69,7 +69,7 @@ Route::middleware(['locale'])->group(function () {
         Route::post('/change-language', [AuthController::class, 'changeLanguage']);
         Route::post('/update-profile-image', [AuthController::class, 'updateProfileImage']);
 
-        Route::controller(ActionLogController::class)->prefix('action-logs')->group(function () {
+        Route::controller(ActionLogController::class)->prefix('action-logs')->middleware('super-admin')->group(function () {
             Route::get('/', 'index');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
@@ -106,7 +106,7 @@ Route::middleware(['locale'])->group(function () {
             Route::delete('{id}', 'destroy')->middleware('hasPermission:delete department');
         });
 
-        Route::controller(GuardianController::class)->prefix('guardians')->group(function () {
+        Route::controller(GuardianController::class)->prefix('guardians')->middleware('super-admin')->group(function () {
             Route::get('/', 'index');
             Route::post('/', 'store');
             Route::get('{id}', 'show');
@@ -125,20 +125,20 @@ Route::middleware(['locale'])->group(function () {
 
 
         Route::controller(LanguageController::class)->prefix('languages')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('super-admin');
             Route::get('/list', 'getLanguageList');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('super-admin');
+            Route::get('{id}', 'show')->middleware('super-admin');
+            Route::post('{id}', 'update')->middleware('super-admin');
+            Route::delete('{id}', 'destroy')->middleware('super-admin');
         });
 
         Route::controller(ExpectedPaymentPercentageController::class)->prefix('expected-payment-percentages')->group(function () {
-            Route::get('/', 'index');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::get('/', 'index')->middleware('hasPermission:view department class price');
+            Route::post('/', 'store')->middleware('hasPermission:add department class price');
+            Route::get('{id}', 'show')->middleware('hasPermission:view department class price');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit department class price');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete department class price');
         });
 
         Route::controller(NotificationController::class)->prefix('notifications')->group(function () {
@@ -163,12 +163,12 @@ Route::middleware(['locale'])->group(function () {
 
 
         Route::controller(ReligionController::class)->prefix('religions')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('super-admin');
             Route::get('/list', 'getReligionList');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('super-admin');
+            Route::get('{id}', 'show')->middleware('super-admin');
+            Route::post('{id}', 'update')->middleware('super-admin');
+            Route::delete('{id}', 'destroy')->middleware('super-admin');
         });
 
         Route::controller(SchoolClassController::class)->prefix('school-classes')->group(function () {
@@ -182,13 +182,13 @@ Route::middleware(['locale'])->group(function () {
 
 
         Route::controller(SchoolController::class)->prefix('schools')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('super-admin');
             Route::get('/list', 'getSchoolList');
             Route::get('/acadmeic-kinds', 'getAcademicKinds');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('super-admin');
+            Route::get('{id}', 'show')->middleware('super-admin');
+            Route::post('{id}', 'update')->middleware('super-admin');
+            Route::delete('{id}', 'destroy')->middleware('super-admin');
         });
 
         Route::controller(SectionController::class)->prefix('sections')->group(function () {
@@ -221,12 +221,12 @@ Route::middleware(['locale'])->group(function () {
 
 
         Route::controller(ShiftController::class)->prefix('shifts')->group(function () {
-            Route::get('/', 'index');
+            Route::get('/', 'index')->middleware('hasPermission:view setting');
             Route::get('/list', 'getShiftList');
-            Route::post('/', 'store');
-            Route::get('{id}', 'show');
-            Route::post('{id}', 'update');
-            Route::delete('{id}', 'destroy');
+            Route::post('/', 'store')->middleware('hasPermission:edit setting');
+            Route::get('{id}', 'show')->middleware('hasPermission:view setting');
+            Route::post('{id}', 'update')->middleware('hasPermission:edit setting');
+            Route::delete('{id}', 'destroy')->middleware('hasPermission:delete setting');
         });
 
         Route::controller(StaffController::class)->prefix('staffs')->group(function () {
@@ -478,11 +478,11 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StudentImportController::class)->prefix('student-imports')->group(function () {
-            Route::post('', 'store');
+            Route::post('', 'store')->middleware('hasPermission:add student');
         });
 
         Route::controller(StudentFeeTransactionImportController::class)->prefix('student-fee-transaction-imports')->group(function () {
-            Route::post('', 'store');
+            Route::post('', 'store')->middleware('hasPermission:add student fee transaction');
         });
     });
 });

@@ -26,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'academic-year-write' => \App\Http\Middleware\AcademicYearWriteTransaction::class,
             'hasPermission' => CheckPermissionMiddleware::class,
             'student-staff' => StudentAndStaffMiddleware::class,
+            'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

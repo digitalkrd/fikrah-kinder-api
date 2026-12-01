@@ -29,7 +29,6 @@ class User extends Authenticatable
         'language_id',
         'role_id',
         'code',
-        'plain_password',
     ];
 
     /**

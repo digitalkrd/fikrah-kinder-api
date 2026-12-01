@@ -21,6 +21,29 @@ class UtilityHelper
         return $isStudent;
     }
 
+    public const SUPER_ADMIN_ROLE = 'super_admin';
+
+    public static function isSuperAdmin(User $user): bool
+    {
+        return $user?->role?->name === self::SUPER_ADMIN_ROLE;
+    }
+
+    /**
+     * IDs of the schools the user belongs to (student: own school; staff: assigned schools).
+     *
+     * @return int[]
+     */
+    public static function getUserSchoolIds(User $user): array
+    {
+        [$isStudent, , $schoolId] = self::getSchoolAndDepartmentFilter($user);
+
+        if ($isStudent) {
+            return $schoolId ? [(int) $schoolId] : [];
+        }
+
+        return array_map('intval', $schoolId ?? []);
+    }
+
     public static function isTeacher(User $user): bool
     {
         $isTeacher = $user?->role?->type === RoleTypeEnum::TEACHER->value;

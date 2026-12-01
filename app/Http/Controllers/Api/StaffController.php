@@ -267,7 +267,6 @@ class StaffController extends Controller
             'phone_number' => $data['phone_number'],
             'role_id' => $data['role_id'],
             'password' => Hash::make($data['password']),
-            'plain_password' => $data['password'],
         ]);
 
         $attachments = $data['attachments'] ?? [];
@@ -589,7 +588,7 @@ class StaffController extends Controller
         $staff = Staff::query()
             ->excludeSuperAdmin()
             ->with([
-                'user:id,name,phone_number,email,role_id,plain_password',
+                'user:id,name,phone_number,email,role_id',
                 'schools:id,name',
                 'departments:id,name',
                 'status:id,name',
@@ -627,10 +626,6 @@ class StaffController extends Controller
                 }
             })
             ->findOrFail($id);
-
-        if ($staff->user) {
-            $staff->user->makeVisible('plain_password');
-        }
 
         $isBolognaStaff = UtilityHelper::isBolognaStaff($staff);
         $certificate = strtolower($staff->certificate ?? '');
@@ -789,7 +784,6 @@ class StaffController extends Controller
         $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
         if (!empty($data['password'])) {
             $userData['password'] = Hash::make($data['password']);
-            $userData['plain_password'] = $data['password'];
         }
 
         if (!empty($userData)) {

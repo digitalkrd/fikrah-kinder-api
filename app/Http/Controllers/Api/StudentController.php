@@ -236,7 +236,6 @@ class StudentController extends Controller
                 'phone_number' => $data['phone_number'] ?? null,
                 'role_id' => $data['role_id'],
                 'password' => Hash::make($data['password']),
-                'plain_password' => $data['password'],
                 'code' => $studentCode,
             ]);
 
@@ -414,7 +413,7 @@ class StudentController extends Controller
 
         $student = Student::query()
             ->with([
-                'user:id,name,email,phone_number,role_id,plain_password',
+                'user:id,name,email,phone_number,role_id',
                 // 'guardian:id,full_name,job,kinship',
                 'schoolClass:id,name',
                 'section:id,name',
@@ -449,10 +448,6 @@ class StudentController extends Controller
             })
             ->findOrFail($id);
 
-        // Manually reveal the hidden attribute for the nested user relation
-        if ($student->user && $isStaffAdmin) {
-            $student->user->makeVisible('plain_password');
-        }
         return ApiResponseService::success($student, 'Student retrieved successfully');
     }
 
@@ -501,7 +496,6 @@ class StudentController extends Controller
             $userData = Arr::only($data, ['name', 'email', 'phone_number', 'role_id']);
             if (!empty($data['password'])) {
                 $userData['password'] = Hash::make($data['password']);
-                $userData['plain_password'] = $data['password'];
                 //$userData['code'] = $data['student_code'];
             }
 
@@ -1033,7 +1027,7 @@ class StudentController extends Controller
                 'current_school_class_id',
                 'current_section_id'
             )
-            ->with('user:id,email,plain_password')
+            ->with('user:id,email')
             ->whereIn('id', $validated['ids'])
             ->where('school_id', $schoolId)
             ->get();

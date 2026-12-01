@@ -83,7 +83,7 @@ class StudentFeeTransactionImportController extends Controller
 
                         try {
                             // Extract data from Excel row
-                            $transactionData = $this->extractTransactionDataFromRow($row, $headerMap, $schoolId, $authUser->id);
+                            $transactionData = $this->extractTransactionDataFromRow($row, $headerMap, $schoolId, $authUser->id, UtilityHelper::getUserSchoolIds($authUser));
 
                             // Skip if required fields are missing
                             if (empty($transactionData['student_id']) || empty($transactionData['fee_type_id']) || empty($transactionData['transaction_type'])) {
@@ -152,7 +152,7 @@ class StudentFeeTransactionImportController extends Controller
         }
     }
 
-    private function extractTransactionDataFromRow($row, $headerMap, $schoolId, $addedBy)
+    private function extractTransactionDataFromRow($row, $headerMap, $schoolId, $addedBy, array $allowedSchoolIds = [])
     {
         // Helper function to get value from row by column name
         $getValue = function ($columnName, $default = null) use ($row, $headerMap) {
@@ -198,13 +198,18 @@ class StudentFeeTransactionImportController extends Controller
         $student = Student::query()
             ->where('status_id', StatusEnum::ACTIVE->value)
             ->where('student_code', $studentCode)
+            // Only students of the importer's own schools
+            ->whereIn('school_id', $allowedSchoolIds)
             ->first();
 
         if (!$student) {
             throw new Exception("There isn`t an active student with student code $studentCode");
         }
 
-        $feeType = FeeType::query()->where('name', $feeType)->first();
+        $feeType = FeeType::query()
+            ->where('name', $feeType)
+            ->where(fn($q) => $q->where('school_id', $student->school_id)->orWhereNull('school_id'))
+            ->first();
 
         if (!$feeType) {
             throw new Exception("There isn`t fee type named $feeType");

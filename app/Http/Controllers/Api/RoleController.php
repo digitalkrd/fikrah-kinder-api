@@ -17,6 +17,19 @@ use Illuminate\Support\Facades\Validator;
 class RoleController extends Controller
 {
     /**
+     * School admins must never be able to create or rename a role to the
+     * platform super admin role, which unlocks cross-school endpoints.
+     */
+    private static function reservedNameRule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (is_string($value) && strtolower(trim($value)) === UtilityHelper::SUPER_ADMIN_ROLE) {
+                $fail(__('validation.not_in', ['attribute' => $attribute]));
+            }
+        };
+    }
+
+    /**
      * Display a listing of the resource.
      */
     public function index(Request $request)
@@ -98,7 +111,7 @@ class RoleController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('roles', 'name', $request->user())],
+            'name' => ['required', 'string', 'max:255', self::reservedNameRule(), UniqueRule::for('roles', 'name', $request->user())],
             'type' => 'required|string|in:student,staff,teacher',
         ]);
 
@@ -158,7 +171,7 @@ class RoleController extends Controller
             ->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
-            'name' => ['required', 'string', 'max:255', UniqueRule::for('roles', 'name', $request->user())->ignore($role->id)],
+            'name' => ['required', 'string', 'max:255', self::reservedNameRule(), UniqueRule::for('roles', 'name', $request->user())->ignore($role->id)],
             'type' => 'required|string|in:student,staff,teacher',
         ]);
 

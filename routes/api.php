@@ -477,7 +477,7 @@ Route::middleware(['locale'])->group(function () {
         });
 
         Route::controller(StudentImportController::class)->prefix('student-imports')->group(function () {
-            Route::post('', 'store');
+            Route::post('', 'store')->middleware('hasPermission:add student');
         });
 
         Route::controller(StudentFeeTransactionImportController::class)->prefix('student-fee-transaction-imports')->group(function () {

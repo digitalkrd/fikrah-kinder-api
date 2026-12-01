@@ -2,28 +2,29 @@
 
 namespace App\Http\Controllers\Api;
 
-use Exception;
-use Carbon\Carbon;
-use App\Models\User;
-use App\Models\Shift;
+use App\Enums\FeeTypeEnum;
+use App\Enums\RoleTypeEnum;
+use App\Http\Controllers\Controller;
+use App\Models\AcademicContext;
+use App\Models\Department;
+use App\Models\Discount;
 use App\Models\School;
 use App\Models\Setting;
+use App\Models\Shift;
 use App\Models\Student;
-use App\Models\Discount;
-use App\Enums\FeeTypeEnum;
-use App\Models\Department;
-use Illuminate\Http\Request;
-use App\Helpers\UtilityHelper;
-use App\Models\AcademicContext;
-use App\Services\StudentService;
-use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\Controller;
-use App\Services\ApiResponseService;
-use Illuminate\Support\Facades\Hash;
 use App\Models\StudentFeeTransaction;
+use App\Models\User;
+use App\Rules\RoleTypeRule;
+use App\Services\ApiResponseService;
+use App\Services\StudentService;
+use Carbon\Carbon;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use Illuminate\Support\Facades\Validator;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class StudentImportController extends Controller
@@ -32,360 +33,345 @@ class StudentImportController extends Controller
 
     public function store(Request $request)
     {
-        // Validate the uploaded file
         $validator = Validator::make($request->all(), [
-            'excel_file' => 'required|file|mimes:xlsx,xls,csv|max:10240', // Max 10MB
+            'excel_file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'role_id' => ['required', 'exists:roles,id', new RoleTypeRule([RoleTypeEnum::STUDENT->value])],
+            'school_id' => 'required|exists:schools,id',
+            'department_id' => 'required|exists:departments,id',
+            'current_school_class_id' => 'required|exists:school_classes,id',
+            'current_section_id' => 'required|exists:sections,id',
+            'status_id' => 'required|exists:statuses,id',
+            'shift_id' => 'nullable|exists:shifts,id',
+            'admission_date' => 'nullable|date',
+            'student_type' => 'nullable|in:zindany_syase,shahidana',
+            'has_clothing' => 'nullable|boolean',
+            'has_student_identity' => 'nullable|boolean',
+            'has_first_semester_food' => 'nullable|boolean',
+            'has_second_semester_food' => 'nullable|boolean',
+            'has_book' => 'nullable|boolean',
         ]);
 
         if ($validator->fails()) {
             return ApiResponseService::validation($validator->errors(), __('trans.validation_failed'));
         }
 
-        $file = $request->file('excel_file');
+        $sharedData = $validator->validated();
         $authUser = $request->user();
-        [$departmentId, $schoolId] = UtilityHelper::getDepartmentAndSchoolId($authUser);
+        $transactionStarted = false;
 
         try {
-            // Load the Excel file
-            $spreadsheet = IOFactory::load($file->getPathname());
-            $worksheet = $spreadsheet->getActiveSheet();
-            $data = $worksheet->toArray();
+            $spreadsheet = IOFactory::load($request->file('excel_file')->getPathname());
+            $rows = $spreadsheet->getActiveSheet()->toArray();
+            $headers = array_shift($rows);
 
-            // Remove header row
-            $headers = array_shift($data);
+            if (empty($headers)) {
+                return ApiResponseService::error([], 'The Excel file must include a header row.', 400);
+            }
 
-            // Map headers to column indices for easy access
-            $headerMap = array_flip(array_map('trim', array_map('strtolower', $headers)));
+            $headerMap = array_flip(array_map(fn($header) => trim(strtolower((string) $header)), $headers));
+            $rows = array_values(array_filter($rows, fn($row) => !empty(array_filter($row))));
 
-            // Filter out empty rows
-            $data = array_filter($data, function ($row) {
-                return !empty(array_filter($row));
-            });
-
-            $totalRows = count($data);
+            $totalRows = count($rows);
             $processedCount = 0;
-            $errorCount = 0;
             $errors = [];
             $successfulStudents = [];
 
-            // Process in batches to avoid memory issues
-            $batchSize = 50; // Process 50 students at a time
-            $batches = array_chunk($data, $batchSize);
-
             DB::beginTransaction();
+            $transactionStarted = true;
 
-            foreach ($batches as $batchIndex => $batch) {
-
+            foreach ($rows as $rowIndex => $row) {
+                $actualRowIndex = $rowIndex + 2;
 
                 try {
-                    foreach ($batch as $rowIndex => $row) {
-                        $actualRowIndex = ($batchIndex * $batchSize) + $rowIndex + 2; // +2 because we removed header and Excel is 1-indexed
+                    $studentData = $this->extractStudentDataFromRow(
+                        $row,
+                        $headerMap,
+                        $sharedData,
+                        $authUser->id
+                    );
 
-                        try {
-                            // Extract data from Excel row
-                            $studentData = $this->extractStudentDataFromRow($row, $headerMap, $schoolId, $authUser->id);
-
-                            // Skip if required fields are missing
-                            if (empty($studentData['name']) || empty($studentData['student_data']['full_name']['ckb'])) {
-                                $errors[] = "Row {$actualRowIndex}: Missing required fields (name or full_name_ckb)";
-                                $errorCount++;
-                                continue;
-                            }
-
-                            // Create the student
-                            $student = $this->createStudentFromData($studentData, $request);
-
-                            if ($student) {
-                                $successfulStudents[] = $student;
-                                $processedCount++;
-                            }
-                        } catch (Exception $e) {
-                            $errors[] = "Row {$actualRowIndex}: " . $e->getMessage();
-                            $errorCount++;
-                            // continue;
-
-                            DB::rollBack();
-
-                            return ApiResponseService::error([
-                                'total_rows' => $totalRows,
-                                'processed_successfully' => 0,
-                                'failed_rows' => $errorCount,
-                                'errors' => $errors,
-                            ], "Import failed. No students were created.");
-                        }
+                    if (empty($studentData['name']) || empty($studentData['student_data']['full_name']['ckb'])) {
+                        throw new Exception('Missing required fields: name and full_name_ckb are required.');
                     }
 
-                    DB::commit();
+                    $student = $this->createStudentFromData($studentData, $authUser->id);
+                    $successfulStudents[] = $student;
+                    $processedCount++;
                 } catch (Exception $e) {
-
-                    // Log exact details before rollback
-                    Log::error("Student import failed", [
-                        'row_index' => $actualRowIndex,
-                        'error_message' => $e->getMessage(),
-                        'student_data' => $studentData ?? null, // logs values extracted from Excel
-                        'trace' => $e->getTraceAsString(),
-                    ]);
-
-                    DB::rollBack();
-                    $errors[] = "Batch {$batchIndex} failed: " . $e->getMessage();
-                    $errorCount += count($batch);
-
-                    return ApiResponseService::error([
-                        'total_rows' => $totalRows,
-                        'processed_successfully' => 0,
-                        'failed_rows' => $errorCount,
-                        'errors' => $errors,
-                    ], "Import failed. No students were created.");
+                    $errors[] = "Row {$actualRowIndex}: " . $e->getMessage();
                 }
             }
 
+            if ($processedCount === 0) {
+                DB::rollBack();
+                $transactionStarted = false;
+
+                return ApiResponseService::error([
+                    'total_rows' => $totalRows,
+                    'processed_successfully' => 0,
+                    'failed_rows' => count($errors),
+                    'errors' => $errors,
+                ], 'Import failed. No students were created.', 422);
+            }
+
             DB::commit();
+            $transactionStarted = false;
+
             return ApiResponseService::success([
                 'total_rows' => $totalRows,
                 'processed_successfully' => $processedCount,
-                'failed_rows' => $errorCount,
+                'failed_rows' => count($errors),
                 'errors' => $errors,
-                'students' => $successfulStudents
-            ], "Import completed. {$processedCount} students created successfully, {$errorCount} failed.");
+                'students' => $successfulStudents,
+            ], "Import completed. {$processedCount} students created successfully, " . count($errors) . ' failed.');
         } catch (Exception $e) {
-            DB::rollBack();
+            if ($transactionStarted) {
+                DB::rollBack();
+            }
+
+            Log::error('Student import failed', [
+                'error_message' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
             return ApiResponseService::error([], 'Failed to process Excel file: ' . $e->getMessage(), 400);
         }
     }
 
-    private function extractStudentDataFromRow($row, $headerMap, $schoolId, $addedBy)
+    private function extractStudentDataFromRow(array $row, array $headerMap, array $sharedData, int $addedBy): array
     {
-        // Helper function to get value from row by column name
-        $getValue = function ($columnName, $default = null) use ($row, $headerMap) {
+        $getValue = function (string $columnName, mixed $default = null) use ($row, $headerMap) {
             $index = $headerMap[strtolower($columnName)] ?? null;
-            if ($index !== null && isset($row[$index])) {
-                $value = trim($row[$index]);
-                return empty($value) ? $default : $value;
+            if ($index !== null && array_key_exists($index, $row)) {
+                $value = is_string($row[$index]) ? trim($row[$index]) : $row[$index];
+                return $value === '' || $value === null ? $default : $value;
             }
+
             return $default;
         };
 
-        // Generate school code
-        $schoolName = School::where('id', $schoolId)->value('name');
-        $words = explode(' ', $schoolName);
-        $abbreviation = strtoupper(collect($words)->map(fn($word) => $word[0])->join(''));
-        $randomNumber = random_int(100000, 999999);
-        $studentCode = $abbreviation . $randomNumber;
-
-        // Handle phone number logic
-        $phoneNumber = $getValue('phone_number');
-        if (empty($phoneNumber)) {
-            $phoneNumber = $getValue('parent_phone_number', '0');
-        }
-
-        // Handle birth date formatting
-        $birthDate = $getValue('birth_date');
-        if (!empty($birthDate)) {
-            try {
-                // Try to parse different date formats
-                if (is_numeric($birthDate)) {
-                    // Excel date serial number
-                    $birthDate = Date::excelToDateTimeObject($birthDate)->format('Y-m-d');
-                } else {
-                    // String date
-                    $birthDate = Carbon::parse($birthDate)->format('Y-m-d');
-                }
-            } catch (Exception $e) {
-                throw new Exception("Invalid birth_date format");
-            }
-        }
+        $studentCode = $this->generateStudentCode((int) $sharedData['school_id']);
+        $phoneNumber = $getValue('phone_number', $getValue('parent_phone_number'));
 
         return [
-            // User data
             'name' => $getValue('name'),
-            'email' => $getValue('email'), // Can be null
+            'email' => $getValue('email'),
             'phone_number' => $phoneNumber,
-            'role_id' => $getValue('role_id', 4), // Default student role ID, adjust as needed
-            'password' => str_pad(random_int(0, 99999999), 8, '0', STR_PAD_LEFT), // 8-digit random password
+            'role_id' => $sharedData['role_id'],
+            'password' => $this->generatePassword(),
             'code' => $studentCode,
-
-            // Student data
             'student_data' => [
                 'full_name' => [
-                    'en' => $getValue('full_name_en'), // Use CKB as fallback for EN
-                    'ar' => $getValue('full_name_ckb'), // Use CKB as fallback for AR
-                    'ckb' => $getValue('full_name_ckb')
+                    'en' => $getValue('full_name_en', $getValue('full_name_ckb')),
+                    'ar' => $getValue('full_name_ar', $getValue('full_name_ckb')),
+                    'ckb' => $getValue('full_name_ckb'),
                 ],
                 'record_page_number' => $getValue('record_page_number'),
-                'school_id' => $getValue('school_id', $schoolId),
-                'department_id' => $getValue('department_id'),
-                'current_school_class_id' => $getValue('current_school_class_id'),
-                'current_section_id' => $getValue('current_section_id'),
-                'birth_date' => $birthDate,
-                'religion_id' => $getValue('relegion_id'), // Note: typo in your column name
-                'gender' => $getValue('gender', 'male'),
+                'school_id' => $sharedData['school_id'],
+                'department_id' => $sharedData['department_id'],
+                'current_school_class_id' => $sharedData['current_school_class_id'],
+                'current_section_id' => $sharedData['current_section_id'],
+                'shift_id' => $sharedData['shift_id'] ?? null,
+                'birth_date' => $this->formatExcelDate($getValue('birth_date'), 'birth_date'),
+                'religion_id' => $getValue('religion_id'),
+                'gender' => $getValue('gender'),
                 'blood_group' => $getValue('blood_group'),
-                'admission_date' => now()->format('Y-m-d'), // Current date as requested
+                'admission_date' => $sharedData['admission_date'] ?? now()->format('Y-m-d'),
                 'birth_place' => $getValue('birth_place'),
                 'nationality' => $getValue('nationality'),
-                'address' => $getValue('address'),
-                'status_id' => $getValue('status_id', 1), // Default status ID, adjust as needed
+                'address' => $getValue('address', '-'),
+                'status_id' => $sharedData['status_id'],
                 'national_card_number' => $getValue('national_card_number'),
-                'parwarda_student_code' => $getValue('parwarda_stuent_code'), // Note: typo in your column name
+                'average_mark' => $getValue('average_mark'),
+                'parwarda_student_code' => $getValue('parwarda_student_code'),
                 'mother_full_name' => $getValue('mother_full_name'),
+                'registered_school' => $getValue('registered_school'),
                 'student_code' => $studentCode,
+                'is_zindany_syase' => ($sharedData['student_type'] ?? null) === 'zindany_syase',
+                'is_shahidana' => ($sharedData['student_type'] ?? null) === 'shahidana',
+                'has_clothing' => (bool) ($sharedData['has_clothing'] ?? false),
+                'has_student_identity' => (bool) ($sharedData['has_student_identity'] ?? false),
+                'has_first_semester_food' => (bool) ($sharedData['has_first_semester_food'] ?? false),
+                'has_second_semester_food' => (bool) ($sharedData['has_second_semester_food'] ?? false),
+                'has_book' => (bool) ($sharedData['has_book'] ?? false),
                 'added_by' => $addedBy,
-            ]
+            ],
         ];
     }
 
-    private function createStudentFromData($studentData, $request)
+    private function createStudentFromData(array $studentData, int $addedBy): Student
     {
-        DB::beginTransaction();
+        $user = User::create([
+            'name' => $studentData['name'],
+            'email' => $studentData['email'],
+            'phone_number' => $studentData['phone_number'],
+            'role_id' => $studentData['role_id'],
+            'password' => Hash::make($studentData['password']),
+            'plain_password' => $studentData['password'],
+            'code' => $studentData['code'],
+        ]);
 
-        try {
-            // 1. Create user
-            $user = User::create([
-                'name' => $studentData['name'],
-                'email' => $studentData['email'],
-                'phone_number' => $studentData['phone_number'],
-                'role_id' => $studentData['role_id'],
-                'password' => Hash::make($studentData['password']),
-                'plain_password' => $studentData['password'],
-                'code' => $studentData['code'],
-            ]);
+        $data = $studentData['student_data'];
+        $data['user_id'] = $user->id;
 
-            // Prepare student data
-            $data = $studentData['student_data'];
-            $data['user_id'] = $user->id;
-
-            // Set default shift if empty
-            // if (empty($data['shift_id'])) {
+        if (empty($data['shift_id'])) {
             $data['shift_id'] = Shift::where('school_id', $data['school_id'])->value('id');
-            // }
+        }
 
-            if (empty($data['address'])) {
-                $data['address'] = '-';
-            }
+        $this->validateStudentData($data);
 
-            // 2. Create student
-            $student = Student::create($data);
+        $student = Student::create($data);
 
-            // 3. Assign to class
-            $studentsToAssign = [
-                [
-                    'student_id' => $student->id,
-                    'school_class_id' => $data['current_school_class_id'],
-                    'section_id' => $data['current_section_id'],
-                ]
-            ];
+        $this->studentService->assignStudentsToClasses([
+            [
+                'student_id' => $student->id,
+                'school_class_id' => $data['current_school_class_id'],
+                'section_id' => $data['current_section_id'],
+            ],
+        ], [], $addedBy);
 
-            $this->studentService->assignStudentsToClasses(
-                $studentsToAssign,
-                [],
-                $request->user()->id
-            );
+        $this->createStudentFeeTransactions($student, $data, $addedBy);
 
-            // 4. Auto-create student fee transactions (same logic as original)
-            $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
+        return $student;
+    }
 
+    private function validateStudentData(array $data): void
+    {
+        $validator = Validator::make($data, [
+            'full_name.ckb' => 'required|string|max:255',
+            'school_id' => 'required|exists:schools,id',
+            'department_id' => 'required|exists:departments,id',
+            'current_school_class_id' => 'required|exists:school_classes,id',
+            'current_section_id' => 'required|exists:sections,id',
+            'shift_id' => 'nullable|exists:shifts,id',
+            'birth_date' => 'required|date|before:today',
+            'religion_id' => 'nullable|exists:religions,id',
+            'gender' => 'required|in:male,female,other',
+            'blood_group' => 'nullable|string|max:5',
+            'admission_date' => 'required|date',
+            'address' => 'nullable|string|max:500',
+            'status_id' => 'required|exists:statuses,id',
+            'national_card_number' => 'nullable|string|max:100',
+            'average_mark' => 'nullable|numeric|min:0|max:100',
+            'parwarda_student_code' => 'nullable|string|max:100',
+            'mother_full_name' => 'nullable|string|max:255',
+            'registered_school' => 'nullable|string|max:255',
+        ]);
 
-// 4.a Ensure department exists
-            if (! $department) {
-                Log::warning("Invalid department for student", [
-                    'student_id' => $student->id,
-                    'department_id' => $student->department_id,
-                ]);
-                return $student; // continue import, skip fee creation
-            }
-
-// 4.b Ensure department has school/year
-            if (empty($department->school_id) || empty($department->academic_year_id)) {
-                Log::warning("Department missing school_id or academic_year_id", [
-                    'student_id' => $student->id,
-                    'department_id' => $student->department_id,
-                    'school_id' => $department->school_id,
-                    'academic_year_id' => $department->academic_year_id,
-                ]);
-                return $student; // skip fee creation but continue import
-            }
-
-            $academicContext = AcademicContext::query()
-                ->where('school_id', $department->school_id)
-                ->where('academic_year_id', $department->academic_year_id)
-                ->where('department_id', $student->department_id)
-                ->where('school_class_id', $student->current_school_class_id)
-                ->where('section_id', $student->current_section_id)
-                ->first();
-
-
-// 4.d If no academic context found, log instead of throw
-            if (! $academicContext) {
-                Log::warning("Missing academic context for student", [
-                    'student_id' => $student->id,
-                    'department_id' => $student->department_id,
-                    'school_class_id' => $student->current_school_class_id,
-                    'section_id' => $student->current_section_id,
-                    'school_id' => $department->school_id,
-                    'academic_year_id' => $department->academic_year_id,
-                ]);
-                return $student; // skip fee creation, continue import
-            }
-
-            if ($academicContext) {
-                $userId = $request->user()->id;
-                $now = now()->toDateTimeString();
-                $tuitionFee = $this->getTuitionFee($student);
-
-                if (!is_null($tuitionFee)) {
-                    $feeTypes = [
-                        FeeTypeEnum::STUDYFEE->value => $tuitionFee,
-                    ];
-
-                    foreach ($feeTypes as $id => $amount) {
-                        if ($amount && $amount > 0) {
-                            $discountId = null;
-                            $zindanySyaseDiscountPercentage = null;
-                            $shahidanaDiscountPercentage = null;
-                            $governmentDiscountPercentage = null;
-
-                            if ($id === FeeTypeEnum::STUDYFEE->value) {
-                                if ($student->is_zindany_syase == 1) {
-                                    $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')
-                                        ->where('school_id', $data['school_id'])->value('value');
-                                } else if ($student->is_shahidana == 1) {
-                                    $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')
-                                        ->where('school_id', $data['school_id'])->value('value');
-                                } else {
-                                    $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
-                                    $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')
-                                        ->where('school_id', $data['school_id'])->value('value');
-                                }
-                            }
-
-                            StudentFeeTransaction::create([
-                                'student_id' => $student->id,
-                                'academic_context_id' => $academicContext->id,
-                                'fee_type_id' => $id,
-                                'discount_id' => $discountId,
-                                'government_discount_percentage' => $governmentDiscountPercentage,
-                                'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
-                                'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
-                                'date' => $now,
-                                'note' => FeeTypeEnum::labelByValue($id),
-                                'debt_amount' => $amount,
-                                'credit_amount' => 0,
-                                'added_by' => $userId,
-                            ]);
-                        }
-                    }
-                }
-            }
-
-            DB::commit();
-            return $student;
-        } catch (Exception $e) {
-            DB::rollBack();
-            throw $e;
+        if ($validator->fails()) {
+            throw new Exception($validator->errors()->first());
         }
     }
 
-    private function getTuitionFee($student)
+    private function createStudentFeeTransactions(Student $student, array $data, int $addedBy): void
+    {
+        $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
+
+        if (!$department || empty($department->school_id) || empty($department->academic_year_id)) {
+            Log::warning('Department missing school_id or academic_year_id during student import', [
+                'student_id' => $student->id,
+                'department_id' => $student->department_id,
+            ]);
+            return;
+        }
+
+        $academicContext = AcademicContext::query()
+            ->where('school_id', $department->school_id)
+            ->where('academic_year_id', $department->academic_year_id)
+            ->where('department_id', $student->department_id)
+            ->where('school_class_id', $student->current_school_class_id)
+            ->where('section_id', $student->current_section_id)
+            ->first();
+
+        if (!$academicContext) {
+            Log::warning('Missing academic context during student import', [
+                'student_id' => $student->id,
+                'department_id' => $student->department_id,
+                'school_class_id' => $student->current_school_class_id,
+                'section_id' => $student->current_section_id,
+            ]);
+            return;
+        }
+
+        $feeTypes = [
+            FeeTypeEnum::STUDYFEE->value => $this->getTuitionFee($student),
+            FeeTypeEnum::FIRSTSEMESTERFOOD->value => $data['has_first_semester_food'] ? Setting::where('key', 'first_semester_food_fee')->where('school_id', $data['school_id'])->value('value') : null,
+            FeeTypeEnum::BOOK->value => $data['has_book'] ? Setting::where('key', 'book_fee')->where('school_id', $data['school_id'])->value('value') : null,
+            FeeTypeEnum::CLOTHING->value => $data['has_clothing'] ? Setting::where('key', 'clothing_fee')->where('school_id', $data['school_id'])->value('value') : null,
+            FeeTypeEnum::STUDENTIDENTITY->value => $data['has_student_identity'] ? Setting::where('key', 'student_identity_fee')->where('school_id', $data['school_id'])->value('value') : null,
+            FeeTypeEnum::SECONDSEMESTERFOOD->value => $data['has_second_semester_food'] ? Setting::where('key', 'second_semester_food_fee')->where('school_id', $data['school_id'])->value('value') : null,
+        ];
+
+        foreach ($feeTypes as $feeTypeId => $amount) {
+            if (!$amount || $amount <= 0) {
+                continue;
+            }
+
+            $discountId = null;
+            $zindanySyaseDiscountPercentage = null;
+            $shahidanaDiscountPercentage = null;
+            $governmentDiscountPercentage = null;
+
+            if ($feeTypeId === FeeTypeEnum::STUDYFEE->value) {
+                if ($student->is_zindany_syase == 1) {
+                    $zindanySyaseDiscountPercentage = Setting::where('key', 'zindany_syase_discount_percentage')->where('school_id', $data['school_id'])->value('value');
+                } elseif ($student->is_shahidana == 1) {
+                    $shahidanaDiscountPercentage = Setting::where('key', 'shahidana_discount_percentage')->where('school_id', $data['school_id'])->value('value');
+                } else {
+                    $discountId = Discount::where('academic_context_id', $academicContext->id)->value('id');
+                    $governmentDiscountPercentage = Setting::where('key', 'government_discount_percentage')->where('school_id', $data['school_id'])->value('value');
+                }
+            }
+
+            StudentFeeTransaction::create([
+                'student_id' => $student->id,
+                'academic_context_id' => $academicContext->id,
+                'fee_type_id' => $feeTypeId,
+                'discount_id' => $discountId,
+                'government_discount_percentage' => $governmentDiscountPercentage,
+                'zindany_syase_discount_percentage' => $zindanySyaseDiscountPercentage,
+                'shahidana_discount_percentage' => $shahidanaDiscountPercentage,
+                'date' => now()->toDateTimeString(),
+                'note' => FeeTypeEnum::labelByValue($feeTypeId),
+                'debt_amount' => $amount,
+                'credit_amount' => 0,
+                'added_by' => $addedBy,
+            ]);
+        }
+    }
+
+    private function formatExcelDate(mixed $value, string $fieldName): ?string
+    {
+        if (empty($value)) {
+            return null;
+        }
+
+        try {
+            if (is_numeric($value)) {
+                return Date::excelToDateTimeObject($value)->format('Y-m-d');
+            }
+
+            return Carbon::parse($value)->format('Y-m-d');
+        } catch (Exception) {
+            throw new Exception("Invalid {$fieldName} format");
+        }
+    }
+
+    private function generateStudentCode(int $schoolId): string
+    {
+        $schoolName = School::where('id', $schoolId)->value('name') ?: 'STUDENT';
+        $words = preg_split('/\s+/', trim($schoolName));
+        $abbreviation = strtoupper(collect($words)->filter()->map(fn($word) => $word[0])->join(''));
+
+        return $abbreviation . random_int(100000, 999999);
+    }
+
+    private function generatePassword(): string
+    {
+        return str_pad((string) random_int(0, 99999999), 8, '0', STR_PAD_LEFT);
+    }
+
+    private function getTuitionFee(Student $student): mixed
     {
         return DB::table('department_school_class_prices')
             ->where('department_id', $student->department_id)

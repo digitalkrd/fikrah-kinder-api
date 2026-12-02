@@ -1,5 +1,48 @@
 # Academic year locking
 
+## Automatic activation rollover (schools 4 and 11)
+
+Requesting activation through `POST /api/academic-years/update-status` now queues
+`UpdateAcademicYearJob` with the exact school, year, source year and staff user.
+The new year stays INACTIVE with `rollover_status: "pending"`; the old year stays
+ACTIVE, and departments and leave balances are unchanged. Only a successful job
+switches years, updates departments/leave balances, marks the request `completed`,
+and locks the old year, together with student/subject/tuition changes in one
+transaction. If PM2 is down, the request waits without switching years. Failure
+rolls back all rollover/activation changes and marks the request `failed`; the
+old year remains usable. A retried successful job cannot promote or add leave
+balance twice.
+
+The API's normal year responses and year-list dropdown expose `rollover_status`
+(`null`, `pending`, `completed`, `failed`). Frontends should use the returned
+`status_id` as the active-year state; the activation-request response means
+pending, not active. Refresh/poll the year list to show completion or failure.
+Repeated clicks while pending reuse the request without another queue row.
+Pending years cannot be edited, locked, deactivated or deleted through these APIs.
+Only one activation can be pending per school. First-year setup with no source
+year remains synchronous because there is no rollover to perform.
+
+Deploy the new `rollover_status` migration before serving the updated code. Queue
+insertion and the pending flag commit atomically on the application database,
+using the `database` connection and `academic-year-rollover` queue. The worker
+cannot see the job until the request transaction commits. Keep
+`DB_QUEUE_RETRY_AFTER=660` (greater than the job's 600-second timeout).
+
+Configure one persistent server worker using Supervisor/systemd or your process
+manager, with automatic restart:
+
+```sh
+php artisan queue:work database --queue=academic-year-rollover --tries=1 --timeout=600
+```
+
+After deployment run `php artisan config:cache` and `php artisan queue:restart`.
+This worker is server setup, not a command an admin needs to run each year. The
+manual rollover command remains available for deliberate recovery; failed jobs
+still require investigation/retry. Activation now commits only inside the successful worker transaction; a worker
+error leaves the old active year unchanged.
+Already active years are not automatically rerun by this deployment; do not toggle
+an already completed year simply to trigger a new rollover.
+
 Deploy the code, run `php artisan migrate --force`, then restart queue workers
 (`php artisan queue:restart`). The migration leaves all years unlocked. Existing
 clients need no change for normal current-year work.

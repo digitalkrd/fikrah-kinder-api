@@ -7,9 +7,11 @@ use App\Models\AcademicContext;
 use App\Models\AcademicYear;
 use App\Models\ActionLog;
 use App\Models\Activity;
+use App\Models\School;
 use App\Models\StaffClassSubject;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\AcademicYearActivationService;
 use App\Services\AcademicYearStudentService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -26,11 +28,21 @@ class UpdateAcademicYearJob implements ShouldQueue
 
     public $failOnTimeout = true;
 
+    // Class defaults also support jobs serialized before activation was automatic.
+    public bool $activateYear = false;
+
+    public ?int $sourceYearId = null;
+
     public function __construct(
         public User $user,
         public int $schoolId,
         public int $academicYearId,
-    ) {}
+        bool $activateYear = false,
+        ?int $sourceYearId = null,
+    ) {
+        $this->activateYear = $activateYear;
+        $this->sourceYearId = $sourceYearId;
+    }
 
     public function handle(AcademicYearStudentService $studentYearService): void
     {
@@ -41,12 +53,25 @@ class UpdateAcademicYearJob implements ShouldQueue
                 throw new \RuntimeException('The user is not assigned to the requested school.');
             }
 
+            if ($this->activateYear) {
+                School::whereKey($userSchoolId)->lockForUpdate()->firstOrFail();
+            }
+
             // Pin the queued work to the requested year; never substitute another active year.
             $newYear = AcademicYear::query()
                 ->whereKey($this->academicYearId)
-                ->where('status_id', StatusEnum::ACTIVE->value)
+                ->when(! $this->activateYear, fn ($query) => $query->where('status_id', StatusEnum::ACTIVE->value))
                 ->where('school_id', $userSchoolId)
                 ->lockForUpdate()->firstOrFail();
+            if ($this->activateYear) {
+                if ($newYear->rollover_status === 'completed') {
+                    return; // A delivered-again job must not activate or promote twice.
+                }
+                if ((int) $newYear->status_id !== StatusEnum::INACTIVE->value
+                    || ! in_array($newYear->rollover_status, ['pending', 'failed'], true)) {
+                    throw new \RuntimeException('No pending activation request exists for this year.');
+                }
+            }
             $previousSort = $newYear->sort - 1;
             $previousYear = AcademicYear::query()
                 ->where('sort', $previousSort)
@@ -57,7 +82,12 @@ class UpdateAcademicYearJob implements ShouldQueue
                 throw new \RuntimeException('Previous academic year not found.');
             }
 
-            if ($previousYear->status_id == StatusEnum::ACTIVE->value) {
+            if ($this->activateYear && ($previousYear->id !== $this->sourceYearId
+                || (int) $previousYear->status_id !== StatusEnum::ACTIVE->value || $previousYear->is_locked)) {
+                throw new \RuntimeException('The activation source year changed; request activation again after reviewing the school.');
+            }
+
+            if (! $this->activateYear && $previousYear->status_id == StatusEnum::ACTIVE->value) {
                 throw new \RuntimeException('Deactivate the previous academic year before rollover.');
             }
             if ($newYear->is_locked) {
@@ -157,6 +187,12 @@ class UpdateAcademicYearJob implements ShouldQueue
                 }
             }
 
+            if ($this->activateYear) {
+                app(AcademicYearActivationService::class)->activate($newYear);
+                $newYear->rollover_status = 'completed';
+                $newYear->save();
+            }
+
             // Commit the rollover and its historical lock together. Retries never unlock history.
             if (! $previousYear->is_locked) {
                 $previousYear->is_locked = true;
@@ -171,5 +207,14 @@ class UpdateAcademicYearJob implements ShouldQueue
                 ]);
             }
         });
+    }
+
+    public function failed(?\Throwable $exception): void
+    {
+        if ($this->activateYear) {
+            AcademicYear::whereKey($this->academicYearId)->where('school_id', $this->schoolId)
+                ->where('status_id', StatusEnum::INACTIVE->value)->where('rollover_status', 'pending')
+                ->update(['rollover_status' => 'failed']);
+        }
     }
 }

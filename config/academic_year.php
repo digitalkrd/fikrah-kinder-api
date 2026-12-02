@@ -7,6 +7,7 @@ return [
     'tuition_amount' => 2000000,
     'schools' => [
         11 => [
+            'automatic_rollover' => true,
             'tuition_source' => 'department_school_class_prices',
             'progression' => 'next_higher_sort',
             // Each department's final stage, including both IT branches.
@@ -17,6 +18,7 @@ return [
             'exclude_retired_contexts' => true,
         ],
         4 => [
+            'automatic_rollover' => true,
             'promotion_overrides' => [27 => 28, 89 => 19],
             'kindergarten_class_ids' => [87, 88, 89],
             'auto_promote_kindergarten' => true,

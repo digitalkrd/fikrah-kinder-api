@@ -5,6 +5,7 @@ namespace App\Helpers;
 use App\Models\User;
 use App\Models\Staff;
 use App\Models\School;
+use App\Models\Department;
 use App\Enums\RoleEnum;
 use App\Models\Student;
 use App\Enums\RoleTypeEnum;
@@ -77,11 +78,46 @@ class UtilityHelper
             $departmentId = $user->student?->department_id;
             $schoolId = $user->student?->school_id;
         } else {
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+            [$departmentId, $schoolId] = self::staffScope($user);
         }
 
         return [$isStudent, $departmentId, $schoolId];
+    }
+
+    /** Placeholder id that matches no row: keeps "whereIn" filters closed. */
+    public const NO_ACCESS = 0;
+
+    /**
+     * Departments and schools a staff member may see, as [departmentIds, schoolIds].
+     *
+     * Fails closed: controllers skip their filter when a list is empty, which used to
+     * expose every school. A staff member without schools now gets [NO_ACCESS]; one with
+     * schools but no departments gets the departments of their own schools.
+     *
+     * Pass $fallbackToSchoolDepartments = false only where the caller always filters by
+     * school itself and treats "no departments" as "whole school" (the dashboard).
+     *
+     * @return array{0: int[], 1: int[]}
+     */
+    public static function staffScope(User $user, bool $fallbackToSchoolDepartments = true): array
+    {
+        $staff = $user->staff;
+        $schoolIds = $staff ? $staff->schools()->pluck('schools.id')->map(fn ($id) => (int) $id)->all() : [];
+        if ($schoolIds === []) {
+            return [[self::NO_ACCESS], [self::NO_ACCESS]];
+        }
+
+        $departmentIds = $staff->departments()
+            ->whereIn('departments.school_id', $schoolIds)
+            ->pluck('departments.id')->map(fn ($id) => (int) $id)->all();
+        if ($departmentIds === [] && ! $fallbackToSchoolDepartments) {
+            return [[], $schoolIds];
+        }
+        if ($departmentIds === []) {
+            $departmentIds = Department::whereIn('school_id', $schoolIds)->pluck('id')->map(fn ($id) => (int) $id)->all();
+        }
+
+        return [$departmentIds ?: [self::NO_ACCESS], $schoolIds];
     }
 
     public static function getDepartmentAndSchoolId(User $user): array

@@ -176,7 +176,13 @@ class StaffSalaryTransactionController extends Controller
             )
             ->when(!empty($staffWithTransactions), fn($q) => $q->whereNotIn('staff_id', $staffWithTransactions));
 
-        $staffTransactions = $query->get();
+        // Last month's rows are the template for this month: carry the salary over,
+        // not last month's one-off bonus or deduction.
+        $staffTransactions = $query->get()->each(function (StaffSalaryTransaction $transaction) {
+            $transaction->total_salary = self::salaryBeforeAdjustments($transaction);
+            $transaction->added_amount = 0;
+            $transaction->subtracted_amount = 0;
+        });
 
         if ($staffTransactions->isEmpty()) {
             $staffQuery = Staff::query()
@@ -462,9 +468,11 @@ class StaffSalaryTransactionController extends Controller
         }
 
         $data = $validator->validated();
-        //$data['total_salary'] = $this->calculateTotalSalary($data);
-        $totalSalary = $data['total_salary'] + $data['added_amount'] - $data['subtracted_amount'];
-        $data['total_salary'] = $totalSalary;
+        // The stored total already includes the old added/subtracted amounts. Start from the
+        // salary before adjustments so edits replace them instead of stacking on top.
+        $data['total_salary'] = self::salaryBeforeAdjustments($transaction)
+            + (float) ($data['added_amount'] ?? $transaction->added_amount ?? 0)
+            - (float) ($data['subtracted_amount'] ?? $transaction->subtracted_amount ?? 0);
 
         $transaction->update($data);
 
@@ -496,6 +504,14 @@ class StaffSalaryTransactionController extends Controller
         return ApiResponseService::success(null, 'Staff salary transaction deleted successfully');
     }
 
+    /** A saved salary row's total without its bonus (added) and deduction (subtracted). */
+    public static function salaryBeforeAdjustments(StaffSalaryTransaction $transaction): float
+    {
+        return (float) $transaction->total_salary
+            - (float) ($transaction->added_amount ?? 0)
+            + (float) ($transaction->subtracted_amount ?? 0);
+    }
+
     private function calculateTotalSalary(array $data): float
     {
         $basic = floatval($data['basic_salary'] ?? 0);
@@ -522,8 +538,7 @@ class StaffSalaryTransactionController extends Controller
             $schoolId = $user->student?->school_id;
         } else {
             $isStudent = false;
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+            [$departmentId, $schoolId] = UtilityHelper::staffScope($user);
         }
 
         return [$isStudent, $departmentId, $schoolId];

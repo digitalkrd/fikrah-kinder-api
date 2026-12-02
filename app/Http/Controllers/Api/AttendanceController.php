@@ -240,6 +240,8 @@ class AttendanceController extends Controller
                 })
             )
             ->where('student_id', $id)
+            // Students see only their own records; staff only their schools and departments.
+            ->tap(fn ($query) => StudentHistoryScope::apply($query, $request->user()))
             ->orderByDesc('created_at')
             ->paginate($perPage);
 
@@ -487,7 +489,7 @@ class AttendanceController extends Controller
     public function update(Request $request, string $id)
     {
         $user = $request->user();
-        $attendance = Attendance::findOrFail($id);
+        $attendance = StudentHistoryScope::apply(Attendance::query(), $user)->findOrFail($id);
         $oldData = $attendance->toArray();
 
         $validator = Validator::make($request->all(), [
@@ -533,7 +535,7 @@ class AttendanceController extends Controller
     public function destroy(Request $request, string $id)
     {
         $user = $request->user();
-        $attendance = Attendance::findOrFail($id);
+        $attendance = StudentHistoryScope::apply(Attendance::query(), $user)->findOrFail($id);
         $oldData = $attendance->toArray();
 
         $attendance->delete();

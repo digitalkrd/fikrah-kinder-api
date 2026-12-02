@@ -134,6 +134,11 @@ class StudentFeedbackController extends Controller
 
         $data = $validator->validated();
 
+        // A student can only answer for themselves.
+        if (UtilityHelper::isStudent($user) && (int) $data['student_id'] !== (int) $user->student?->id) {
+            return ApiResponseService::error(null, 'Unauthorized', 403);
+        }
+
         $student = Student::where('id', $data['student_id'])->first();
 
         $department = Department::select('school_id', 'academic_year_id')->find($student->department_id);
@@ -458,7 +463,7 @@ class StudentFeedbackController extends Controller
                 $q->whereHas('staff', function ($staffQuery) use ($filteredDepartment, $isStudent) {
                     $staffQuery->whereHas('departments', function ($depQuery) use ($filteredDepartment, $isStudent) {
                         if (is_array($filteredDepartment)) {
-                            $depQuery->whereIn('deparments.id', $filteredDepartment);
+                            $depQuery->whereIn('departments.id', $filteredDepartment);
                         } else {
                             $depQuery->where('departments.id', $filteredDepartment);
                         }

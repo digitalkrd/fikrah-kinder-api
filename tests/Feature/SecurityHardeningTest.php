@@ -5,8 +5,12 @@ namespace Tests\Feature;
 use App\Exports\StudentsExport;
 use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\StudentFeeTransactionImportController;
+use App\Helpers\UtilityHelper;
+use App\Http\Controllers\Api\StaffSalaryTransactionController;
 use App\Http\Controllers\Api\StudentImportController;
 use App\Http\Middleware\SuperAdminMiddleware;
+use App\Http\Middleware\TenantInputGuard;
+use App\Models\StaffSalaryTransaction;
 use App\Models\Role;
 use App\Models\Student;
 use App\Models\User;
@@ -189,6 +193,86 @@ class SecurityHardeningTest extends TestCase
         $export = new StudentsExport([$student]);
         $this->assertNotContains('Password', $export->headings());
         $this->assertArrayNotHasKey('password', $export->collection()->first());
+    }
+
+    public function test_staff_without_schools_sees_nothing_instead_of_everything(): void
+    {
+        DB::table('users')->insert(['id' => 5, 'name' => 'Loose staff', 'role_id' => 1]);
+        DB::table('staffs')->insert(['id' => 5, 'user_id' => 5, 'type' => 'teacher', 'status_id' => 1]);
+
+        $this->assertSame([[UtilityHelper::NO_ACCESS], [UtilityHelper::NO_ACCESS]], UtilityHelper::staffScope(User::find(5)));
+        $this->assertSame([UtilityHelper::NO_ACCESS], UtilityHelper::getUserSchoolIds(User::find(5)));
+    }
+
+    public function test_staff_without_departments_gets_their_own_schools_departments(): void
+    {
+        DB::table('users')->insert(['id' => 6, 'name' => 'School-level staff', 'role_id' => 1]);
+        DB::table('staffs')->insert(['id' => 6, 'user_id' => 6, 'type' => 'accountant', 'status_id' => 1]);
+        DB::table('school_staff')->insert(['school_id' => 1, 'staff_id' => 6]);
+        // A department row of ANOTHER school must not leak in.
+        DB::table('department_staff')->insert(['department_id' => 20, 'staff_id' => 6]);
+
+        $this->assertSame([[10], [1]], UtilityHelper::staffScope(User::find(6)));
+    }
+
+    private function guard(array $input, int $userId = 1, string $method = 'POST'): int
+    {
+        $request = Request::create('/api/anything', $method, $input);
+        $request->setUserResolver(fn () => User::find($userId));
+
+        return (new TenantInputGuard)->handle($request, fn () => response('ok'))->getStatusCode();
+    }
+
+    public static function foreignInput(): array
+    {
+        return [
+            'other school' => [['school_id' => 2]],
+            'other school in a list' => [['school_ids' => [1, 2]]],
+            'other department' => [['department_id' => 20]],
+            'other student' => [['student_id' => 200]],
+            'other student, nested' => [['students' => [['student_id' => 100], ['student_id' => 200]]]],
+            'other school role' => [['role_id' => 4]],
+            'super admin role' => [['role_id' => 2]],
+            'unknown id' => [['department_id' => 999]],
+            'other student in a query string' => [['student_ids' => ['200']]],
+        ];
+    }
+
+    #[DataProvider('foreignInput')]
+    public function test_requests_naming_another_schools_records_are_refused(array $input): void
+    {
+        $this->assertSame(403, $this->guard($input));
+        $this->assertSame(403, $this->guard($input, 1, 'GET'));
+    }
+
+    public function test_requests_naming_own_records_pass(): void
+    {
+        $this->assertSame(200, $this->guard([
+            'school_id' => 1, 'department_ids' => [10], 'role_id' => 3,
+            'students' => [['student_id' => 100]], 'name' => 'x', 'student_code' => '200',
+        ]));
+        $this->assertSame(200, $this->guard(['department_id' => '', 'student_id' => null]));
+    }
+
+    public function test_the_platform_super_admin_is_not_limited_by_the_guard(): void
+    {
+        DB::table('users')->insert(['id' => 9, 'name' => 'Platform', 'role_id' => 2]);
+        $this->assertSame(200, $this->guard(['school_id' => 2, 'role_id' => 2], 9));
+    }
+
+    public function test_tenant_guard_runs_on_every_authenticated_route(): void
+    {
+        foreach ([['POST', 'staffs'], ['POST', 'students'], ['GET', 'attendances/5'], ['POST', 'notifications/5']] as [$method, $uri]) {
+            $this->assertContains('tenant-input', $this->routeMiddleware($method, $uri), $uri);
+        }
+        $this->assertContains('hasPermission:view attendance|view student attendance', $this->routeMiddleware('GET', 'attendances/5'));
+    }
+
+    public function test_salary_edits_replace_bonus_and_deduction_instead_of_stacking(): void
+    {
+        $row = new StaffSalaryTransaction(['total_salary' => 1_100_000, 'added_amount' => 150_000, 'subtracted_amount' => 50_000]);
+
+        $this->assertSame(1_000_000.0, StaffSalaryTransactionController::salaryBeforeAdjustments($row));
     }
 
     public function test_migration_clears_existing_plain_passwords(): void

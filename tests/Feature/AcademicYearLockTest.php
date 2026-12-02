@@ -47,7 +47,7 @@ class AcademicYearLockTest extends TestCase
             'schools (id INTEGER PRIMARY KEY, deleted_at TEXT)',
             'school_staff (school_id INTEGER, staff_id INTEGER)',
             'department_staff (department_id INTEGER, staff_id INTEGER)',
-            'departments (id INTEGER PRIMARY KEY, deleted_at TEXT)',
+            'departments (id INTEGER PRIMARY KEY, school_id INTEGER, deleted_at TEXT)',
             'action_logs (id INTEGER PRIMARY KEY, user_id INTEGER, added_by INTEGER, action TEXT, old_data TEXT, new_data TEXT, created_at TEXT, updated_at TEXT)',
         ] as $table) {
             DB::statement('CREATE TABLE '.(DB::getDriverName() === 'pgsql' ? str_replace('INTEGER PRIMARY KEY', 'BIGSERIAL PRIMARY KEY', $table) : $table));

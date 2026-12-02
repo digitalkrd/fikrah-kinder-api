@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Helpers\AcademicYearScope;
+use App\Helpers\UtilityHelper;
 
 use Carbon\Carbon;
 use App\Models\User;
@@ -121,8 +122,8 @@ class DashboardController extends Controller
 
     private function getDashboardFilters(User $user): array
     {
-        $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray() ?? [];
-        $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray() ?? [];
+        // The dashboard always filters by school; no departments means the whole school.
+        [$departmentId, $schoolId] = UtilityHelper::staffScope($user, false);
 
         return [$departmentId, $schoolId];
     }

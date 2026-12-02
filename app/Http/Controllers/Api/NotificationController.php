@@ -82,8 +82,7 @@ class NotificationController extends Controller
             $schoolClassId = (int) $user->student?->current_school_class_id;
             $sectionId = (int) $user->student?->current_section_id;
         } else {
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
+            [$departmentId, $schoolId] = UtilityHelper::staffScope($user);
             $classSubjects = $user->staff?->classSubjects()
                 ->whereHas('academicContext', fn ($context) => AcademicYearScope::context($context, $filters['academic_year_id'] ?? null))
                 ->with('academicContext')->get();
@@ -339,9 +338,17 @@ class NotificationController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    /** Notifications of the user's own schools only. */
+    private function ownNotifications(Request $request)
     {
-        $notification = Notification::with(['academicContext.academicYear:id,title', 'academicContext.school:id,name', 'academicContext.department:id,name', 'academicContext.subject:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'student:id,full_name', 'addedBy:id,name'])->findOrFail($id);
+        $schoolIds = UtilityHelper::getUserSchoolIds($request->user());
+
+        return Notification::query()->whereHas('academicContext', fn ($context) => $context->whereIn('school_id', $schoolIds));
+    }
+
+    public function show(Request $request, string $id)
+    {
+        $notification = $this->ownNotifications($request)->with(['academicContext.academicYear:id,title', 'academicContext.school:id,name', 'academicContext.department:id,name', 'academicContext.subject:id,name', 'academicContext.schoolClass:id,name', 'academicContext.section:id,name', 'student:id,full_name', 'addedBy:id,name'])->findOrFail($id);
 
         return ApiResponseService::success($notification, 'Notification retrieved successfully');
     }
@@ -351,7 +358,7 @@ class NotificationController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        $notification = Notification::findOrFail($id);
+        $notification = $this->ownNotifications($request)->findOrFail($id);
 
         $validator = Validator::make($request->all(), [
             'title' => 'required|array',
@@ -409,9 +416,9 @@ class NotificationController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $notification = Notification::findOrFail($id);
+        $notification = $this->ownNotifications($request)->findOrFail($id);
         $notification->delete();
 
         return ApiResponseService::success(null, 'Notification deleted successfully');

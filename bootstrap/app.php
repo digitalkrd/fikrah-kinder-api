@@ -27,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'hasPermission' => CheckPermissionMiddleware::class,
             'student-staff' => StudentAndStaffMiddleware::class,
             'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
+            'tenant-input' => \App\Http\Middleware\TenantInputGuard::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

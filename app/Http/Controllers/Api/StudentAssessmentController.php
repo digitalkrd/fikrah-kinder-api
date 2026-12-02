@@ -416,8 +416,7 @@ class StudentAssessmentController extends Controller
             $schoolId = $user->student?->school_id;
         } else {
             $isStudent = false;
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+            [$departmentId, $schoolId] = UtilityHelper::staffScope($user);
         }
 
         return [$isStudent, $departmentId, $schoolId];

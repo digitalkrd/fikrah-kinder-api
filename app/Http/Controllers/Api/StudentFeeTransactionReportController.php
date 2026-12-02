@@ -294,8 +294,7 @@ class StudentFeeTransactionReportController extends Controller
             $departmentId = $user->student?->department_id;
             $schoolId = $user->student?->school_id;
         } else {
-            $departmentId = $user->staff?->departments()->pluck('departments.id')->toArray();
-            $schoolId = $user->staff?->schools()->pluck('schools.id')->toArray();
+            [$departmentId, $schoolId] = UtilityHelper::staffScope($user);
         }
 
         return [$isStudent, $departmentId, $schoolId];

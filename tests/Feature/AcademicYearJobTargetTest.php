@@ -24,7 +24,7 @@ class AcademicYearJobTargetTest extends TestCase
             'staffs (id INTEGER PRIMARY KEY, user_id INTEGER, deleted_at TEXT)',
             'schools (id INTEGER PRIMARY KEY, deleted_at TEXT)',
             'school_staff (school_id INTEGER, staff_id INTEGER)',
-            'academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, title TEXT, sort INTEGER, status_id INTEGER, is_locked BOOLEAN DEFAULT FALSE, deleted_at TEXT, updated_at TEXT)',
+            'academic_years (id INTEGER PRIMARY KEY, school_id INTEGER, title TEXT, sort INTEGER, status_id INTEGER, rollover_status TEXT, is_locked BOOLEAN DEFAULT FALSE, deleted_at TEXT, updated_at TEXT)',
             'academic_contexts (id INTEGER PRIMARY KEY, school_id INTEGER, academic_year_id INTEGER, department_id INTEGER, school_class_id INTEGER, section_id INTEGER, subject_id INTEGER, semester_id INTEGER, created_at TEXT, updated_at TEXT)',
             'activities (id INTEGER PRIMARY KEY, academic_context_id INTEGER, deleted_at TEXT)',
             'students (id INTEGER PRIMARY KEY, school_id INTEGER, deleted_at TEXT)',
@@ -149,5 +149,120 @@ class AcademicYearJobTargetTest extends TestCase
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Deactivate the previous academic year');
         (new UpdateAcademicYearJob(User::findOrFail(1), 4, 17))->handle($this->createMock(AcademicYearStudentService::class));
+    }
+
+    private function prepareActivationWorker(): void
+    {
+        config(['queue.connections.database.connection' => 'sqlite', 'queue.failed.database' => 'sqlite', 'queue.failed.driver' => 'database-uuids']);
+        foreach ([
+            'jobs (id INTEGER PRIMARY KEY, queue TEXT, payload TEXT, attempts INTEGER, reserved_at INTEGER, available_at INTEGER, created_at INTEGER)',
+            'failed_jobs (id INTEGER PRIMARY KEY, uuid TEXT, connection TEXT, queue TEXT, payload TEXT, exception TEXT, failed_at TEXT DEFAULT CURRENT_TIMESTAMP)',
+            'departments (id INTEGER PRIMARY KEY, school_id INTEGER, academic_year_id INTEGER, deleted_at TEXT, updated_at TEXT)',
+            'department_staff (department_id INTEGER, staff_id INTEGER)',
+            'settings (id INTEGER PRIMARY KEY, school_id INTEGER, key TEXT, value TEXT, deleted_at TEXT)',
+            'roles (id INTEGER PRIMARY KEY, name TEXT, type TEXT, deleted_at TEXT)',
+            'statuses (id INTEGER PRIMARY KEY)',
+        ] as $table) {
+            DB::statement('CREATE TABLE '.$table);
+        }
+        DB::statement('ALTER TABLE users ADD COLUMN role_id INTEGER');
+        DB::statement('ALTER TABLE staffs ADD COLUMN leave_request_balance NUMERIC');
+        DB::statement('ALTER TABLE staffs ADD COLUMN remaining_leave_request_balance NUMERIC');
+        DB::statement('ALTER TABLE staffs ADD COLUMN updated_at TEXT');
+        DB::table('users')->update(['role_id' => 1]);
+        DB::table('roles')->insert(['id' => 1, 'name' => 'teacher', 'type' => 'staff']);
+        DB::table('statuses')->insert([['id' => 1], ['id' => 2]]);
+        DB::table('staffs')->update(['leave_request_balance' => 5, 'remaining_leave_request_balance' => 3]);
+        DB::table('settings')->insert(['school_id' => 4, 'key' => 'leave_request_balance', 'value' => '10']);
+        DB::table('departments')->insert(['id' => 7, 'school_id' => 4, 'academic_year_id' => 12]);
+        DB::table('department_staff')->insert(['department_id' => 7, 'staff_id' => 1]);
+        DB::table('academic_years')->where('school_id', 4)->update(['status_id' => 2]);
+        DB::table('academic_years')->where('id', 12)->update(['status_id' => 1]);
+    }
+
+    private function requestActivation()
+    {
+        $request = \Illuminate\Http\Request::create('/api/academic-years/update-status', 'POST', ['academic_year_id' => 17, 'status_id' => 1]);
+        $request->setUserResolver(fn () => User::findOrFail(1));
+
+        return (new \App\Http\Controllers\Api\AcademicYearController)->updateStatus($request);
+    }
+
+    private function runActivationWorker(): void
+    {
+        \Illuminate\Support\Facades\Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'academic-year-rollover', '--once' => true, '--tries' => 1]);
+    }
+
+    public function test_real_queue_keeps_old_year_active_until_success_then_switches_everything_once(): void
+    {
+        $this->prepareActivationWorker();
+        $service = $this->createMock(AcademicYearStudentService::class);
+        $service->expects($this->once())->method('enroll')->willReturnCallback(function () {
+            $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('status_id'));
+            $this->assertEquals(2, DB::table('academic_years')->where('id', 17)->value('status_id'));
+            $this->assertEquals(12, DB::table('departments')->value('academic_year_id'));
+        });
+        $this->app->instance(AcademicYearStudentService::class, $service);
+        $this->assertSame(200, $this->requestActivation()->getStatusCode());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('status_id'));
+        $this->assertSame(1, DB::table('jobs')->count());
+        $this->runActivationWorker();
+        $this->assertSame(0, DB::table('failed_jobs')->count());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 17)->value('status_id'));
+        $this->assertEquals(2, DB::table('academic_years')->where('id', 12)->value('status_id'));
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertSame('completed', DB::table('academic_years')->where('id', 17)->value('rollover_status'));
+        $this->assertEquals(17, DB::table('departments')->value('academic_year_id'));
+        $this->assertEquals(13, DB::table('staffs')->value('remaining_leave_request_balance'));
+        (new UpdateAcademicYearJob(User::findOrFail(1), 4, 17, true, 12))->handle($service);
+        $this->assertEquals(13, DB::table('staffs')->value('remaining_leave_request_balance'));
+        $this->assertSame(1, DB::table('action_logs')->count());
+    }
+
+    public function test_real_worker_failure_keeps_old_year_active_and_marks_request_failed(): void
+    {
+        $this->prepareActivationWorker();
+        $service = $this->createMock(AcademicYearStudentService::class);
+        $service->method('enroll')->willThrowException(new \RuntimeException('Test enrollment failure'));
+        $this->app->instance(AcademicYearStudentService::class, $service);
+        $this->requestActivation();
+        $this->runActivationWorker();
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('status_id'));
+        $this->assertEquals(2, DB::table('academic_years')->where('id', 17)->value('status_id'));
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertSame('failed', DB::table('academic_years')->where('id', 17)->value('rollover_status'));
+        $this->assertEquals(12, DB::table('departments')->value('academic_year_id'));
+        $this->assertEquals(3, DB::table('staffs')->value('remaining_leave_request_balance'));
+        $this->assertSame(0, AcademicContext::where('academic_year_id', 17)->count());
+        $this->assertSame(0, DB::table('action_logs')->count());
+    }
+
+    public function test_failure_after_activation_updates_rolls_back_year_and_all_side_effects(): void
+    {
+        $this->prepareActivationWorker();
+        DB::statement('DROP TABLE action_logs');
+        $this->app->instance(AcademicYearStudentService::class, $this->createMock(AcademicYearStudentService::class));
+        $this->requestActivation();
+        $this->runActivationWorker();
+        $this->assertSame(1, DB::table('failed_jobs')->count());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('status_id'));
+        $this->assertEquals(2, DB::table('academic_years')->where('id', 17)->value('status_id'));
+        $this->assertEquals(0, DB::table('academic_years')->where('id', 12)->value('is_locked'));
+        $this->assertSame('failed', DB::table('academic_years')->where('id', 17)->value('rollover_status'));
+        $this->assertEquals(12, DB::table('departments')->value('academic_year_id'));
+        $this->assertEquals(3, DB::table('staffs')->value('remaining_leave_request_balance'));
+        $this->assertSame(0, AcademicContext::where('academic_year_id', 17)->count());
+    }
+
+    public function test_failed_request_can_be_retried_through_activation_without_duplicate_queue_rows(): void
+    {
+        $this->prepareActivationWorker();
+        DB::table('academic_years')->where('id', 17)->update(['rollover_status' => 'failed']);
+        $this->assertSame(200, $this->requestActivation()->getStatusCode());
+        $this->assertSame('pending', DB::table('academic_years')->where('id', 17)->value('rollover_status'));
+        $this->assertSame(200, $this->requestActivation()->getStatusCode());
+        $this->assertSame(1, DB::table('jobs')->count());
+        $this->assertEquals(1, DB::table('academic_years')->where('id', 12)->value('status_id'));
     }
 }

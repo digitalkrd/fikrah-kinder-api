@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\FeeTypeEnum;
 use App\Models\AcademicContext;
 use App\Models\AcademicYear;
+use App\Models\DepartmentSchoolClassPrice;
 use App\Models\Student;
 use App\Models\StudentFeeTransaction;
+use Illuminate\Validation\ValidationException;
 
 class AcademicYearTuitionService
 {
@@ -38,10 +40,10 @@ class AcademicYearTuitionService
             return;
         }
 
-        $price = config('academic_year.tuition_amount', 2000000);
+        $price = $this->amountFor($student);
 
         // Tuition is charged once for the year, independent of subjects and sections.
-        $context = AcademicContext::firstOrCreate([
+        $contextAttributes = [
             'school_id' => $student->school_id,
             'academic_year_id' => $year->id,
             'department_id' => $student->department_id,
@@ -49,7 +51,9 @@ class AcademicYearTuitionService
             'semester_id' => null,
             'section_id' => null,
             'subject_id' => null,
-        ]);
+        ];
+        // Rollover holds the year lock; this method also holds the student lock.
+        $context = AcademicContext::where($contextAttributes)->first() ?? AcademicContext::create($contextAttributes);
 
         StudentFeeTransaction::create([
             'student_id' => $student->id,
@@ -61,5 +65,22 @@ class AcademicYearTuitionService
             'credit_amount' => 0,
             'added_by' => $addedBy,
         ]);
+    }
+
+    public function amountFor(Student $student): int|float|string
+    {
+        $price = config('academic_year.tuition_amount', 2000000);
+        if (config("academic_year.schools.{$student->school_id}.tuition_source") === 'department_school_class_prices') {
+            $prices = DepartmentSchoolClassPrice::where('department_id', $student->department_id)
+                ->where('school_class_id', $student->current_school_class_id)->pluck('price');
+            if ($prices->count() !== 1 || ! is_numeric($prices->first()) || (float) $prices->first() < 0) {
+                throw ValidationException::withMessages([
+                    'price' => "Configure one valid tuition price for student {$student->id}, department {$student->department_id}, class {$student->current_school_class_id}.",
+                ]);
+            }
+            $price = $prices->first();
+        }
+
+        return $price;
     }
 }

@@ -23,7 +23,12 @@ class AcademicYearTuitionTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
         // Isolated schema: never connect to the application's configured database.
-        DB::statement('CREATE TABLE students (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, current_school_class_id INTEGER, current_section_id INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE students (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, current_school_class_id INTEGER, current_section_id INTEGER, status_id INTEGER DEFAULT 1, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE subjects (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        DB::statement('CREATE TABLE sections (id INTEGER PRIMARY KEY, deleted_at TEXT)');
+        DB::table('subjects')->insert(array_map(fn ($id) => ['id' => $id], [10, 30, 40, 50, 90, 99]));
+        DB::table('sections')->insert(array_map(fn ($id) => ['id' => $id], [1, 2, 7, 99]));
+        DB::statement('CREATE TABLE schools (id INTEGER PRIMARY KEY, academic_kind INTEGER, deleted_at TEXT)');
         DB::statement('CREATE TABLE school_classes (id INTEGER PRIMARY KEY, school_id INTEGER, department_id INTEGER, sort INTEGER, deleted_at TEXT)');
         DB::statement('CREATE TABLE student_class_subjects (id INTEGER PRIMARY KEY, student_id INTEGER, academic_context_id INTEGER, added_by INTEGER, deleted_at TEXT, created_at TEXT, updated_at TEXT)');
         DB::statement('CREATE TABLE department_school_class_prices (id INTEGER PRIMARY KEY, department_id INTEGER, school_class_id INTEGER, price NUMERIC, created_at TEXT, updated_at TEXT)');
@@ -216,4 +221,151 @@ class AcademicYearTuitionTest extends TestCase
         $this->assertEquals(3, Student::findOrFail(1)->current_school_class_id);
         $this->assertEquals(2, Student::findOrFail(1)->department_id);
     }
+
+    public function test_school_eleven_uses_destination_price_once_and_preserves_it_on_retry(): void
+    {
+        DB::table('students')->where('id', 1)->update(['school_id' => 11]);
+        DepartmentSchoolClassPrice::create(['department_id' => 2, 'school_class_id' => 2, 'price' => 1000000]);
+        DepartmentSchoolClassPrice::create(['department_id' => 2, 'school_class_id' => 3, 'price' => 1500000]);
+        $year = new AcademicYear;
+        $year->id = 13;
+        $service = new AcademicYearTuitionService;
+        DB::transaction(fn () => $service->createDebt(Student::findOrFail(1), $year, 9));
+        DepartmentSchoolClassPrice::where('school_class_id', 3)->update(['price' => 1700000]);
+        DB::transaction(fn () => $service->createDebt(Student::findOrFail(1), $year, 9));
+        $this->assertSame(1, StudentFeeTransaction::count());
+        $this->assertEquals(1500000, StudentFeeTransaction::first()->debt_amount);
+        $this->assertEquals(3, StudentFeeTransaction::first()->academicContext->school_class_id);
+    }
+
+    public function test_school_eleven_missing_price_aborts_without_fallback_or_new_records(): void
+    {
+        DB::table('students')->where('id', 1)->update(['school_id' => 11]);
+        $year = new AcademicYear;
+        $year->id = 13;
+        try {
+            DB::transaction(fn () => (new AcademicYearTuitionService)->createDebt(Student::findOrFail(1), $year, 9));
+            $this->fail('Expected a missing-price error.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('price', $exception->errors());
+        }
+        $this->assertSame(0, StudentFeeTransaction::count());
+        $this->assertSame(0, AcademicContext::count());
+    }
+
+    private function setupInstitute(?float $mark = 50): array
+    {
+        $scenario = $this->setupRollover($mark);
+        DB::table('students')->update(['school_id' => 11]);
+        DB::table('school_classes')->update(['school_id' => 11]);
+        DB::table('academic_contexts')->update(['school_id' => 11]);
+        DB::table('schools')->insert(['id' => 11, 'academic_kind' => 3]);
+        DB::table('school_classes')->where('id', 3)->update(['sort' => 3]);
+        DB::table('school_classes')->where('id', 4)->update(['sort' => 25]);
+        DepartmentSchoolClassPrice::create(['department_id' => 2, 'school_class_id' => 3, 'price' => 1000000]);
+        DepartmentSchoolClassPrice::create(['department_id' => 2, 'school_class_id' => 4, 'price' => 1500000]);
+
+        return $scenario;
+    }
+
+    public function test_institute_promotes_to_next_higher_sort_and_charges_destination_price(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals(4, Student::findOrFail(1)->current_school_class_id);
+        $this->assertEquals(1500000, StudentFeeTransaction::first()->debt_amount);
+        $this->assertEquals(40, StudentClassSubject::latest('id')->first()->academicContext->subject_id);
+    }
+
+    public function test_passing_final_stage_graduates_without_new_enrollment_or_fee_even_on_retry(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        config(['academic_year.schools.11.final_class_ids' => [3]]);
+        DB::transaction(function () use ($service, $previous, $new) {
+            $service->enroll(Student::findOrFail(1), $previous, $new, 9);
+            $service->enroll(Student::findOrFail(1), $previous, $new, 9);
+        });
+        $this->assertEquals(11, Student::findOrFail(1)->status_id);
+        $this->assertEquals(3, Student::findOrFail(1)->current_school_class_id);
+        $this->assertSame(1, StudentClassSubject::count());
+        $this->assertSame(0, StudentFeeTransaction::count());
+    }
+
+    public function test_failed_final_stage_repeats_with_new_subjects_and_class_price(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute(49);
+        config(['academic_year.schools.11.final_class_ids' => [3]]);
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals(1, Student::findOrFail(1)->status_id);
+        $this->assertEquals(3, Student::findOrFail(1)->current_school_class_id);
+        $this->assertSame(2, StudentClassSubject::count());
+        $this->assertEquals(1000000, StudentFeeTransaction::first()->debt_amount);
+    }
+
+    public function test_unresolved_branch_stops_rollover_instead_of_picking_a_branch(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        config(['academic_year.schools.11.manual_promotion_class_ids' => [3]]);
+        try {
+            DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+            $this->fail('Expected branch selection to be required.');
+        } catch (ValidationException $exception) {
+            $this->assertArrayHasKey('promotion', $exception->errors());
+        }
+        $this->assertEquals(3, Student::findOrFail(1)->current_school_class_id);
+        $this->assertSame(0, StudentFeeTransaction::count());
+    }
+
+    public static function instituteRoutes(): array
+    {
+        return [[62, 63], [63, 64], [76, 75]];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('instituteRoutes')]
+    public function test_institute_explicit_tracks_never_cross(int $source, int $destination): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        DB::table('school_classes')->where('id', 3)->update(['id' => $source]);
+        DB::table('school_classes')->where('id', 4)->update(['id' => $destination]);
+        DB::table('academic_contexts')->where('school_class_id', 3)->update(['school_class_id' => $source]);
+        DB::table('academic_contexts')->where('school_class_id', 4)->update(['school_class_id' => $destination]);
+        DB::table('department_school_class_prices')->where('school_class_id', 4)->update(['school_class_id' => $destination]);
+        DB::table('students')->where('id', 1)->update(['current_school_class_id' => $source]);
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals($destination, Student::findOrFail(1)->current_school_class_id);
+        $this->assertEquals($destination, StudentFeeTransaction::first()->academicContext->school_class_id);
+        $this->assertEquals(1500000, StudentFeeTransaction::first()->debt_amount);
+    }
+
+    public function test_inactive_institute_student_has_no_new_enrollment_or_debt(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        DB::table('students')->where('id', 1)->update(['status_id' => 2]);
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals(3, Student::findOrFail(1)->current_school_class_id);
+        $this->assertSame(1, StudentClassSubject::count());
+        $this->assertSame(0, StudentFeeTransaction::count());
+    }
+    public function test_institute_does_not_assign_retired_destination_subjects(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        DB::table('subjects')->where('id', 40)->update(['deleted_at' => '2026-01-01']);
+        AcademicContext::create(['school_id' => 11, 'department_id' => 2, 'academic_year_id' => 5, 'school_class_id' => 4, 'section_id' => 1, 'subject_id' => 90]);
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals(4, Student::findOrFail(1)->current_school_class_id);
+        $this->assertEquals(90, StudentClassSubject::latest('id')->first()->academicContext->subject_id);
+        $this->assertSame(2, StudentClassSubject::count());
+    }
+
+    public function test_retired_subject_is_not_required_for_institute_promotion(): void
+    {
+        [$service, $previous, $new] = $this->setupInstitute();
+        DB::table('subjects')->insert(['id' => 999, 'deleted_at' => '2026-01-01']);
+        $retired = AcademicContext::create(['school_id' => 11, 'department_id' => 2, 'academic_year_id' => 4, 'school_class_id' => 3, 'section_id' => 2, 'subject_id' => 999]);
+        StudentClassSubject::create(['student_id' => 1, 'academic_context_id' => $retired->id, 'added_by' => 9]);
+        DB::transaction(fn () => $service->enroll(Student::findOrFail(1), $previous, $new, 9));
+        $this->assertEquals(4, Student::findOrFail(1)->current_school_class_id);
+        $this->assertTrue(StudentClassSubject::where('academic_context_id', $retired->id)->exists());
+    }
+
 }

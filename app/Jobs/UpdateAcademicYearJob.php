@@ -68,6 +68,7 @@ class UpdateAcademicYearJob implements ShouldQueue
             $oldContexts = AcademicContext::query()
                 ->where('academic_year_id', $previousYear->id)
                 ->where('school_id', $userSchoolId)
+                ->when(config("academic_year.schools.{$userSchoolId}.exclude_retired_contexts", false), fn ($query) => \App\Helpers\AcademicContextAvailability::apply($query))
                 ->get();
 
             $contextMap = [];
@@ -91,7 +92,8 @@ class UpdateAcademicYearJob implements ShouldQueue
                         continue;
                     }
                 } else {
-                    $newContext = AcademicContext::firstOrCreate($attributes);
+                    // The target year is locked for this transaction; avoid per-row savepoints.
+                    $newContext = AcademicContext::where($attributes)->first() ?? AcademicContext::create($attributes);
                 }
 
                 $key = $context->school_id.'-'.$context->department_id.'-'.$context->semester_id.'-'.
@@ -119,7 +121,9 @@ class UpdateAcademicYearJob implements ShouldQueue
 
                 $attributes = $activity->only($activity->getFillable());
                 $attributes['academic_context_id'] = $contextMap[$key];
-                Activity::firstOrCreate($attributes);
+                if (! Activity::where($attributes)->exists()) {
+                    Activity::create($attributes);
+                }
             }
 
             // Enroll and charge every student; an error rolls back the entire job.
@@ -144,10 +148,13 @@ class UpdateAcademicYearJob implements ShouldQueue
                 if (! isset($contextMap[$key])) {
                     continue;
                 }
-                StaffClassSubject::firstOrCreate([
+                $attributes = [
                     'staff_id' => $assignment->staff_id,
                     'academic_context_id' => $contextMap[$key],
-                ], ['added_by' => $this->user->id]);
+                ];
+                if (! StaffClassSubject::where($attributes)->exists()) {
+                    StaffClassSubject::create($attributes + ['added_by' => $this->user->id]);
+                }
             }
 
             // Commit the rollover and its historical lock together. Retries never unlock history.

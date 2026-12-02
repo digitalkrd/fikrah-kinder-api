@@ -67,3 +67,34 @@ vendor/bin/phpunit
 # Creates and removes its own random test schemas; never target production.
 ACADEMIC_LOCK_TEST_PG_PORT=55439 vendor/bin/phpunit tests/Feature/AcademicYearLockTest.php
 ```
+
+
+## School 11 institute rollover
+
+School 11 uses the next higher class sort within its department (sort gaps are
+allowed), with explicit routes 62 -> 63 (stage 3 defaults to programming),
+63 -> 64 (programming stage 4 -> 5), and 76 -> 75 (network stage 4 -> 5).
+These routes and final-stage IDs are in `config/academic_year.php`. Classes
+58, 59, 57, 74, 69, 64 and 75 are final stages: passing students in an institute
+(`academic_kind = 3`) graduate with status 11 and receive no new enrollment or
+annual tuition. Failed students repeat; missing marks do not count as passing.
+Inactive and already graduated students are skipped for school 11.
+School 11 uses only existing, non-deleted subjects for promotion requirements and
+new enrollments. New contexts also exclude missing/deleted classes and sections;
+historical records are left unchanged. Teacher assignments are copied only for
+these available contexts. Missing teacher assignments must be configured by staff,
+not inferred by the rollover.
+
+Tuition uses exactly one `department_school_class_prices` row for the destination
+department/class. Missing, invalid or duplicate prices abort the entire rollover;
+there is no fixed-price fallback for school 11. School 4 retains its fixed fee.
+
+Manual class edits retain the existing student-update behavior: subject assignment
+is managed manually, and this rollover feature does not add automatic tuition
+repricing or new transfer restrictions. Rollover itself still assigns destination
+subjects and calculates the initial new-year tuition from the configured price.
+
+The rollover holds the target-year lock and student locks, so its protected
+read-then-create operations deliberately avoid Eloquent's per-row `firstOrCreate`
+savepoints. Large PostgreSQL rollovers otherwise can exhaust shared lock memory.
+Keep these operations inside the existing job transaction and locks.
